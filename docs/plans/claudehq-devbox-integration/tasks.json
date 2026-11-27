@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "claudehq-devbox-integration",
-  "updated": "2026-11-27T23:35:08Z",
+  "updated": "2026-11-27T23:59:32Z",
   "tasks": [
     {
       "id": "T-001",
@@ -22,11 +22,32 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:39:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm turbo type-check --continue",
+            "exit": 0,
+            "duration_ms": 277,
+            "tail": "rojects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.93 KB\n@chq/shared:build: ESM dist/index.js              5.86 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js     18.09 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.43 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js.map 36.15 KB\n@chq/shared:build: ESM ⚡️ Build success in 13ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1204ms\n@chq/shared:build: DTS dist/index.d.ts            4.34 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.68 KB\n@chq/shared:build: DTS dist/browser-Chlw-BV0.d.ts 43.19 KB\n@chq/dashboard:type-check: cache hit, replaying logs c53053f899f3b3bb\n@chq/dashboard:type-check: \n@chq/dashboard:type-check: > @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n@chq/hub:type-check: cache hit, replaying logs 468d7c29895a20d0\n@chq/dashboard:type-check: > nuxt typecheck\n@chq/dashboard:type-check: \n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n@chq/agent:type-check: cache hit, replaying logs ce4e979c53973775\n@chq/agent:type-check: \n@chq/agent:type-check: > @chq/agent@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/agent\n@chq/agent:type-check: > tsc --noEmit\n@chq/agent:type-check: \n\n Tasks:    5 successful, 5 total\nCached:    5 cached, 5 total\n  Time:    43ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:39:40Z"
+          },
+          {
+            "cmd": "pnpm vitest run packages/hub packages/agent --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1545,
+            "tail": "�\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m43 passed\u001b[39m\u001b[22m\u001b[90m (43)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m586 passed\u001b[39m\u001b[22m\u001b[90m (586)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:39:40\n\u001b[2m   Duration \u001b[22m 1.13s\u001b[2m (transform 2.73s, setup 0ms, import 4.46s, tests 3.05s, environment 5ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:39:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Errors captured 2026-11-27: hub src/notifications.ts(28,39) TS2554 expected 1 arg got 0, (49,7) expected 1 got 5; agent src/__tests__/workspace-provisioner.test.ts(58,186,205) TS2345 Buffer<ArrayBufferLike> vs NonSharedBuffer. Fix the source bug in notifications.ts; fix test typing without 'as any'."
     },
@@ -60,11 +81,46 @@
           "timeout": 900
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:41:05Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q '\"node\": \">=24\"' package.json",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:41:04Z"
+          },
+          {
+            "cmd": "! grep -qE '^FROM node:22' Dockerfile.hub Dockerfile.agent",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:41:04Z"
+          },
+          {
+            "cmd": "grep -qE '^FROM node:24-bookworm-slim' Dockerfile.hub",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:41:04Z"
+          },
+          {
+            "cmd": "pnpm build",
+            "exit": 0,
+            "duration_ms": 291,
+            "tail": " ℹ Initializing prerenderer\n@chq/dashboard:build: [nitro] ℹ Prerendering 21 initial routes with crawler\n@chq/dashboard:build: [nitro]   ├─ /agents (16ms)\n@chq/dashboard:build: [nitro]   ├─ /approvals (16ms)\n@chq/dashboard:build: [nitro]   ├─ /costs (17ms)\n@chq/dashboard:build: [nitro]   ├─ /help (17ms)\n@chq/dashboard:build: [nitro]   ├─ /machines (18ms)\n@chq/dashboard:build: [nitro]   ├─ /jobs (17ms)\n@chq/dashboard:build: [nitro]   ├─ /repos (18ms)\n@chq/dashboard:build: [nitro]   ├─ /queues (18ms)\n@chq/dashboard:build: [nitro]   ├─ /prs (18ms)\n@chq/dashboard:build: [nitro]   ├─ /scheduled-tasks (18ms)\n@chq/dashboard:build: [nitro]   ├─ /workspaces (18ms)\n@chq/dashboard:build: [nitro]   ├─ /sessions (18ms)\n@chq/dashboard:build: [nitro]   ├─ / (18ms)\n@chq/dashboard:build: [nitro]   ├─ /index.html (19ms)\n@chq/dashboard:build: [nitro]   ├─ /200.html (18ms)\n@chq/dashboard:build: [nitro]   ├─ /404.html (18ms)\n@chq/dashboard:build: [nitro]   ├─ /settings/approval-policies (16ms)\n@chq/dashboard:build: [nitro]   ├─ /jobs/batch (16ms)\n@chq/dashboard:build: [nitro]   ├─ /sessions/grid (15ms)\n@chq/dashboard:build: [nitro]   ├─ /settings/github (16ms)\n@chq/dashboard:build: [nitro]   ├─ /settings/github/wizard (16ms)\n@chq/dashboard:build: [nitro] ℹ Prerendered 21 routes in 0.365 seconds\n@chq/dashboard:build: [nitro] ✔ Generated public .output/public\n@chq/dashboard:build: [nitro] ✔ You can preview this build using npx serve .output/public\n@chq/dashboard:build: │\n@chq/dashboard:build: ▲  HTML content not prerendered because ssr: false was set.\n@chq/dashboard:build: │\n@chq/dashboard:build: ●  You can read more in https://nuxt.com/docs/getting-started/deployment#static-hosting.\n@chq/dashboard:build: │\n@chq/dashboard:build: └  ✨ You can now deploy .output/public to any static hosting!\n\n Tasks:    4 successful, 4 total\nCached:    4 cached, 4 total\n  Time:    41ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:41:05Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Devbox and laptop run node 24 via mise; node-pty and better-sqlite3 must build under 24. Research: 2026-11-27_unraid-remote-dev-environment.md (toolchain)."
     },
@@ -106,11 +162,60 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:42:28Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/auth.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1126,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m11 passed\u001b[39m\u001b[22m\u001b[90m (11)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:42:27\n\u001b[2m   Duration \u001b[22m 731ms\u001b[2m (transform 33ms, setup 0ms, import 95ms, tests 557ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:42:27Z"
+          },
+          {
+            "cmd": "grep -q 'timingSafeEqual' packages/hub/src/auth.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:42:28Z"
+          },
+          {
+            "cmd": "grep -q '/api/auth/login' packages/hub/src/auth.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:42:28Z"
+          },
+          {
+            "cmd": "grep -q 'CHQ_DASHBOARD_TOKEN' packages/hub/src/auth.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:42:28Z"
+          },
+          {
+            "cmd": "! grep -q 'as Record<string, string | undefined>).token' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:42:28Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/hub",
+            "exit": 0,
+            "duration_ms": 254,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/hub\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 108cde1e55a0c122\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.93 KB\n@chq/shared:build: ESM dist/index.js              5.86 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js     18.09 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.43 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js.map 36.15 KB\n@chq/shared:build: ESM ⚡️ Build success in 11ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1175ms\n@chq/shared:build: DTS dist/index.d.ts            4.34 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.68 KB\n@chq/shared:build: DTS dist/browser-Chlw-BV0.d.ts 43.19 KB\n@chq/hub:type-check: cache hit, replaying logs a5f78e9878f69d62\n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    33ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:42:28Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Today /api/* and /ws/dashboard have no auth (server.ts:104-125) = RCE for anyone reaching :7700. POST /api/auth/login {token} -> HMAC-SHA256 cookie (CHQ_SESSION_SECRET), HttpOnly, SameSite=Strict, Secure when x-forwarded-proto=https; GET /api/auth/me; POST /api/auth/logout. Exempt /health, /api/auth/login, /hooks/* (own token), /ws/agent (own token), static assets. Refuse to start when CHQ_DASHBOARD_TOKEN/CHQ_AGENT_TOKEN/CHQ_HOOK_TOKEN unset unless CHQ_INSECURE_DEV=1. Export a verifyToken(provided, expected) helper for T-004. /ws/agent: header x-agent-token only (drop query token, it lands in access logs). Research: devbox-management doc Q6/Step 4."
     },
@@ -144,11 +249,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:43:31Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/hook-auth.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 733,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m10 passed\u001b[39m\u001b[22m\u001b[90m (10)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:43:31\n\u001b[2m   Duration \u001b[22m 352ms\u001b[2m (transform 69ms, setup 0ms, import 139ms, tests 134ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:43:31Z"
+          },
+          {
+            "cmd": "! grep -q 'dev mode' packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:43:31Z"
+          },
+          {
+            "cmd": "grep -q 'verifyToken' packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:43:31Z"
+          },
+          {
+            "cmd": "grep -q 'verifyToken' packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:43:31Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "hooks.ts:10 allows all when CHQ_HOOK_TOKEN unset; approvals.ts:60 /hooks/permission-request has no token check at all. /hooks/github keeps its webhook-signature auth (github.ts:217) and is out of scope."
     },
@@ -182,11 +322,46 @@
           "timeout": 900
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:44:39Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -f packages/dashboard/app/pages/login.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:44:39Z"
+          },
+          {
+            "cmd": "grep -q '/api/auth/me' packages/dashboard/app/middleware/auth.global.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:44:39Z"
+          },
+          {
+            "cmd": "grep -q '4401' packages/dashboard/app/composables/useWebSocket.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:44:39Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/dashboard",
+            "exit": 0,
+            "duration_ms": 253,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/dashboard\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 108cde1e55a0c122\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.93 KB\n@chq/shared:build: ESM dist/index.js              5.86 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js     18.09 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.43 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js.map 36.15 KB\n@chq/shared:build: ESM ⚡️ Build success in 11ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1175ms\n@chq/shared:build: DTS dist/index.d.ts            4.34 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.68 KB\n@chq/shared:build: DTS dist/browser-Chlw-BV0.d.ts 43.19 KB\n@chq/dashboard:type-check: cache hit, replaying logs a48be66cb190c518\n@chq/dashboard:type-check: \n@chq/dashboard:type-check: > @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n@chq/dashboard:type-check: > nuxt typecheck\n@chq/dashboard:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    35ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:44:39Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Cookie auth is same-origin, so the ~12 raw fetch() call sites need no change. Login posts {token} to /api/auth/login; middleware calls /api/auth/me and redirects to /login on 401. Hub closes unauthenticated /ws/dashboard with 4401; useWebSocket must stop reconnect-looping and route to /login."
     },
@@ -220,11 +395,46 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:45:52Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/features.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 893,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:45:51\n\u001b[2m   Duration \u001b[22m 514ms\u001b[2m (transform 175ms, setup 0ms, import 369ms, tests 69ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:45:51Z"
+          },
+          {
+            "cmd": "grep -q 'features' packages/shared/src/config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:45:51Z"
+          },
+          {
+            "cmd": "grep -q '/api/features' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:45:51Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/hub",
+            "exit": 0,
+            "duration_ms": 251,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/hub\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs ba2d313ee7467e2f\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.93 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js     18.09 KB\n@chq/shared:build: ESM dist/index.js              6.13 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js.map 36.15 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 12ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1047ms\n@chq/shared:build: DTS dist/index.d.ts            4.53 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.68 KB\n@chq/shared:build: DTS dist/browser-Chlw-BV0.d.ts 43.19 KB\n@chq/hub:type-check: cache hit, replaying logs c4f8f157db468e5f\n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    33ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:45:52Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "User choice: keep the code, switch off on the Unraid deploy. With containers=false the hub must not construct ContainerOrchestrator or touch dockerSocketPath, and agentRoutes are not registered; github=false skips GitHubClient init + githubRoutes; jobs/scheduler=false skip jobRoutes/scheduledTaskRoutes. Env form follows the loader's underscore->camelCase rule (commit 23169af), e.g. CHQ_HUB_FEATURES_CONTAINERS=false. Defaults stay true so existing installs are unchanged."
     },
@@ -254,11 +464,39 @@
           "timeout": 900
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:46:51Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q '/api/features' packages/dashboard/app/stores/features.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:46:51Z"
+          },
+          {
+            "cmd": "grep -q 'useFeaturesStore' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:46:51Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/dashboard",
+            "exit": 0,
+            "duration_ms": 251,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/dashboard\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs ba2d313ee7467e2f\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.93 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js     18.09 KB\n@chq/shared:build: ESM dist/index.js              6.13 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js.map 36.15 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 12ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1047ms\n@chq/shared:build: DTS dist/index.d.ts            4.53 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.68 KB\n@chq/shared:build: DTS dist/browser-Chlw-BV0.d.ts 43.19 KB\n@chq/dashboard:type-check: cache hit, replaying logs dee9e252223b7326\n@chq/dashboard:type-check: \n@chq/dashboard:type-check: > @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n@chq/dashboard:type-check: > nuxt typecheck\n@chq/dashboard:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    34ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:46:51Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": ""
     },
@@ -296,11 +534,53 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:48:38Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/agent/src/__tests__/agent-view.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 535,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:48:38\n\u001b[2m   Duration \u001b[22m 135ms\u001b[2m (transform 34ms, setup 0ms, import 50ms, tests 7ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:48:38Z"
+          },
+          {
+            "cmd": "grep -qE 'export (async )?function listAgentSessions' packages/agent/src/agent-view.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:48:38Z"
+          },
+          {
+            "cmd": "grep -q -- '--bg' packages/agent/src/agent-view.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:48:38Z"
+          },
+          {
+            "cmd": "! grep -qE 'exec\\(|shell: true' packages/agent/src/agent-view.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:48:38Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/agent",
+            "exit": 0,
+            "duration_ms": 253,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/agent\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs ba2d313ee7467e2f\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.93 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js     18.09 KB\n@chq/shared:build: ESM dist/index.js              6.13 KB\n@chq/shared:build: ESM dist/chunk-G3CSLLBU.js.map 36.15 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 12ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1047ms\n@chq/shared:build: DTS dist/index.d.ts            4.53 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.68 KB\n@chq/shared:build: DTS dist/browser-Chlw-BV0.d.ts 43.19 KB\n@chq/agent:type-check: cache hit, replaying logs 8aaf1ff963d59277\n@chq/agent:type-check: \n@chq/agent:type-check: > @chq/agent@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/agent\n@chq/agent:type-check: > tsc --noEmit\n@chq/agent:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    32ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:48:38Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Real shape captured 2026-11-27 from claude 2.1.332 'claude agents --json': array of {pid:number, cwd:string, kind:'interactive'|..., startedAt:epoch-ms, sessionId:uuid, name:string, status:'busy'|...}; --all adds completed background sessions. Includes interactive (tmux/terminal) sessions, not only --bg. Use execFile (no shell), 15s timeout, zod .passthrough() so new CLI fields don't break parsing. Fixture must be synthetic (no real paths/ids). Sending input is NOT 'claude --resume <id> msg' (docs: refuses piped I/O); input goes through the attach PTY in T-010. Research: devbox-management doc Q3/Q5, code.claude.com/docs/en/agent-view."
     },
@@ -333,11 +613,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:50:12Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/shared/src/__tests__/protocol.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 569,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m31 passed\u001b[39m\u001b[22m\u001b[90m (31)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:50:11\n\u001b[2m   Duration \u001b[22m 189ms\u001b[2m (transform 50ms, setup 0ms, import 99ms, tests 14ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:50:11Z"
+          },
+          {
+            "cmd": "grep -q \"'agent:bgsessions'\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:50:11Z"
+          },
+          {
+            "cmd": "grep -q \"'hub:bg:attach'\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:50:11Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/shared",
+            "exit": 0,
+            "duration_ms": 249,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/shared\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:type-check: cache hit, replaying logs c827b27b92e2d982\n@chq/shared:type-check: \n@chq/shared:type-check: > @chq/shared@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:type-check: > tsc --noEmit\n@chq/shared:type-check: \n\n Tasks:    1 successful, 1 total\nCached:    1 cached, 1 total\n  Time:    30ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:50:12Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Add to the existing discriminated unions (agent->hub at protocol.ts:38-85, hub->agent at :118-155). Attach output reuses agent:session:output keyed by the claude sessionId."
     },
@@ -372,11 +687,46 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:51:46Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/agent/src/__tests__/attach-pool.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 559,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m9 passed\u001b[39m\u001b[22m\u001b[90m (9)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:51:46\n\u001b[2m   Duration \u001b[22m 135ms\u001b[2m (transform 40ms, setup 0ms, import 52ms, tests 10ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:51:46Z"
+          },
+          {
+            "cmd": "grep -q \"'attach'\" packages/agent/src/attach-pool.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:51:46Z"
+          },
+          {
+            "cmd": "grep -q 'hub:bg:attach' packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:51:46Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/agent",
+            "exit": 0,
+            "duration_ms": 251,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/agent\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 985f0468805a9119\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.98 KB\n@chq/shared:build: ESM dist/chunk-CMLSRP57.js     20.42 KB\n@chq/shared:build: ESM dist/index.js              6.58 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM dist/chunk-CMLSRP57.js.map 41.43 KB\n@chq/shared:build: ESM ⚡️ Build success in 12ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1060ms\n@chq/shared:build: DTS dist/index.d.ts            5.06 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.75 KB\n@chq/shared:build: DTS dist/browser-B0nyodwy.d.ts 48.71 KB\n@chq/agent:type-check: cache hit, replaying logs bc921923fece1666\n@chq/agent:type-check: \n@chq/agent:type-check: > @chq/agent@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/agent\n@chq/agent:type-check: > tsc --noEmit\n@chq/agent:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    33ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:51:46Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Reuse pty-pool.ts chunking + scrubber. Detach kills only the attach PTY; the session keeps running under 'claude daemon'. Sync every 5s and after any start/stop. Mock only node-pty and child_process (true externals). Interactive sessions not started with --bg may not be attachable: surface that as status, do not fake output."
     },
@@ -415,11 +765,53 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:53:49Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/dal.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 616,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m19 passed\u001b[39m\u001b[22m\u001b[90m (19)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:53:48\n\u001b[2m   Duration \u001b[22m 252ms\u001b[2m (transform 45ms, setup 0ms, import 58ms, tests 117ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:53:48Z"
+          },
+          {
+            "cmd": "grep -q 'upsertAgentViewSession' packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:53:48Z"
+          },
+          {
+            "cmd": "grep -q 'agent:bgsessions' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:53:48Z"
+          },
+          {
+            "cmd": "grep -qi 'source' packages/hub/src/migrations/019_agent_view_sessions.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:53:48Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/hub",
+            "exit": 0,
+            "duration_ms": 249,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/hub\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 6c1a747d6f9dea46\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.98 KB\n@chq/shared:build: ESM dist/index.js              6.58 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js     20.68 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js.map 41.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 14ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1079ms\n@chq/shared:build: DTS dist/index.d.ts            5.06 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.75 KB\n@chq/shared:build: DTS dist/browser-DGfxh2Kz.d.ts 49.58 KB\n@chq/hub:type-check: cache hit, replaying logs c768691fa7237ea7\n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    36ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:53:49Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "sessions table (002_sessions.sql) already has claude_session_id; add source ('hub'|'agent_view'), kind, display_name and a unique index on claude_session_id. Sessions that vanish from the sync are marked ended, not deleted. Broadcast session:updated to dashboards."
     },
@@ -453,11 +845,46 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:55:15Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/sessions-agent-view.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 787,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:55:14\n\u001b[2m   Duration \u001b[22m 401ms\u001b[2m (transform 62ms, setup 0ms, import 130ms, tests 197ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:55:14Z"
+          },
+          {
+            "cmd": "grep -q '/api/machines/:id/bg-sessions' packages/hub/src/routes/sessions.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:55:14Z"
+          },
+          {
+            "cmd": "grep -q 'hub:bg:attach' packages/hub/src/routes/sessions.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:55:14Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/hub",
+            "exit": 0,
+            "duration_ms": 248,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/hub\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 6c1a747d6f9dea46\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.98 KB\n@chq/shared:build: ESM dist/index.js              6.58 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js     20.68 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js.map 41.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 14ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1079ms\n@chq/shared:build: DTS dist/index.d.ts            5.06 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.75 KB\n@chq/shared:build: DTS dist/browser-DGfxh2Kz.d.ts 49.58 KB\n@chq/hub:type-check: cache hit, replaying logs 19cef20a856c493d\n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    32ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:55:15Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "POST /api/machines/:id/bg-sessions {cwd,prompt} -> hub:bg:start; POST /api/sessions/:id/attach|detach|stop. Zod-validate bodies; cwd must be absolute and inside the agent's configured project root (agent enforces too). Audit-log every start/stop (existing AuditLogger)."
     },
@@ -488,11 +915,39 @@
           "timeout": 900
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:56:40Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'bg-sessions' packages/dashboard/app/stores/sessions.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:56:40Z"
+          },
+          {
+            "cmd": "grep -q 'attach' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:56:40Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/dashboard",
+            "exit": 0,
+            "duration_ms": 252,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/dashboard\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 6c1a747d6f9dea46\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.98 KB\n@chq/shared:build: ESM dist/index.js              6.58 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js     20.68 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js.map 41.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 14ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1079ms\n@chq/shared:build: DTS dist/index.d.ts            5.06 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.75 KB\n@chq/shared:build: DTS dist/browser-DGfxh2Kz.d.ts 49.58 KB\n@chq/dashboard:type-check: cache hit, replaying logs e1937938abdd0f2e\n@chq/dashboard:type-check: \n@chq/dashboard:type-check: > @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n@chq/dashboard:type-check: > nuxt typecheck\n@chq/dashboard:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    34ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:56:40Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Show kind (interactive/background), status (busy/idle/...), name, cwd, machine. Opening a session sends attach; leaving the page sends detach. Reuse components/terminal (xterm.js) and useTerminal. Loading, empty and error states required."
     },
@@ -531,11 +986,53 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-27T23:59:32Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/approval-longpoll.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 965,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 18:59:31\n\u001b[2m   Duration \u001b[22m 580ms\u001b[2m (transform 69ms, setup 0ms, import 135ms, tests 373ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-27T23:59:32Z"
+          },
+          {
+            "cmd": "grep -qE 'export (class ApprovalWaiter|function createApprovalWaiter)' packages/hub/src/approvals/waiter.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:59:32Z"
+          },
+          {
+            "cmd": "! grep -q 'denying pending human review' packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:59:32Z"
+          },
+          {
+            "cmd": "grep -q 'CHQ_APPROVAL_WAIT_SECONDS' packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-27T23:59:32Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --filter=@chq/hub",
+            "exit": 0,
+            "duration_ms": 249,
+            "tail": "• turbo 2.8.17\n• Packages in scope: @chq/hub\n• Running type-check in 1 packages\n• Remote caching disabled\n@chq/shared:build: cache hit, replaying logs 6c1a747d6f9dea46\n@chq/shared:build: \n@chq/shared:build: > @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n@chq/shared:build: > tsup\n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            1.98 KB\n@chq/shared:build: ESM dist/index.js              6.58 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js     20.68 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.88 KB\n@chq/shared:build: ESM dist/chunk-XNTBO7PM.js.map 41.88 KB\n@chq/shared:build: ESM ⚡️ Build success in 14ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1079ms\n@chq/shared:build: DTS dist/index.d.ts            5.06 KB\n@chq/shared:build: DTS dist/browser.d.ts          1.75 KB\n@chq/shared:build: DTS dist/browser-DGfxh2Kz.d.ts 49.58 KB\n@chq/hub:type-check: cache hit, replaying logs fc4ed42744f958b1\n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    33ms >>> FULL TURBO",
+            "recorded_at": "2026-11-27T23:59:32Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Today approvals.ts:73 404s sessions the hub did not spawn and :128-140 default-denies immediately. New: upsert the session from the hook payload (session_id, cwd) + x-chq-machine header; policy auto-approve/deny unchanged; otherwise insert approval, broadcast to dashboards, await waiter up to CHQ_APPROVAL_WAIT_SECONDS (default 240, must stay below the hook timeout of 300). /api/approvals/:id/respond (approvals.ts:185) and bulk respond resolve the waiter. On timeout return no decision so Claude shows its normal prompt: confirm the exact 'no decision' response shape against https://code.claude.com/docs/en/hooks (PermissionRequest) before implementing."
     },
@@ -569,7 +1066,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
