@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { useRoute } from 'vue-router';
 import { useTheme } from 'vuetify';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
 import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
+import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
 
 const drawer = ref(true);
 const theme = useTheme();
@@ -38,7 +40,7 @@ const chipLabel = computed(() => {
   }
 });
 
-const navItems = [
+const allNavItems = [
   { title: 'Overview', icon: 'mdi-view-dashboard', to: '/' },
   { title: 'Jobs', icon: 'mdi-briefcase-outline', to: '/jobs' },
   { title: 'Repos', icon: 'mdi-source-repository', to: '/repos' },
@@ -53,6 +55,25 @@ const navItems = [
   { title: 'Settings', icon: 'mdi-cog', to: '/settings/approval-policies' },
   { title: 'Help', icon: 'mdi-help-circle-outline', to: '/help' },
 ];
+
+const features = useFeaturesStore();
+const route = useRoute();
+
+onMounted(() => {
+  if (!features.loaded && !features.loading) void features.fetchFeatures();
+});
+
+const navItems = computed(() =>
+  allNavItems.filter((item) => {
+    const key = requiredFeatureFor(item.to);
+    return key === null || features.isEnabled(key);
+  }),
+);
+
+const routeDisabled = computed(() => {
+  const key = requiredFeatureFor(route.path);
+  return key !== null && !features.isEnabled(key);
+});
 
 function toggleTheme(): void {
   theme.global.name.value = theme.global.current.value.dark ? 'light' : 'dark';
@@ -116,7 +137,10 @@ function toggleTheme(): void {
 
     <v-main>
       <v-container fluid class="pa-6">
-        <slot />
+        <v-alert v-if="routeDisabled" type="info" variant="tonal">
+          This feature is disabled on this hub
+        </v-alert>
+        <slot v-else />
       </v-container>
     </v-main>
   </v-app>
