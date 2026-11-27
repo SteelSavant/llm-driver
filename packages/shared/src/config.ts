@@ -35,6 +35,11 @@ export const hubConfigSchema = z.object({
   // CAP-047 / story 019-004: recordings retention. 0 disables.
   recordingsMaxAgeDays: z.number().default(30),
   recordingsMaxSizeGb: z.number().default(10),
+  // Feature flags (CHQ_HUB_FEATURES_* env). Default on so existing installs are unchanged.
+  featuresContainers: z.boolean().default(true),
+  featuresGithub: z.boolean().default(true),
+  featuresJobs: z.boolean().default(true),
+  featuresScheduler: z.boolean().default(true),
 });
 export type HubConfig = z.infer<typeof hubConfigSchema>;
 

@@ -34,6 +34,28 @@ import { createTelemetryFromEnv } from './costs/telemetry.js';
 import { startRetentionCron } from './retention.js';
 import { assertAuthConfig, registerAuth, verifyToken, type AuthHandle } from './auth.js';
 
+export interface ResolvedFeatures {
+  containers: boolean;
+  github: boolean;
+  jobs: boolean;
+  scheduler: boolean;
+}
+
+/**
+ * Resolve effective feature flags from config. Jobs require the GitHub client
+ * (jobRoutes takes a non-optional GitHubClient), so jobs is off when github is off.
+ */
+export function resolveFeatures(
+  config: Pick<HubConfig, 'featuresContainers' | 'featuresGithub' | 'featuresJobs' | 'featuresScheduler'>,
+): ResolvedFeatures {
+  return {
+    containers: config.featuresContainers,
+    github: config.featuresGithub,
+    jobs: config.featuresJobs && config.featuresGithub,
+    scheduler: config.featuresScheduler,
+  };
+}
+
 export async function createServer(config: HubConfig): Promise<ReturnType<typeof Fastify>> {
   const app = Fastify({
     logger: {
@@ -75,9 +97,17 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   agentHandler.setDashboardBroadcast(broadcastToDashboard);
 
   // Container orchestrator for dynamic agent spawning
-  const orchestrator = new ContainerOrchestrator(db, config, app.log as unknown as import('pino').Logger);
-  orchestrator.setDashboardBroadcast(broadcastToDashboard);
-  agentHandler.setOrchestrator(orchestrator);
+  const features = resolveFeatures(config);
+  const disabled = Object.entries(features).filter(([, on]) => !on).map(([name]) => name);
+  if (disabled.length > 0) app.log.info({ disabled }, 'Disabled features: ' + disabled.join(', '));
+
+  const orchestrator = features.containers
+    ? new ContainerOrchestrator(db, config, app.log as unknown as import('pino').Logger)
+    : undefined;
+  if (orchestrator) {
+    orchestrator.setDashboardBroadcast(broadcastToDashboard);
+    agentHandler.setOrchestrator(orchestrator);
+  }
 
   // Auth guard: refuse to start without tokens (unless CHQ_INSECURE_DEV=1)
   assertAuthConfig(process.env, app.log);
@@ -154,13 +184,16 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await templateRoutes(app, db);
   await healthHistoryRoutes(app, db);
   await repoRoutes(app, db);
-  const githubClient = new GitHubClient(db, app.log);
-  await githubClient.initialize();
-  await jobRoutes(app, db, agentHandler, githubClient);
-  await githubRoutes(app, db, githubClient, broadcastToDashboard);
+  app.get('/api/features', async () => features);
+  if (features.github) {
+    const githubClient = new GitHubClient(db, app.log);
+    await githubClient.initialize();
+    if (features.jobs) await jobRoutes(app, db, agentHandler, githubClient);
+    await githubRoutes(app, db, githubClient, broadcastToDashboard);
+  }
   await costRoutes(app, db);
-  await scheduledTaskRoutes(app, db);
-  await agentRoutes(app, orchestrator);
+  if (features.scheduler) await scheduledTaskRoutes(app, db);
+  if (orchestrator) await agentRoutes(app, orchestrator);
   await auditLogRoutes(app, auditLogger);
   // CAP-016: SDK session discovery — filesystem fallback until the
   // official SDK client ships.
@@ -220,7 +253,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     return reply.code(404).send({ error: 'Not found' });
   });
 
-  await orchestrator.initialize();
+  if (orchestrator) await orchestrator.initialize();
 
   // Graceful shutdown
   const shutdown = async (): Promise<void> => {
@@ -230,7 +263,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     await telemetry.flush();
     agentHandler.dispose();
     dashboardHandler.dispose();
-    await orchestrator.dispose();
+    if (orchestrator) await orchestrator.dispose();
     db.close();
     await app.close();
     process.exit(0);
