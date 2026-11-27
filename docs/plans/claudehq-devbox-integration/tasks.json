@@ -1,0 +1,732 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "claudehq-devbox-integration",
+  "updated": "2026-11-27T23:35:08Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Fix type-check baseline (hub notifications.ts TS2554, agent test Buffer typing)",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/notifications.ts",
+        "packages/agent/src/__tests__/workspace-provisioner.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm turbo type-check --continue",
+          "timeout": 900
+        },
+        {
+          "cmd": "pnpm vitest run packages/hub packages/agent --reporter=dot",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Errors captured 2026-11-27: hub src/notifications.ts(28,39) TS2554 expected 1 arg got 0, (49,7) expected 1 got 5; agent src/__tests__/workspace-provisioner.test.ts(58,186,205) TS2345 Buffer<ArrayBufferLike> vs NonSharedBuffer. Fix the source bug in notifications.ts; fix test typing without 'as any'."
+    },
+    {
+      "id": "T-002",
+      "title": "Move runtime baseline to Node 24 (engines + hub/agent Docker images)",
+      "role": "infra",
+      "files": [
+        "package.json",
+        "Dockerfile.hub",
+        "Dockerfile.agent"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q '\"node\": \">=24\"' package.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qE '^FROM node:22' Dockerfile.hub Dockerfile.agent",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^FROM node:24-bookworm-slim' Dockerfile.hub",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm build",
+          "timeout": 900
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Devbox and laptop run node 24 via mise; node-pty and better-sqlite3 must build under 24. Research: 2026-11-27_unraid-remote-dev-environment.md (toolchain)."
+    },
+    {
+      "id": "T-003",
+      "title": "Hub dashboard auth: token login -> signed HttpOnly cookie guarding /api/* and /ws/dashboard; header-only timing-safe agent token",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/auth.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/auth.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/auth.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'timingSafeEqual' packages/hub/src/auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/api/auth/login' packages/hub/src/auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CHQ_DASHBOARD_TOKEN' packages/hub/src/auth.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'as Record<string, string | undefined>).token' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/hub",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Today /api/* and /ws/dashboard have no auth (server.ts:104-125) = RCE for anyone reaching :7700. POST /api/auth/login {token} -> HMAC-SHA256 cookie (CHQ_SESSION_SECRET), HttpOnly, SameSite=Strict, Secure when x-forwarded-proto=https; GET /api/auth/me; POST /api/auth/logout. Exempt /health, /api/auth/login, /hooks/* (own token), /ws/agent (own token), static assets. Refuse to start when CHQ_DASHBOARD_TOKEN/CHQ_AGENT_TOKEN/CHQ_HOOK_TOKEN unset unless CHQ_INSECURE_DEV=1. Export a verifyToken(provided, expected) helper for T-004. /ws/agent: header x-agent-token only (drop query token, it lands in access logs). Research: devbox-management doc Q6/Step 4."
+    },
+    {
+      "id": "T-004",
+      "title": "Mandatory timing-safe hook token on all /hooks/* incl. /hooks/permission-request",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/hooks.ts",
+        "packages/hub/src/routes/approvals.ts",
+        "packages/hub/src/__tests__/hook-auth.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/hook-auth.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "! grep -q 'dev mode' packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'verifyToken' packages/hub/src/routes/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'verifyToken' packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "hooks.ts:10 allows all when CHQ_HOOK_TOKEN unset; approvals.ts:60 /hooks/permission-request has no token check at all. /hooks/github keeps its webhook-signature auth (github.ts:217) and is out of scope."
+    },
+    {
+      "id": "T-005",
+      "title": "Dashboard login page, global auth middleware, WS 4401 -> login redirect",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/login.vue",
+        "packages/dashboard/app/middleware/auth.global.ts",
+        "packages/dashboard/app/composables/useWebSocket.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "test -f packages/dashboard/app/pages/login.vue",
+          "timeout": 5
+        },
+        {
+          "cmd": "grep -q '/api/auth/me' packages/dashboard/app/middleware/auth.global.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '4401' packages/dashboard/app/composables/useWebSocket.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/dashboard",
+          "timeout": 900
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Cookie auth is same-origin, so the ~12 raw fetch() call sites need no change. Login posts {token} to /api/auth/login; middleware calls /api/auth/me and redirects to /login on 401. Hub closes unauthenticated /ws/dashboard with 4401; useWebSocket must stop reconnect-looping and route to /login."
+    },
+    {
+      "id": "T-006",
+      "title": "Feature flags: containers/github/jobs/scheduler switchable by config; GET /api/features",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/config.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/features.test.ts"
+      ],
+      "depends_on": [
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/features.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'features' packages/shared/src/config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/api/features' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/hub",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "User choice: keep the code, switch off on the Unraid deploy. With containers=false the hub must not construct ContainerOrchestrator or touch dockerSocketPath, and agentRoutes are not registered; github=false skips GitHubClient init + githubRoutes; jobs/scheduler=false skip jobRoutes/scheduledTaskRoutes. Env form follows the loader's underscore->camelCase rule (commit 23169af), e.g. CHQ_HUB_FEATURES_CONTAINERS=false. Defaults stay true so existing installs are unchanged."
+    },
+    {
+      "id": "T-007",
+      "title": "Dashboard hides disabled features (nav + routes) from /api/features",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/features.ts",
+        "packages/dashboard/app/layouts/default.vue"
+      ],
+      "depends_on": [
+        "T-006",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q '/api/features' packages/dashboard/app/stores/features.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'useFeaturesStore' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/dashboard",
+          "timeout": 900
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": ""
+    },
+    {
+      "id": "T-008",
+      "title": "Agent: agent-view adapter (list via claude agents --json, start via claude --bg, stop) with zod schema + fixture",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/agent-view.ts",
+        "packages/agent/src/__tests__/agent-view.test.ts",
+        "packages/agent/src/__tests__/fixtures/claude-agents.json"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/agent/src/__tests__/agent-view.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export (async )?function listAgentSessions' packages/agent/src/agent-view.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q -- '--bg' packages/agent/src/agent-view.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qE 'exec\\(|shell: true' packages/agent/src/agent-view.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/agent",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Real shape captured 2026-11-27 from claude 2.1.332 'claude agents --json': array of {pid:number, cwd:string, kind:'interactive'|..., startedAt:epoch-ms, sessionId:uuid, name:string, status:'busy'|...}; --all adds completed background sessions. Includes interactive (tmux/terminal) sessions, not only --bg. Use execFile (no shell), 15s timeout, zod .passthrough() so new CLI fields don't break parsing. Fixture must be synthetic (no real paths/ids). Sending input is NOT 'claude --resume <id> msg' (docs: refuses piped I/O); input goes through the attach PTY in T-010. Research: devbox-management doc Q3/Q5, code.claude.com/docs/en/agent-view."
+    },
+    {
+      "id": "T-009",
+      "title": "Protocol: agent:bgsessions sync + hub:bg:start/attach/detach/stop messages",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/protocol.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/shared/src/__tests__/protocol.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"'agent:bgsessions'\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'hub:bg:attach'\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/shared",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Add to the existing discriminated unions (agent->hub at protocol.ts:38-85, hub->agent at :118-155). Attach output reuses agent:session:output keyed by the claude sessionId."
+    },
+    {
+      "id": "T-010",
+      "title": "Agent daemon: periodic agent-view sync, attach PTY (claude attach <id>) streaming + input + detach/stop",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/attach-pool.ts",
+        "packages/agent/src/__tests__/attach-pool.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/agent/src/__tests__/attach-pool.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"'attach'\" packages/agent/src/attach-pool.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hub:bg:attach' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/agent",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Reuse pty-pool.ts chunking + scrubber. Detach kills only the attach PTY; the session keeps running under 'claude daemon'. Sync every 5s and after any start/stop. Mock only node-pty and child_process (true externals). Interactive sessions not started with --bg may not be attachable: surface that as status, do not fake output."
+    },
+    {
+      "id": "T-011",
+      "title": "Hub: ingest agent-view sessions (migration 019 + DAL upsert + agent-handler)",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/019_agent_view_sessions.sql",
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/dal.test.ts"
+      ],
+      "depends_on": [
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/dal.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'upsertAgentViewSession' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'agent:bgsessions' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qi 'source' packages/hub/src/migrations/019_agent_view_sessions.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/hub",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "sessions table (002_sessions.sql) already has claude_session_id; add source ('hub'|'agent_view'), kind, display_name and a unique index on claude_session_id. Sessions that vanish from the sync are marked ended, not deleted. Broadcast session:updated to dashboards."
+    },
+    {
+      "id": "T-012",
+      "title": "Hub REST: start background session on a machine, attach/detach, stop",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/__tests__/sessions-agent-view.test.ts"
+      ],
+      "depends_on": [
+        "T-011",
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/sessions-agent-view.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q '/api/machines/:id/bg-sessions' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hub:bg:attach' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/hub",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "POST /api/machines/:id/bg-sessions {cwd,prompt} -> hub:bg:start; POST /api/sessions/:id/attach|detach|stop. Zod-validate bodies; cwd must be absolute and inside the agent's configured project root (agent enforces too). Audit-log every start/stop (existing AuditLogger)."
+    },
+    {
+      "id": "T-013",
+      "title": "Dashboard sessions UI: agent-view list, New session dialog, live attach terminal, stop",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/sessions.ts",
+        "packages/dashboard/app/pages/sessions/index.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'bg-sessions' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attach' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/dashboard",
+          "timeout": 900
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Show kind (interactive/background), status (busy/idle/...), name, cwd, machine. Opening a session sends attach; leaving the page sends detach. Reuse components/terminal (xterm.js) and useTerminal. Loading, empty and error states required."
+    },
+    {
+      "id": "T-014",
+      "title": "PermissionRequest long-poll: register unknown sessions from the hook, wait for a dashboard decision, fall back to the terminal prompt on timeout",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/approvals/waiter.ts",
+        "packages/hub/src/routes/approvals.ts",
+        "packages/hub/src/__tests__/approval-longpoll.test.ts"
+      ],
+      "depends_on": [
+        "T-004",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/approval-longpoll.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'export (class ApprovalWaiter|function createApprovalWaiter)' packages/hub/src/approvals/waiter.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'denying pending human review' packages/hub/src/routes/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CHQ_APPROVAL_WAIT_SECONDS' packages/hub/src/routes/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --filter=@chq/hub",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Today approvals.ts:73 404s sessions the hub did not spawn and :128-140 default-denies immediately. New: upsert the session from the hook payload (session_id, cwd) + x-chq-machine header; policy auto-approve/deny unchanged; otherwise insert approval, broadcast to dashboards, await waiter up to CHQ_APPROVAL_WAIT_SECONDS (default 240, must stay below the hook timeout of 300). /api/approvals/:id/respond (approvals.ts:185) and bulk respond resolve the waiter. On timeout return no decision so Claude shows its normal prompt: confirm the exact 'no decision' response shape against https://code.claude.com/docs/en/hooks (PermissionRequest) before implementing."
+    },
+    {
+      "id": "T-015",
+      "title": "Agent hooks-config: add PermissionRequest + token/machine headers; merge claudeHQ entries without clobbering user hooks; uninstall",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/hooks-config.ts",
+        "packages/agent/src/__tests__/hooks-config.test.ts"
+      ],
+      "depends_on": [
+        "T-014"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/agent/src/__tests__/hooks-config.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'PermissionRequest' packages/agent/src/hooks-config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'x-hook-token' packages/agent/src/hooks-config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qF 'settings.hooks = { ...(settings.hooks ?? {}), ...hooksConfig }' packages/agent/src/hooks-config.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "hooks-config.ts:73-76 replaces each event's whole array, deleting the user's own hooks (e.g. blitz hooks on the laptop/devbox). Identify claudeHQ entries by hub URL prefix; idempotent re-run; removeHooksConfig() for uninstall. PermissionRequest timeout 300. Header values via env interpolation (CHQ_HOOK_TOKEN, CHQ_MACHINE_ID): confirm http-hook 'headers'/'allowedEnvVars' field names in https://code.claude.com/docs/en/hooks. Test against a temp HOME, never the real ~/.claude."
+    },
+    {
+      "id": "T-016",
+      "title": "Unraid deploy stack: hub-only compose (no docker.sock), Tailscale sidecar serve, appdata volumes, extras off",
+      "role": "infra",
+      "files": [
+        "deploy/unraid/docker-compose.yml",
+        "deploy/unraid/ts-serve.json",
+        "deploy/unraid/.env.example"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "docker compose -f deploy/unraid/docker-compose.yml --env-file deploy/unraid/.env.example config -q",
+          "timeout": 60
+        },
+        {
+          "cmd": "! grep -q 'docker.sock' deploy/unraid/docker-compose.yml",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CHQ_HUB_FEATURES_CONTAINERS=false' deploy/unraid/docker-compose.yml",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/mnt/user/appdata/claudehq' deploy/unraid/docker-compose.yml",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CHQ_DASHBOARD_TOKEN' deploy/unraid/.env.example",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Runs under Unraid's Compose Manager plugin (installed; Docker Compose v5.5.0). Base on deploy/docker-compose.tailscale.yml (tailscale sidecar, TS_SERVE_CONFIG, litestream) minus orchestrator/docker.sock. Hub also publishes 7700 on the LAN for SWAG. Tailnet hostname claudehq. Secrets only in .env (never committed); .env.example holds placeholders."
+    },
+    {
+      "id": "T-017",
+      "title": "SWAG proxy conf for claudehq.levz.com (shared allowlist, WebSocket upgrade)",
+      "role": "infra",
+      "files": [
+        "deploy/unraid/swag/claudehq.subdomain.conf"
+      ],
+      "depends_on": [
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'server_name claudehq\\.\\*;' deploy/unraid/swag/claudehq.subdomain.conf",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'include /config/nginx/allowlist.conf;' deploy/unraid/swag/claudehq.subdomain.conf",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'proxy_set_header Upgrade' deploy/unraid/swag/claudehq.subdomain.conf",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Mirror the existing /mnt/user/appdata/swag/nginx/proxy-confs/radarr.subdomain.conf pattern (ssl.conf include, access_log if=$levz_loggable, allowlist.conf include, 3600s timeouts). allowlist.conf carries the 'deny 10.10.50.1' first rule (router SNAT, see memory). DNS: *.levz.com already resolves to the proxy."
+    },
+    {
+      "id": "T-018",
+      "title": "Devbox agent install: systemd user unit + install script (config, hooks, linger)",
+      "role": "infra",
+      "files": [
+        "deploy/systemd/chq-agent.service",
+        "scripts/install-agent.sh"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-015"
+      ],
+      "verify": [
+        {
+          "cmd": "bash -n scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '^ExecStart=' deploy/systemd/chq-agent.service",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'enable-linger' scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CHQ_AGENT_TOKEN' scripts/install-agent.sh",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "User unit (not root): Claude Code refuses bypassPermissions as root and the agent must see the user's ~/.claude. Install script builds the agent, writes ~/.chq/config.json (machineId devbox, hubUrl ws://<hub>:7700), stores tokens in an EnvironmentFile with 0600, calls writeHooksConfig, then 'loginctl enable-linger' and 'systemctl --user enable --now chq-agent'. node from the mise shim path."
+    },
+    {
+      "id": "T-019",
+      "title": "End-to-end smoke script: login, list devbox sessions, start/attach/stop, approval round-trip",
+      "role": "test",
+      "files": [
+        "scripts/smoke-devbox.sh"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-014",
+        "T-017",
+        "T-018"
+      ],
+      "verify": [
+        {
+          "cmd": "bash -n scripts/smoke-devbox.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/api/auth/login' scripts/smoke-devbox.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'bg-sessions' scripts/smoke-devbox.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/api/approvals' scripts/smoke-devbox.sh",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Runs against a live hub + devbox agent (manual step in spec §Verification): asserts 401 without cookie, login, devbox machine online, start a bg session in a scratch repo with a trivial prompt, attach receives output, stop; triggers a PermissionRequest and approves it via API within the wait window. Exits non-zero on any failed step."
+    }
+  ]
+}

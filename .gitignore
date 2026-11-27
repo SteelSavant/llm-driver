@@ -32,3 +32,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# blitz session state
+.cc-sessions/
