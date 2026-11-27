@@ -227,7 +227,7 @@ export async function sessionRoutes(
     const session = dal.getSession(req.params.id);
     if (!session) return reply.code(404).send({ error: 'Session not found' });
 
-    if (session.status !== 'running') {
+    if (session.source !== 'agent_view' && session.status !== 'running') {
       return reply.code(400).send({ error: 'Session is not running' });
     }
 
@@ -240,6 +240,149 @@ export async function sessionRoutes(
     });
 
     return { status: 'input_sent' };
+  });
+
+  // ── Agent-view (claude --bg) sessions ───────────────────────
+
+  const bgStartBody = z.object({
+    prompt: z.string().min(1).max(65536),
+    cwd: z
+      .string()
+      .refine((p) => p.startsWith('/'), { message: 'cwd must be absolute' })
+      .refine((p) => !p.split('/').includes('..'), { message: "cwd must not contain '..'" }),
+  });
+
+  const bgAttachBody = z.object({
+    cols: z.number().int().min(20).max(500).optional(),
+    rows: z.number().int().min(5).max(200).optional(),
+  });
+
+  const BG_START_TIMEOUT_MS = 30_000;
+
+  app.post<{ Params: { id: string } }>('/api/machines/:id/bg-sessions', async (req, reply) => {
+    const parsed = bgStartBody.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues.map((i) => i.message).join('; ') });
+    }
+    const machineId = req.params.id;
+    if (!dal.getMachine(machineId)) return reply.code(404).send({ error: 'Machine not found' });
+    if (!agentHandler.getConnectedAgentIds().includes(machineId)) {
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+
+    const requestId = randomUUID();
+    type Outcome =
+      | { kind: 'started'; sessionId?: string; name?: string }
+      | { kind: 'error'; message: string; op: string }
+      | { kind: 'timeout' };
+
+    let listener: ((msg: Record<string, unknown>) => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const outcome = new Promise<Outcome>((resolve) => {
+      listener = (msg) => {
+        if (msg.requestId !== requestId) return;
+        if (msg.type === 'agent:bg:started') {
+          resolve({
+            kind: 'started',
+            sessionId: typeof msg.sessionId === 'string' ? msg.sessionId : undefined,
+            name: typeof msg.name === 'string' ? msg.name : undefined,
+          });
+        } else if (msg.type === 'agent:bg:error') {
+          resolve({
+            kind: 'error',
+            message: typeof msg.message === 'string' ? msg.message : 'Agent error',
+            op: typeof msg.op === 'string' ? msg.op : 'start',
+          });
+        }
+      };
+      agentHandler.bgEvents.on('bg', listener);
+      timer = setTimeout(() => resolve({ kind: 'timeout' }), BG_START_TIMEOUT_MS);
+    });
+
+    const sent = agentHandler.sendToAgent(machineId, {
+      type: 'hub:bg:start',
+      requestId,
+      prompt: parsed.data.prompt,
+      cwd: parsed.data.cwd,
+    });
+    const result: Outcome = sent
+      ? await outcome
+      : { kind: 'error', message: 'Failed to reach agent', op: 'start' };
+    if (timer) clearTimeout(timer);
+    if (listener) agentHandler.bgEvents.off('bg', listener);
+
+    audit.append({
+      action: 'session.bg_start',
+      entityType: 'machine',
+      entityId: machineId,
+      actor: 'dashboard',
+      details: { requestId, cwd: parsed.data.cwd, outcome: result.kind },
+    });
+
+    if (result.kind === 'started') {
+      return reply.code(201).send({ requestId, sessionId: result.sessionId, name: result.name });
+    }
+    if (result.kind === 'error') {
+      return reply.code(502).send({ error: result.message, op: result.op });
+    }
+    return reply.code(202).send({ requestId, pending: true });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/attach', async (req, reply) => {
+    const session = dal.getSession(req.params.id);
+    if (!session || session.source !== 'agent_view') {
+      return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    const parsed = bgAttachBody.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid cols/rows' });
+    if (!agentHandler.getConnectedAgentIds().includes(session.machine_id)) {
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+    if (session.attachable === false) {
+      return reply.code(409).send({
+        error: "interactive sessions started outside claudeHQ can't be attached; use the terminal",
+      });
+    }
+    const sent = agentHandler.sendToAgent(session.machine_id, {
+      type: 'hub:bg:attach',
+      sessionId: session.id,
+      cols: parsed.data.cols,
+      rows: parsed.data.rows,
+    });
+    if (!sent) return reply.code(409).send({ error: 'Agent is not connected' });
+    return reply.code(202).send({ status: 'attaching' });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/detach', async (req, reply) => {
+    const session = dal.getSession(req.params.id);
+    if (!session || session.source !== 'agent_view') {
+      return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    const sent = agentHandler.sendToAgent(session.machine_id, {
+      type: 'hub:bg:detach',
+      sessionId: session.id,
+    });
+    if (!sent) return reply.code(409).send({ error: 'Agent is not connected' });
+    return reply.code(202).send({ status: 'detaching' });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/stop', async (req, reply) => {
+    const session = dal.getSession(req.params.id);
+    if (!session || session.source !== 'agent_view') {
+      return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    const sent = agentHandler.sendToAgent(session.machine_id, {
+      type: 'hub:bg:stop',
+      sessionId: session.id,
+    });
+    if (!sent) return reply.code(409).send({ error: 'Agent is not connected' });
+    audit.append({
+      action: 'session.bg_stop',
+      entityType: 'session',
+      entityId: session.id,
+      actor: 'dashboard',
+    });
+    return reply.code(202).send({ status: 'stopping' });
   });
 
   const uuidSchema = z.string().uuid();
