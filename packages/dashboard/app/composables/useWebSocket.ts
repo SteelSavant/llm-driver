@@ -5,7 +5,7 @@ import {
   type DashboardToHubMessage,
 } from '@chq/shared/browser';
 
-export type WsState = 'connecting' | 'connected' | 'disconnected' | 'error';
+export type WsState = 'connecting' | 'connected' | 'disconnected' | 'error' | 'unauthorized';
 
 type MessageHandler = (msg: HubToDashboardMessage) => void;
 
@@ -46,8 +46,8 @@ function getWsUrl(): string {
   // In dev, use runtimeConfig or fall back to Hub default port
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
-  if (window.location.port === '7700') {
-    // Production: dashboard served by Hub on same port
+  if (!import.meta.dev) {
+    // Production: dashboard served same-origin (Hub, Tailscale serve, reverse proxy)
     return `${protocol}//${window.location.host}/ws/dashboard`;
   }
 
@@ -109,10 +109,19 @@ function doConnect(): void {
     }
   };
 
-  ws.onclose = () => {
-    state.value = 'disconnected';
+  ws.onclose = (event) => {
     ws = null;
     _global.__chq_ws = null;
+    if (event.code === 4401) {
+      state.value = 'unauthorized';
+      try {
+        void navigateTo('/login');
+      } catch {
+        // navigateTo not available outside Nuxt context
+      }
+      return;
+    }
+    state.value = 'disconnected';
     scheduleReconnect();
   };
 
@@ -185,8 +194,20 @@ export function useWebSocket() {
     _global.__chq_ws_init = false;
   }
 
+  function reconnect(): void {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    reconnectAttempts = 0;
+    initialized = true;
+    _global.__chq_ws_init = true;
+    doConnect();
+  }
+
   return {
     state,
+    reconnect,
     send,
     subscribe,
     unsubscribe,
