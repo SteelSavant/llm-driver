@@ -30,6 +30,8 @@ export {
   dashboardToHubSchema,
   subscribeSchema,
   unsubscribeSchema,
+  type AgentViewSessionInfo,
+  agentViewSessionSchema,
 } from './protocol.js';
 
 export {
