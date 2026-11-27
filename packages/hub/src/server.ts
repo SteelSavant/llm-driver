@@ -32,6 +32,7 @@ import { createEnforcementSweeper } from './scheduler/enforcement.js';
 import { createFilesystemSdkClient } from './services/agent-sdk-client.js';
 import { createTelemetryFromEnv } from './costs/telemetry.js';
 import { startRetentionCron } from './retention.js';
+import { assertAuthConfig, registerAuth, verifyToken, type AuthHandle } from './auth.js';
 
 export async function createServer(config: HubConfig): Promise<ReturnType<typeof Fastify>> {
   const app = Fastify({
@@ -78,6 +79,13 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   orchestrator.setDashboardBroadcast(broadcastToDashboard);
   agentHandler.setOrchestrator(orchestrator);
 
+  // Auth guard: refuse to start without tokens (unless CHQ_INSECURE_DEV=1)
+  assertAuthConfig(process.env, app.log);
+  const dashboardToken = process.env.CHQ_DASHBOARD_TOKEN;
+  const auth: AuthHandle = dashboardToken
+    ? await registerAuth(app, { dashboardToken, sessionSecret: process.env.CHQ_SESSION_SECRET })
+    : { isAuthenticated: () => true };
+
   // Rate limiting — 100 requests per minute globally
   await app.register(rateLimit, { max: 100, timeWindow: '1 minute' });
 
@@ -101,14 +109,13 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     connectedAgents: agentHandler.getConnectedAgentIds().length,
   }));
 
-  // Agent WebSocket — token auth when CHQ_AGENT_TOKEN is configured
+  // Agent WebSocket — token via x-agent-token header only
   app.get('/ws/agent', { websocket: true }, (socket, req) => {
     const expectedToken = process.env.CHQ_AGENT_TOKEN;
     if (expectedToken) {
-      const provided =
-        (req.query as Record<string, string | undefined>).token ??
-        req.headers['x-agent-token'];
-      if (provided !== expectedToken) {
+      const header = req.headers['x-agent-token'];
+      const provided = Array.isArray(header) ? header[0] : header;
+      if (!verifyToken(provided, expectedToken)) {
         app.log.warn('Agent WebSocket rejected: invalid token');
         socket.close(4401, 'Unauthorized');
         return;
@@ -118,7 +125,11 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   });
 
   // Dashboard WebSocket (with subscribe/unsubscribe message handling)
-  app.get('/ws/dashboard', { websocket: true }, (socket) => {
+  app.get('/ws/dashboard', { websocket: true }, (socket, req) => {
+    if (!auth.isAuthenticated(req)) {
+      socket.close(4401, 'Unauthorized');
+      return;
+    }
     dashboardHandler.handleConnection(socket);
   });
 
