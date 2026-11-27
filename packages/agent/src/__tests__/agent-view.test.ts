@@ -1,0 +1,101 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
+
+import { execFile } from 'node:child_process';
+import {
+  AgentViewError,
+  listAgentSessions,
+  startBackgroundSession,
+  stopAgentSession,
+} from '../agent-view.js';
+
+const fixture = readFileSync(join(__dirname, 'fixtures', 'claude-agents.json'), 'utf8');
+const mockExec = vi.mocked(execFile) as unknown as ReturnType<typeof vi.fn>;
+
+type Cb = (err: Error | null, stdout: string, stderr: string) => void;
+function respond(handler: (args: string[]) => { err?: Error; stdout?: string }): void {
+  mockExec.mockImplementation((_f: string, args: string[], _o: unknown, cb: Cb) => {
+    const r = handler(args);
+    cb(r.err ?? null, r.stdout ?? '', '');
+  });
+}
+
+beforeEach(() => {
+  mockExec.mockReset();
+});
+
+describe('listAgentSessions', () => {
+  it('parses valid sessions, skips malformed, keeps passthrough fields', async () => {
+    respond(() => ({ stdout: fixture }));
+    const onSkipped = vi.fn();
+    const sessions = await listAgentSessions({ onSkipped });
+    expect(sessions).toHaveLength(3);
+    expect(sessions.map((s) => s.kind)).toEqual(['interactive', 'background', 'background']);
+    expect(sessions[1]).toMatchObject({ extraField: 'kept' });
+    expect(onSkipped).toHaveBeenCalledWith(1);
+    expect(mockExec.mock.calls[0]![1]).toEqual(['agents', '--json']);
+  });
+
+  it('passes --all and --cwd', async () => {
+    respond(() => ({ stdout: '[]' }));
+    await listAgentSessions({ all: true, cwd: '/home/dev/projects/demo', claudeBinary: '/bin/claude' });
+    expect(mockExec.mock.calls[0]![0]).toBe('/bin/claude');
+    expect(mockExec.mock.calls[0]![1]).toEqual(['agents', '--json', '--all', '--cwd', '/home/dev/projects/demo']);
+  });
+
+  it('throws AgentViewError on non-zero exit and invalid JSON', async () => {
+    respond(() => ({ err: new Error('exit 1\nsecret stdout') }));
+    await expect(listAgentSessions()).rejects.toBeInstanceOf(AgentViewError);
+    respond(() => ({ stdout: 'not json' }));
+    await expect(listAgentSessions()).rejects.toThrow('invalid JSON');
+  });
+});
+
+describe('startBackgroundSession', () => {
+  it('rejects relative cwd and empty prompt', async () => {
+    await expect(startBackgroundSession({ prompt: 'hi', cwd: 'rel/dir' })).rejects.toThrow();
+    await expect(startBackgroundSession({ prompt: '  ', cwd: '/abs' })).rejects.toThrow();
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('runs --bg in cwd and returns the new session id', async () => {
+    const created = '44444444-4444-4444-8444-444444444444';
+    let started = false;
+    respond((args) => {
+      if (args[0] === '--bg') {
+        started = true;
+        return { stdout: '' };
+      }
+      const base = JSON.parse(fixture) as unknown[];
+      const extra = { cwd: '/home/dev/projects/demo', kind: 'background', startedAt: 1, sessionId: created, name: 'new', status: 'busy' };
+      return { stdout: JSON.stringify(started ? [...base, extra] : base) };
+    });
+    const res = await startBackgroundSession({ prompt: 'do it', cwd: '/home/dev/projects/demo' });
+    expect(res).toEqual({ sessionId: created, name: 'new' });
+    const bg = mockExec.mock.calls.find((c) => c[1]![0] === '--bg');
+    expect(bg?.[1]).toEqual(['--bg', 'do it']);
+    expect(bg?.[2]).toMatchObject({ cwd: '/home/dev/projects/demo' });
+  });
+
+  it('returns no id when not determinable', async () => {
+    respond((args) => ({ stdout: args[0] === '--bg' ? '' : fixture }));
+    expect(await startBackgroundSession({ prompt: 'x', cwd: '/abs' })).toEqual({});
+  });
+});
+
+describe('stopAgentSession', () => {
+  it('rejects unsafe ids', async () => {
+    await expect(stopAgentSession('a b')).rejects.toBeInstanceOf(AgentViewError);
+    await expect(stopAgentSession('a;rm -rf /')).rejects.toBeInstanceOf(AgentViewError);
+    expect(mockExec).not.toHaveBeenCalled();
+  });
+
+  it('passes stop <id>', async () => {
+    respond(() => ({ stdout: '' }));
+    await stopAgentSession('demo-bg');
+    expect(mockExec.mock.calls[0]![1]).toEqual(['stop', 'demo-bg']);
+  });
+});

@@ -1,0 +1,134 @@
+/**
+ * Agent-view adapter: the ONLY module in claudeHQ that knows the Claude Code
+ * "agent view" CLI (`claude agents`, `claude --bg`, `claude stop`).
+ *
+ * Input to sessions is NOT `claude --resume <id> "msg"` (docs: refuses piped
+ * I/O). A live terminal and input go through a PTY running `claude attach <id>`
+ * (T-010).
+ */
+import { execFile } from 'node:child_process';
+import { z } from 'zod';
+
+export const agentSessionSchema = z
+  .object({
+    pid: z.number().int().optional(),
+    cwd: z.string(),
+    kind: z.string(),
+    startedAt: z.number(), // epoch milliseconds
+    sessionId: z.string().uuid(),
+    name: z.string().optional(),
+    status: z.string(),
+  })
+  .passthrough();
+
+export type AgentViewSession = z.infer<typeof agentSessionSchema>;
+
+export class AgentViewError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AgentViewError';
+  }
+}
+
+interface BaseOpts {
+  claudeBinary?: string;
+}
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+const MAX_BUFFER = 4 * 1024 * 1024;
+const ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
+
+function run(
+  binary: string,
+  args: string[],
+  opts: { cwd?: string; timeoutMs?: number },
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      binary,
+      args,
+      { cwd: opts.cwd, timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, maxBuffer: MAX_BUFFER },
+      (err, stdout) => {
+        if (err) {
+          const killed = (err as NodeJS.ErrnoException & { killed?: boolean }).killed;
+          reject(
+            new AgentViewError(
+              killed
+                ? `claude ${args[0]} timed out`
+                : `claude ${args[0]} failed: ${err.message.split('\n')[0]}`,
+            ),
+          );
+          return;
+        }
+        resolve(String(stdout));
+      },
+    );
+  });
+}
+
+/**
+ * Lists agent-view sessions via `claude agents --json`.
+ * Invalid entries are skipped (reported via `onSkipped`) so one bad entry never hides the rest.
+ * @throws AgentViewError on non-zero exit, timeout, or non-array/invalid JSON output
+ */
+export async function listAgentSessions(
+  opts: BaseOpts & {
+    all?: boolean;
+    cwd?: string;
+    timeoutMs?: number;
+    onSkipped?: (count: number) => void;
+  } = {},
+): Promise<AgentViewSession[]> {
+  const args = ['agents', '--json', ...(opts.all ? ['--all'] : []), ...(opts.cwd ? ['--cwd', opts.cwd] : [])];
+  const stdout = await run(opts.claudeBinary ?? 'claude', args, { timeoutMs: opts.timeoutMs });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    throw new AgentViewError('claude agents returned invalid JSON');
+  }
+  if (!Array.isArray(parsed)) throw new AgentViewError('claude agents returned non-array JSON');
+  const sessions: AgentViewSession[] = [];
+  let skipped = 0;
+  for (const item of parsed) {
+    const r = agentSessionSchema.safeParse(item);
+    if (r.success) sessions.push(r.data);
+    else skipped++;
+  }
+  if (skipped > 0) opts.onSkipped?.(skipped);
+  return sessions;
+}
+
+const startSchema = z.object({
+  prompt: z.string().trim().min(1),
+  cwd: z.string().refine((p) => p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p), 'cwd must be absolute'),
+});
+
+/**
+ * Starts a background session (`claude --bg <prompt>` run in `cwd`).
+ * The new session id is found by diffing the session list before/after; undefined if not determinable.
+ * @throws AgentViewError on CLI failure; ZodError on invalid prompt/cwd
+ */
+export async function startBackgroundSession(
+  opts: BaseOpts & { prompt: string; cwd: string; extraArgs?: string[] },
+): Promise<{ sessionId?: string; name?: string }> {
+  const { prompt, cwd } = startSchema.parse(opts);
+  const claudeBinary = opts.claudeBinary ?? 'claude';
+  const before = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => null);
+  await run(claudeBinary, ['--bg', prompt, ...(opts.extraArgs ?? [])], { cwd });
+  if (!before) return {};
+  const known = new Set(before.map((s) => s.sessionId));
+  const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);
+  const fresh = after.filter((s) => !known.has(s.sessionId));
+  if (fresh.length !== 1) return {};
+  return { sessionId: fresh[0]!.sessionId, name: fresh[0]!.name };
+}
+
+/**
+ * Stops a session by id or name (`claude stop <id>`).
+ * @throws AgentViewError on invalid id or CLI failure
+ */
+export async function stopAgentSession(id: string, opts: BaseOpts & { timeoutMs?: number } = {}): Promise<void> {
+  if (!ID_PATTERN.test(id)) throw new AgentViewError('invalid session id');
+  await run(opts.claudeBinary ?? 'claude', ['stop', id], { timeoutMs: opts.timeoutMs });
+}
