@@ -6,15 +6,44 @@ import { classifyRisk } from '../approvals/risk-classifier.js';
 import { evaluatePolicy, seedDefaultRules } from '../approvals/engine.js';
 import type { AuditLogger } from '../audit-log.js';
 import { verifyToken } from '../auth.js';
+import { ApprovalWaiter, type ApprovalWaitResult } from '../approvals/waiter.js';
 
 export async function approvalRoutes(
   app: FastifyInstance,
   db: Database.Database,
   audit: AuditLogger,
   broadcastToDashboard: (msg: unknown) => void,
+  options: { waitMs?: number; waiter?: ApprovalWaiter } = {},
 ): Promise<void> {
   // Seed default policy rules
   seedDefaultRules(db);
+
+  const waiter = options.waiter ?? new ApprovalWaiter();
+  app.addHook('onClose', async () => {
+    waiter.cancelAll();
+  });
+
+  const MACHINE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
+  const insertMachineStmt = db.prepare(
+    "INSERT OR IGNORE INTO machines (id, last_seen, status) VALUES (?, unixepoch(), 'offline')",
+  );
+  const insertAgentViewSessionStmt = db.prepare(`
+    INSERT OR IGNORE INTO sessions
+    (id, machine_id, prompt, cwd, status, claude_session_id, source, started_at, last_activity_at)
+    VALUES (?, ?, '', ?, 'running', ?, 'agent_view', unixepoch(), unixepoch())
+  `);
+  const registerAgentViewSession = db.transaction(
+    (sessionId: string, machineId: string, cwd: string): void => {
+      insertMachineStmt.run(machineId);
+      insertAgentViewSessionStmt.run(sessionId, machineId, cwd, sessionId);
+    },
+  );
+
+  /** CHQ_APPROVAL_WAIT_SECONDS, default 240, clamped to 5..290 (hook timeout is 300). */
+  const resolveWaitSeconds = (): number => {
+    const n = Number(process.env.CHQ_APPROVAL_WAIT_SECONDS);
+    return Math.min(290, Math.max(5, Number.isFinite(n) && n > 0 ? n : 240));
+  };
 
   // ── Approval Request Handling (from hooks) ────────────────
 
@@ -34,7 +63,9 @@ export async function approvalRoutes(
   `);
 
   const getSessionMachineStmt = db.prepare('SELECT machine_id FROM sessions WHERE id = ?');
-  const listPolicyRulesStmt = db.prepare('SELECT * FROM approval_policy_rules ORDER BY priority ASC');
+  const listPolicyRulesStmt = db.prepare(
+    'SELECT * FROM approval_policy_rules ORDER BY priority ASC',
+  );
   const insertPolicyRuleStmt = db.prepare(`
     INSERT INTO approval_policy_rules
     (id, name, description, enabled, priority, match_tool_name, match_bash_command_pattern,
@@ -74,11 +105,15 @@ export async function approvalRoutes(
     const { session_id: sessionId, tool_name: toolName } = parsed.data;
     const toolInput = parsed.data.tool_input ? JSON.stringify(parsed.data.tool_input) : undefined;
 
-    // Look up session to get machine_id
-    const session = getSessionMachineStmt.get(sessionId) as
-      | { machine_id: string }
-      | undefined;
-    if (!session) return reply.code(404).send({ error: 'Session not found' });
+    // Look up session to get machine_id; register sessions the hub didn't spawn.
+    let session = getSessionMachineStmt.get(sessionId) as { machine_id: string } | undefined;
+    if (!session) {
+      const header = req.headers['x-chq-machine'];
+      const machineId =
+        typeof header === 'string' && MACHINE_ID_RE.test(header) ? header : 'unknown';
+      registerAgentViewSession(sessionId, machineId, parsed.data.cwd ?? '');
+      session = { machine_id: machineId };
+    }
 
     const riskLevel = classifyRisk('permission', toolName, toolInput);
 
@@ -109,9 +144,10 @@ export async function approvalRoutes(
       };
     }
 
-    // Requires human approval — create record and wait
+    // Requires human approval — create record and long-poll for a decision
     const approvalId = randomUUID();
-    const timeoutSeconds = policyResult.timeoutOverride ?? 300;
+    const waitMs = options.waitMs ?? resolveWaitSeconds() * 1000;
+    const timeoutSeconds = Math.ceil(waitMs / 1000);
     const now = Math.floor(Date.now() / 1000);
 
     insertApprovalStmt.run(
@@ -131,19 +167,61 @@ export async function approvalRoutes(
       now + timeoutSeconds,
     );
 
-    app.log.info({ approvalId, sessionId, toolName, riskLevel }, 'Approval requested — denying pending human review');
+    broadcastToDashboard({
+      type: 'approval:requested',
+      approval: getApprovalStmt.get(approvalId),
+    });
+    app.log.info(
+      { approvalId, sessionId, toolName, riskLevel },
+      'Approval requested, awaiting dashboard decision',
+    );
 
-    // Default-deny for unresolved approvals. The safe behavior is to deny
-    // tool calls that require human approval until the approval system
-    // implements long-poll or async decision delivery.
-    // Users can configure auto_approve rules for trusted tools via the policy engine.
+    // If Claude gives up (client disconnects) before we reply, stop waiting.
+    const onClose = (): void => {
+      if (!reply.raw.writableEnded) waiter.resolve(approvalId, null);
+    };
+    reply.raw.on('close', onClose);
+    let result: ApprovalWaitResult | null;
+    try {
+      result = await waiter.wait(approvalId, waitMs);
+    } finally {
+      reply.raw.off('close', onClose);
+    }
+
+    if (!result) {
+      // No decision: mark timed out and reply 2xx with an empty body so Claude
+      // falls back to its normal terminal permission prompt.
+      const changed = resolveApprovalStmt.run(
+        'timed_out',
+        'timeout',
+        'No decision within wait window',
+        null,
+        approvalId,
+      );
+      if (changed.changes > 0) {
+        audit.append({
+          action: 'approval.timeout',
+          entityType: 'approval',
+          entityId: approvalId,
+          actor: 'system',
+          details: { toolName: toolName ?? null, source: 'hook', waitSeconds: timeoutSeconds },
+        });
+      }
+      return reply.code(200).send();
+    }
+
+    if (result.decision === 'approve') {
+      return {
+        hookSpecificOutput: {
+          hookEventName: 'PermissionRequest',
+          decision: { behavior: 'allow' },
+        },
+      };
+    }
     return {
       hookSpecificOutput: {
         hookEventName: 'PermissionRequest',
-        decision: {
-          behavior: 'deny',
-          message: `Requires approval (risk: ${riskLevel}). Approve via Claude HQ dashboard.`,
-        },
+        decision: { behavior: 'deny', message: result.responseText || 'Denied via Claude HQ' },
       },
     };
   });
@@ -221,10 +299,13 @@ export async function approvalRoutes(
     // existing column carries the reviewer's substitution. A dedicated
     // column would be cleaner but touches the migration chain — revisit
     // when the approvals schema next evolves.
-    const persistedResponseText =
-      body.editedInput ?? body.responseText ?? null;
+    const persistedResponseText = body.editedInput ?? body.responseText ?? null;
     const status = body.decision === 'approve' ? 'approved' : 'denied';
     resolveApprovalStmt.run(status, 'user', persistedResponseText, null, req.params.id);
+    waiter.resolve(req.params.id, {
+      decision: body.decision,
+      responseText: persistedResponseText ?? undefined,
+    });
 
     // CAP-027 / story 013-004: feedback-to-session injection. When a
     // reviewer denies with a responseText, broadcast it as a synthetic
@@ -290,6 +371,7 @@ export async function approvalRoutes(
         const result = resolveApprovalStmt.run(status, 'user', null, null, id);
         if (result.changes > 0) {
           resolved++;
+          waiter.resolve(id, { decision: body.decision });
           audit.append({
             action: 'approval.resolve',
             entityType: 'approval',
@@ -338,14 +420,14 @@ export async function approvalRoutes(
   app.post('/api/approvals/sdk/request', async (req, reply) => {
     const parseResult = sdkRequestBody.safeParse(req.body);
     if (!parseResult.success) {
-      return reply.code(400).send({ error: 'Invalid SDK approval request', details: parseResult.error.issues });
+      return reply
+        .code(400)
+        .send({ error: 'Invalid SDK approval request', details: parseResult.error.issues });
     }
     const body = parseResult.data;
 
     // Look up session → machine
-    const session = getSessionMachineStmt.get(body.sessionId) as
-      | { machine_id: string }
-      | undefined;
+    const session = getSessionMachineStmt.get(body.sessionId) as { machine_id: string } | undefined;
     if (!session) return reply.code(404).send({ error: 'Session not found' });
 
     const timeoutSeconds = Math.max(
@@ -356,19 +438,16 @@ export async function approvalRoutes(
     // Idempotency: if a row for (sessionId, toolUseId) already
     // exists, reuse it. This is what makes agent reconnects safe —
     // the same canUseTool invocation maps to the same row.
-    let approvalRow = getApprovalByToolUseStmt.get(
-      body.sessionId,
-      body.toolUseId,
-    ) as Record<string, unknown> | undefined;
+    let approvalRow = getApprovalByToolUseStmt.get(body.sessionId, body.toolUseId) as
+      | Record<string, unknown>
+      | undefined;
 
     let approvalId: string;
     if (approvalRow) {
       approvalId = approvalRow.id as string;
     } else {
       approvalId = randomUUID();
-      const toolInputStr = body.toolInput !== undefined
-        ? JSON.stringify(body.toolInput)
-        : null;
+      const toolInputStr = body.toolInput !== undefined ? JSON.stringify(body.toolInput) : null;
       const riskLevel = classifyRisk('permission', body.toolName, toolInputStr ?? undefined);
 
       // Evaluate auto-policy first so we can short-circuit the long
@@ -393,13 +472,23 @@ export async function approvalRoutes(
           Math.floor(Date.now() / 1000) + timeoutSeconds,
           body.toolUseId,
         );
-        resolveApprovalStmt.run('approved', 'policy', null, policyResult.ruleId ?? null, approvalId);
+        resolveApprovalStmt.run(
+          'approved',
+          'policy',
+          null,
+          policyResult.ruleId ?? null,
+          approvalId,
+        );
         audit.append({
           action: 'approval.auto_approve',
           entityType: 'approval',
           entityId: approvalId,
           actor: 'system',
-          details: { source: 'sdk_callback', toolName: body.toolName, ruleId: policyResult.ruleId ?? null },
+          details: {
+            source: 'sdk_callback',
+            toolName: body.toolName,
+            ruleId: policyResult.ruleId ?? null,
+          },
         });
         return { decision: 'approve', approvalId };
       }
@@ -415,13 +504,23 @@ export async function approvalRoutes(
           Math.floor(Date.now() / 1000) + timeoutSeconds,
           body.toolUseId,
         );
-        resolveApprovalStmt.run('denied', 'policy', 'Denied by policy rule', policyResult.ruleId ?? null, approvalId);
+        resolveApprovalStmt.run(
+          'denied',
+          'policy',
+          'Denied by policy rule',
+          policyResult.ruleId ?? null,
+          approvalId,
+        );
         audit.append({
           action: 'approval.auto_deny',
           entityType: 'approval',
           entityId: approvalId,
           actor: 'system',
-          details: { source: 'sdk_callback', toolName: body.toolName, ruleId: policyResult.ruleId ?? null },
+          details: {
+            source: 'sdk_callback',
+            toolName: body.toolName,
+            ruleId: policyResult.ruleId ?? null,
+          },
         });
         return { decision: 'deny', approvalId, reason: 'Denied by policy rule' };
       }
