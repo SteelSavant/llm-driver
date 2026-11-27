@@ -1,21 +1,24 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { DAL } from '../dal.js';
+import { verifyToken } from '../auth.js';
 
 const hookBodySchema = z.object({
   session_id: z.string().uuid(),
 }).passthrough();
 
-function checkHookToken(req: { headers: Record<string, string | string[] | undefined> }, reply: { code: (n: number) => { send: (o: unknown) => unknown } }): boolean {
-  const expectedToken = process.env.CHQ_HOOK_TOKEN;
-  if (!expectedToken) return true; // No token configured — allow (dev mode)
+function hookTokenValid(headers: Record<string, string | string[] | undefined>): boolean {
+  const expected = process.env.CHQ_HOOK_TOKEN;
+  if (!expected) return process.env.CHQ_INSECURE_DEV === '1';
+  const provided = headers['x-hook-token'];
+  if (typeof provided !== 'string') return false;
+  return verifyToken(provided, expected);
+}
 
-  const provided = req.headers['x-hook-token'];
-  if (!provided || provided !== expectedToken) {
-    reply.code(401).send({ error: 'Unauthorized' });
-    return false;
-  }
-  return true;
+function checkHookToken(req: { headers: Record<string, string | string[] | undefined> }, reply: { code: (n: number) => { send: (o: unknown) => unknown } }): boolean {
+  if (hookTokenValid(req.headers)) return true;
+  reply.code(401).send({ error: 'Unauthorized' });
+  return false;
 }
 
 export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> {

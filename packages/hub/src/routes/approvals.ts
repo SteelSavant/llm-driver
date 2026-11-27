@@ -5,6 +5,7 @@ import type Database from 'better-sqlite3';
 import { classifyRisk } from '../approvals/risk-classifier.js';
 import { evaluatePolicy, seedDefaultRules } from '../approvals/engine.js';
 import type { AuditLogger } from '../audit-log.js';
+import { verifyToken } from '../auth.js';
 
 export async function approvalRoutes(
   app: FastifyInstance,
@@ -58,6 +59,13 @@ export async function approvalRoutes(
   });
 
   app.post('/hooks/permission-request', async (req, reply) => {
+    const expectedToken = process.env.CHQ_HOOK_TOKEN;
+    const providedToken = req.headers['x-hook-token'];
+    const tokenOk = expectedToken
+      ? typeof providedToken === 'string' && verifyToken(providedToken, expectedToken)
+      : process.env.CHQ_INSECURE_DEV === '1';
+    if (!tokenOk) return reply.code(401).send({ error: 'Unauthorized' });
+
     const parsed = hookPayloadSchema.safeParse(req.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: 'Invalid hook payload', details: parsed.error.issues });
