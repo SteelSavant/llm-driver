@@ -55,7 +55,7 @@ beforeEach(() => {
   mockIsGitRepo.mockReturnValue(true); // repo already cloned by default
   mockExistsSync.mockReturnValue(true);
   // du output: "12345\t/workspaces/ws-001"
-  mockExecFileSync.mockReturnValue('12345\t/workspaces/ws-001\n' as unknown as Buffer);
+  mockExecFileSync.mockReturnValue('12345\t/workspaces/ws-001\n');
 });
 
 // ---------------------------------------------------------------------------
@@ -183,7 +183,7 @@ describe('workspace-provisioner — execFileSync usage', () => {
   it('should call du via execFileSync with path as argument array element', async () => {
     // Arrange — workspace path with a space; should not break du call
     const opts = { ...baseOpts(), clonePath: '/workspaces/my project' };
-    mockExecFileSync.mockReturnValue('999\t/workspaces/my project\n' as unknown as Buffer);
+    mockExecFileSync.mockReturnValue('999\t/workspaces/my project\n');
 
     // Act
     const result = await provisionWorkspace(opts);
@@ -202,7 +202,7 @@ describe('workspace-provisioner — execFileSync usage', () => {
       setupCommands: ['pnpm install'],
       clonePath: '/workspaces/ws;rm -rf /',
     };
-    mockExecFileSync.mockReturnValue('0\t/workspaces/ws;rm -rf /\n' as unknown as Buffer);
+    mockExecFileSync.mockReturnValue('0\t/workspaces/ws;rm -rf /\n');
 
     // Act
     await provisionWorkspace(opts);

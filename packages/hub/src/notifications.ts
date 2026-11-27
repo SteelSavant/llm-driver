@@ -12,8 +12,8 @@ export interface NotificationEvent {
 export class NotificationEngine {
   private readonly db: Database.Database;
   private readonly logger: FastifyBaseLogger;
-  private readonly getConfigStmt: ReturnType<Database.Database['prepare']>;
-  private readonly insertNotificationStmt: ReturnType<Database.Database['prepare']>;
+  private readonly getConfigStmt: Database.Statement<[]>;
+  private readonly insertNotificationStmt: Database.Statement<[string, string | null, string, string, string]>;
 
   constructor(db: Database.Database, logger: FastifyBaseLogger) {
     this.db = db;
