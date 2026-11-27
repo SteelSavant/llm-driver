@@ -309,3 +309,43 @@ describe('Hub → Dashboard protocol — approvals (HI-01)', () => {
     expect(msg.type).toBe('approval:count');
   });
 });
+
+describe('Agent view (bg) protocol', () => {
+  const uuid = '123e4567-e89b-42d3-a456-426614174000';
+  const session = { sessionId: uuid, kind: 'bg', status: 'running', cwd: '/w', startedAt: 1 };
+
+  it('parses agent:bgsessions', () => {
+    const msg = agentToHubSchema.parse({ type: 'agent:bgsessions', machineId: 'm', sessions: [session], at: 1 });
+    expect(msg.type).toBe('agent:bgsessions');
+  });
+  it('rejects >200 sessions and non-uuid sessionId', () => {
+    const base = { type: 'agent:bgsessions', machineId: 'm', at: 1 };
+    expect(() => agentToHubSchema.parse({ ...base, sessions: Array(201).fill(session) })).toThrow(ZodError);
+    expect(() => agentToHubSchema.parse({ ...base, sessions: [{ ...session, sessionId: 'x' }] })).toThrow(ZodError);
+  });
+  it('parses agent:bg:started/attached/detached/error', () => {
+    expect(agentToHubSchema.parse({ type: 'agent:bg:started', requestId: 'r', machineId: 'm', cwd: '/w' }).type).toBe('agent:bg:started');
+    expect(agentToHubSchema.parse({ type: 'agent:bg:attached', sessionId: uuid }).type).toBe('agent:bg:attached');
+    expect(agentToHubSchema.parse({ type: 'agent:bg:detached', sessionId: uuid, reason: 'exited' }).type).toBe('agent:bg:detached');
+    expect(agentToHubSchema.parse({ type: 'agent:bg:error', op: 'stop', message: 'boom' }).type).toBe('agent:bg:error');
+  });
+  it('rejects bad detach reason, bad op, long message', () => {
+    expect(() => agentToHubSchema.parse({ type: 'agent:bg:detached', sessionId: uuid, reason: 'nope' })).toThrow(ZodError);
+    expect(() => agentToHubSchema.parse({ type: 'agent:bg:error', op: 'kill', message: 'x' })).toThrow(ZodError);
+    expect(() => agentToHubSchema.parse({ type: 'agent:bg:error', op: 'start', message: 'x'.repeat(501) })).toThrow(ZodError);
+  });
+  it('parses hub:bg:* messages', () => {
+    expect(hubToAgentSchema.parse({ type: 'hub:bg:start', requestId: 'r', prompt: 'hi', cwd: '/w' }).type).toBe('hub:bg:start');
+    expect(hubToAgentSchema.parse({ type: 'hub:bg:attach', sessionId: uuid, cols: 80, rows: 24 }).type).toBe('hub:bg:attach');
+    expect(hubToAgentSchema.parse({ type: 'hub:bg:detach', sessionId: uuid }).type).toBe('hub:bg:detach');
+    expect(hubToAgentSchema.parse({ type: 'hub:bg:stop', sessionId: uuid }).type).toBe('hub:bg:stop');
+  });
+  it('rejects invalid hub:bg:* messages', () => {
+    expect(() => hubToAgentSchema.parse({ type: 'hub:bg:start', requestId: 'r', prompt: 'hi', cwd: 'rel/dir' })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:bg:start', requestId: 'r', prompt: '', cwd: '/w' })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:bg:attach', sessionId: 'nope' })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:bg:attach', sessionId: uuid, cols: 10 })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:bg:attach', sessionId: uuid, rows: 201 })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:bg:stop', sessionId: 'nope' })).toThrow(ZodError);
+  });
+});

@@ -87,6 +87,92 @@ export const agentQueueUpdatedSchema = z.object({
   queue: z.array(queueTaskSchema),
 });
 
+// ═══════════════════════════════════════════════════════════════
+// Agent view (background) sessions
+// Live output of an attached session reuses agent:session:output
+// (sessionId = claude sessionId); input reuses hub:session:input.
+// ═══════════════════════════════════════════════════════════════
+
+export const agentViewSessionSchema = z.object({
+  sessionId: z.string().uuid(),
+  kind: z.string(),
+  status: z.string(),
+  name: z.string().optional(),
+  cwd: z.string(),
+  startedAt: z.number(),
+  pid: z.number().int().optional(),
+  attachable: z.boolean().optional(),
+});
+export type AgentViewSessionInfo = z.infer<typeof agentViewSessionSchema>;
+
+export const agentBgSessionsSchema = z.object({
+  type: z.literal('agent:bgsessions'),
+  machineId: z.string(),
+  sessions: z.array(agentViewSessionSchema).max(200),
+  at: z.number(),
+});
+export type AgentBgSessionsMessage = z.infer<typeof agentBgSessionsSchema>;
+
+export const agentBgStartedSchema = z.object({
+  type: z.literal('agent:bg:started'),
+  requestId: z.string(),
+  machineId: z.string(),
+  sessionId: z.string().uuid().optional(),
+  name: z.string().optional(),
+  cwd: z.string(),
+});
+export type AgentBgStartedMessage = z.infer<typeof agentBgStartedSchema>;
+
+export const agentBgAttachedSchema = z.object({
+  type: z.literal('agent:bg:attached'),
+  sessionId: z.string().uuid(),
+});
+export type AgentBgAttachedMessage = z.infer<typeof agentBgAttachedSchema>;
+
+export const agentBgDetachedSchema = z.object({
+  type: z.literal('agent:bg:detached'),
+  sessionId: z.string().uuid(),
+  reason: z.enum(['requested', 'exited', 'error']),
+});
+export type AgentBgDetachedMessage = z.infer<typeof agentBgDetachedSchema>;
+
+export const agentBgErrorSchema = z.object({
+  type: z.literal('agent:bg:error'),
+  requestId: z.string().optional(),
+  sessionId: z.string().optional(),
+  op: z.enum(['start', 'attach', 'detach', 'stop', 'list']),
+  message: z.string().max(500),
+});
+export type AgentBgErrorMessage = z.infer<typeof agentBgErrorSchema>;
+
+export const hubBgStartSchema = z.object({
+  type: z.literal('hub:bg:start'),
+  requestId: z.string(),
+  prompt: z.string().min(1).max(65536),
+  cwd: z.string().refine((p) => p.startsWith('/'), { message: 'cwd must be absolute' }),
+});
+export type HubBgStartMessage = z.infer<typeof hubBgStartSchema>;
+
+export const hubBgAttachSchema = z.object({
+  type: z.literal('hub:bg:attach'),
+  sessionId: z.string().uuid(),
+  cols: z.number().int().min(20).max(500).optional(),
+  rows: z.number().int().min(5).max(200).optional(),
+});
+export type HubBgAttachMessage = z.infer<typeof hubBgAttachSchema>;
+
+export const hubBgDetachSchema = z.object({
+  type: z.literal('hub:bg:detach'),
+  sessionId: z.string().uuid(),
+});
+export type HubBgDetachMessage = z.infer<typeof hubBgDetachSchema>;
+
+export const hubBgStopSchema = z.object({
+  type: z.literal('hub:bg:stop'),
+  sessionId: z.string().uuid(),
+});
+export type HubBgStopMessage = z.infer<typeof hubBgStopSchema>;
+
 export const agentToHubSchema = z.discriminatedUnion('type', [
   agentRegisterSchema,
   agentHeartbeatSchema,
@@ -107,6 +193,12 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentContainerExitedMsg,
   agentContainerStatsMsg,
   agentContainerErrorMsg,
+  // Agent view (background) sessions
+  agentBgSessionsSchema,
+  agentBgStartedSchema,
+  agentBgAttachedSchema,
+  agentBgDetachedSchema,
+  agentBgErrorSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 
@@ -173,6 +265,11 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubContainerCreateMsg,
   hubContainerStopMsg,
   hubContainerRemoveMsg,
+  // Agent view (background) sessions
+  hubBgStartSchema,
+  hubBgAttachSchema,
+  hubBgDetachSchema,
+  hubBgStopSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;
 
