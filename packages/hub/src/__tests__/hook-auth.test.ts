@@ -18,7 +18,8 @@ describe('hook token auth', () => {
     const dal = createDAL(db);
     app = Fastify();
     await hookRoutes(app, dal);
-    await approvalRoutes(app, db, createAuditLogger(db), () => {});
+    // Short long-poll window: these tests assert auth only, not the approval wait (T-014).
+    await approvalRoutes(app, db, createAuditLogger(db), () => {}, { waitMs: 50 });
     await app.ready();
   });
 
