@@ -2,8 +2,10 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { type AgentConfig, type HubToAgentMessage } from '@chq/shared';
+import { type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo } from '@chq/shared';
 import { PtyPool } from './pty-pool.js';
+import { AttachPool, isWithinRoot, type DetachReason } from './attach-pool.js';
+import { listAgentSessions, startBackgroundSession, stopAgentSession, AgentViewError } from './agent-view.js';
 import { WsClient } from './ws-client.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -16,6 +18,9 @@ import type { OutputChunk } from '@chq/shared';
 import pino from 'pino';
 
 const log = pino({ name: 'chq-agent' });
+
+const BG_SYNC_INTERVAL_MS = 5000;
+const BG_LIST_ERROR_MIN_GAP_MS = 60_000;
 
 // Default image for Claude Code containers (can be overridden via env)
 const CONTAINER_IMAGE = process.env.CHQ_CONTAINER_IMAGE ?? 'chq-agent:local';
@@ -40,12 +45,18 @@ export class Daemon {
   private readonly recorders = new Map<string, Recorder>();
   private readonly sessionMeta = new Map<string, { prompt: string; cwd: string }>();
   private readonly containerMeta = new Map<string, ContainerMeta>();
+  private readonly attachPool: AttachPool;
+  private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
+  private bgSyncInFlight = false;
+  private lastListErrorAt = 0;
+  private warnedNoProjectRoot = false;
   private running = false;
 
   constructor(config: AgentConfig) {
     this.config = config;
     this.pool = new PtyPool(config.maxConcurrentSessions);
     this.containerPool = new ContainerPool();
+    this.attachPool = new AttachPool(config.machineId);
 
     this.wsClient = new WsClient({
       url: config.hubUrl,
@@ -198,6 +209,14 @@ export class Daemon {
       this.containerMeta.delete(id);
     });
 
+    // Attached agent-view sessions → hub (live output reuses agent:session:output)
+    this.attachPool.on('output', (sessionId: string, chunks: OutputChunk[]) => {
+      this.wsClient.send({ type: 'agent:session:output', sessionId, chunks });
+    });
+    this.attachPool.on('detached', (sessionId: string, reason: DetachReason) => {
+      this.wsClient.send({ type: 'agent:bg:detached', sessionId, reason });
+    });
+
     // Heartbeat handler
     this.wsClient.on('heartbeatTick', () => {
       const health = getSystemHealth();
@@ -206,6 +225,8 @@ export class Daemon {
 
     this.wsClient.on('stateChange', (state: string) => {
       log.info({ state }, 'WebSocket connection state changed');
+      if (state === 'connected') this.startBgSync();
+      else this.stopBgSync();
     });
 
     // Connect to Hub
@@ -218,6 +239,8 @@ export class Daemon {
       this.running = false;
       log.info('Shutting down...');
 
+      this.stopBgSync();
+      this.attachPool.disposeAll();
       await this.pool.killAll();
       this.wsClient.destroy();
       this.pool.dispose();
@@ -281,6 +304,20 @@ export class Daemon {
         this.handleContainerRemove(msg.containerId).catch((err: unknown) => {
           log.error({ containerId: msg.containerId, err }, 'Container remove failed');
         });
+        break;
+      case 'hub:bg:start':
+        void this.handleBgStart(msg);
+        break;
+      case 'hub:bg:attach':
+        this.handleBgAttach(msg);
+        break;
+      case 'hub:bg:detach':
+        if (!this.attachPool.detach(msg.sessionId)) {
+          this.sendBgError('detach', 'Session is not attached', { sessionId: msg.sessionId });
+        }
+        break;
+      case 'hub:bg:stop':
+        void this.handleBgStop(msg.sessionId);
         break;
       // Workspace messages handled elsewhere (workspace-provisioner)
       case 'hub:workspace:provision':
@@ -466,7 +503,126 @@ export class Daemon {
     }
   }
 
+  private startBgSync(): void {
+    if (this.bgSyncTimer) return;
+    this.bgSyncTimer = setInterval(() => void this.syncBgSessions(), BG_SYNC_INTERVAL_MS);
+    void this.syncBgSessions();
+  }
+
+  private stopBgSync(): void {
+    if (this.bgSyncTimer) clearInterval(this.bgSyncTimer);
+    this.bgSyncTimer = null;
+  }
+
+  private async syncBgSessions(): Promise<void> {
+    if (this.bgSyncInFlight) return;
+    this.bgSyncInFlight = true;
+    try {
+      const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const sessions: AgentViewSessionInfo[] = listed.map((s) => ({
+        sessionId: s.sessionId,
+        kind: s.kind,
+        status: s.status,
+        name: s.name,
+        cwd: s.cwd,
+        startedAt: s.startedAt,
+        pid: s.pid,
+        // Best guess: agent view attaches background sessions; interactive ones may not be attachable.
+        attachable: s.kind !== 'interactive',
+      }));
+      this.wsClient.send({
+        type: 'agent:bgsessions',
+        machineId: this.config.machineId,
+        sessions: sessions.slice(0, 200),
+        at: Date.now(),
+      });
+    } catch (err) {
+      log.warn({ err }, 'Agent-view list failed');
+      const now = Date.now();
+      if (err instanceof AgentViewError && now - this.lastListErrorAt >= BG_LIST_ERROR_MIN_GAP_MS) {
+        this.lastListErrorAt = now;
+        this.sendBgError('list', err.message);
+      }
+    } finally {
+      this.bgSyncInFlight = false;
+    }
+  }
+
+  private sendBgError(
+    op: 'start' | 'attach' | 'detach' | 'stop' | 'list',
+    message: string,
+    ids: { requestId?: string; sessionId?: string } = {},
+  ): void {
+    this.wsClient.send({ type: 'agent:bg:error', op, message: message.slice(0, 500), ...ids });
+  }
+
+  private async handleBgStart(msg: { requestId: string; prompt: string; cwd: string }): Promise<void> {
+    const root = this.config.defaultCwd;
+    if (root) {
+      if (!isWithinRoot(root, msg.cwd)) {
+        this.sendBgError('start', 'cwd is outside the allowed project root', { requestId: msg.requestId });
+        return;
+      }
+    } else if (!this.warnedNoProjectRoot) {
+      this.warnedNoProjectRoot = true;
+      log.warn('defaultCwd not set: hub:bg:start accepts any absolute cwd');
+    }
+    try {
+      const res = await startBackgroundSession({
+        prompt: msg.prompt,
+        cwd: msg.cwd,
+        claudeBinary: this.config.claudeBinary,
+      });
+      this.wsClient.send({
+        type: 'agent:bg:started',
+        requestId: msg.requestId,
+        machineId: this.config.machineId,
+        sessionId: res.sessionId,
+        name: res.name,
+        cwd: msg.cwd,
+      });
+      void this.syncBgSessions();
+    } catch (err) {
+      log.error({ err }, 'Background session start failed');
+      this.sendBgError('start', err instanceof Error ? err.message : 'start failed', {
+        requestId: msg.requestId,
+      });
+    }
+  }
+
+  private handleBgAttach(msg: { sessionId: string; cols?: number; rows?: number }): void {
+    try {
+      this.attachPool.attach(msg.sessionId, {
+        claudeBinary: this.config.claudeBinary,
+        cwd: this.config.defaultCwd,
+        cols: msg.cols,
+        rows: msg.rows,
+      });
+      this.wsClient.send({ type: 'agent:bg:attached', sessionId: msg.sessionId });
+    } catch (err) {
+      log.error({ sessionId: msg.sessionId, err }, 'Attach failed');
+      this.sendBgError('attach', err instanceof Error ? err.message : 'attach failed', {
+        sessionId: msg.sessionId,
+      });
+    }
+  }
+
+  private async handleBgStop(sessionId: string): Promise<void> {
+    this.attachPool.detach(sessionId);
+    try {
+      await stopAgentSession(sessionId, { claudeBinary: this.config.claudeBinary });
+      void this.syncBgSessions();
+    } catch (err) {
+      log.error({ sessionId, err }, 'Background session stop failed');
+      this.sendBgError('stop', err instanceof Error ? err.message : 'stop failed', { sessionId });
+    }
+  }
+
   private handleSessionInput(sessionId: string, input: string): void {
+    if (this.attachPool.has(sessionId)) {
+      this.attachPool.write(sessionId, input);
+      return;
+    }
     try {
       this.pool.write(sessionId, input);
     } catch (err) {
