@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSessionsStore } from '../../stores/sessions';
 import TerminalView from '../../components/terminal/TerminalView.vue';
@@ -24,11 +24,49 @@ const activeTab = ref<'terminal' | 'events'>('terminal');
 
 const isCompleted = computed(() => session.value?.status === 'completed' || session.value?.status === 'failed');
 
-onMounted(() => {
+const isAgentView = computed(() => session.value?.source === 'agent_view');
+const viewOnly = computed(() => isAgentView.value && session.value?.attachable === false);
+const showStopConfirm = ref(false);
+const stopping = ref(false);
+let attached = false;
+
+async function maybeAttach(): Promise<void> {
+  if (attached || !isAgentView.value || viewOnly.value) return;
+  attached = true;
+  try {
+    await sessionsStore.attachSession(sessionId.value);
+  } catch (e) {
+    attached = false;
+    actionError.value = e instanceof Error ? e.message : 'Failed to attach';
+  }
+}
+
+onMounted(async () => {
   if (!session.value) {
-    sessionsStore.fetchSessions();
+    await sessionsStore.fetchSessions();
+  }
+  await maybeAttach();
+});
+
+onBeforeUnmount(() => {
+  if (attached) {
+    // fire-and-forget: never block navigation
+    sessionsStore.detachSession(sessionId.value).catch(() => undefined);
   }
 });
+
+async function stopSession(): Promise<void> {
+  stopping.value = true;
+  actionError.value = null;
+  try {
+    await sessionsStore.stopBgSession(sessionId.value);
+    showStopConfirm.value = false;
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : 'Failed to stop session';
+  } finally {
+    stopping.value = false;
+  }
+}
 
 const isRunning = computed(() => session.value?.status === 'running');
 
@@ -105,7 +143,16 @@ async function resumeSession(): Promise<void> {
         Resume
       </v-btn>
       <v-btn
-        v-if="isRunning"
+        v-if="isAgentView && !viewOnly"
+        color="error"
+        variant="tonal"
+        prepend-icon="mdi-stop"
+        @click="showStopConfirm = true"
+      >
+        Stop
+      </v-btn>
+      <v-btn
+        v-if="isRunning && !isAgentView"
         color="error"
         variant="tonal"
         prepend-icon="mdi-stop"
@@ -124,6 +171,14 @@ async function resumeSession(): Promise<void> {
     </v-alert>
 
     <template v-else-if="session">
+      <v-alert v-if="viewOnly" type="info" variant="tonal" class="mb-4">
+        Interactive sessions started outside claudeHQ are view-only; they cannot be attached.
+        <div class="text-caption mt-1">
+          {{ session.display_name ?? session.id }} · {{ session.kind ?? 'unknown' }} ·
+          {{ session.agent_status ?? session.status }} · {{ session.machine_id }} · {{ session.cwd }}
+        </div>
+      </v-alert>
+
       <!-- Metadata -->
       <v-card class="mb-4">
         <v-card-text>
@@ -172,8 +227,21 @@ async function resumeSession(): Promise<void> {
       </v-card>
 
       <!-- Input -->
-      <TerminalInput :session-id="sessionId" :disabled="!isRunning" />
+      <TerminalInput :session-id="sessionId" :disabled="!isRunning || viewOnly" />
     </template>
+
+    <!-- Stop confirmation -->
+    <v-dialog v-model="showStopConfirm" max-width="400">
+      <v-card>
+        <v-card-title>Stop Session?</v-card-title>
+        <v-card-text>This will stop the background session on the agent.</v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="showStopConfirm = false">Cancel</v-btn>
+          <v-btn color="error" variant="flat" :loading="stopping" @click="stopSession">Stop</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <!-- Kill confirmation -->
     <v-dialog v-model="showKillConfirm" max-width="400">

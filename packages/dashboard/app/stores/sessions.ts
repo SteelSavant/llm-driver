@@ -77,6 +77,57 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   }
 
+  interface BgSessionResult {
+    status: 201 | 202;
+    requestId: string;
+    sessionId?: string;
+    name?: string;
+    pending?: boolean;
+  }
+
+  async function postAction(url: string, body?: unknown): Promise<Response> {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) msg = data.error;
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new Error(msg);
+    }
+    return res;
+  }
+
+  async function startBgSession(
+    machineId: string,
+    opts: { prompt: string; cwd: string },
+  ): Promise<BgSessionResult> {
+    const res = await postAction(
+      `/api/machines/${encodeURIComponent(machineId)}/bg-sessions`,
+      opts,
+    );
+    const data = (await res.json()) as Omit<BgSessionResult, 'status'>;
+    return { ...data, status: res.status === 201 ? 201 : 202 };
+  }
+
+  async function attachSession(id: string, size?: { cols: number; rows: number }): Promise<void> {
+    await postAction(`/api/sessions/${encodeURIComponent(id)}/attach`, size);
+  }
+
+  async function detachSession(id: string): Promise<void> {
+    await postAction(`/api/sessions/${encodeURIComponent(id)}/detach`);
+  }
+
+  async function stopBgSession(id: string): Promise<void> {
+    await postAction(`/api/sessions/${encodeURIComponent(id)}/stop`);
+  }
+
   return {
     sessions,
     loading,
@@ -90,5 +141,9 @@ export const useSessionsStore = defineStore('sessions', () => {
     clearTagFilter,
     fetchSessions,
     handleWsMessage,
+    startBgSession,
+    attachSession,
+    detachSession,
+    stopBgSession,
   };
 });
