@@ -24,6 +24,12 @@ export const sessionRecordSchema = z.object({
   recording_chunk_count: z.number().optional(),
   // CAP-010: session tags for filtering + policy matching
   tags: z.array(z.string()).optional(),
+  // Agent-view (claude --bg) sessions ingested from agents
+  source: z.enum(['hub', 'agent_view']).optional(),
+  kind: z.string().optional(),
+  display_name: z.string().optional(),
+  agent_status: z.string().optional(),
+  attachable: z.boolean().optional(),
   created_at: z.number(),
 });
 export type SessionRecord = z.infer<typeof sessionRecordSchema>;

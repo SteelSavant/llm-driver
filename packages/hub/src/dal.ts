@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import type { SessionRecord, MachineRecord, QueueTask } from '@chq/shared';
+import type { SessionRecord, MachineRecord, QueueTask, AgentViewSessionInfo } from '@chq/shared';
 
 export interface SessionFilters {
   machineId?: string;
@@ -67,6 +67,73 @@ export function createDAL(db: Database.Database) {
   const updateSessionStatusStmt = db.prepare(
     'UPDATE sessions SET status = ?, last_activity_at = ? WHERE id = ?',
   );
+
+  // ── Agent-view sessions ─────────────────────────────────────
+
+  const ensureMachineStmt = db.prepare(
+    "INSERT OR IGNORE INTO machines (id, display_name, last_seen, status, max_sessions) VALUES (?, NULL, ?, 'online', 1)",
+  );
+  const upsertAgentViewStmt = db.prepare(`
+    INSERT INTO sessions (id, machine_id, prompt, cwd, status, claude_session_id, source, kind,
+      display_name, agent_status, attachable, started_at, last_activity_at, created_at)
+    VALUES (@id, @machineId, @prompt, @cwd, 'running', @id, 'agent_view', @kind,
+      @displayName, @agentStatus, @attachable, @startedAt, @now, @now)
+    ON CONFLICT(id) DO UPDATE SET
+      prompt = excluded.prompt,
+      cwd = excluded.cwd,
+      status = 'running',
+      ended_at = NULL,
+      kind = excluded.kind,
+      display_name = excluded.display_name,
+      agent_status = excluded.agent_status,
+      attachable = excluded.attachable,
+      last_activity_at = excluded.last_activity_at
+    WHERE sessions.source = 'agent_view'
+  `);
+  const listRunningAgentViewStmt = db.prepare(
+    "SELECT id FROM sessions WHERE source = 'agent_view' AND machine_id = ? AND status = 'running'",
+  );
+  const endAgentViewStmt = db.prepare(
+    "UPDATE sessions SET status = 'completed', ended_at = ?, last_activity_at = ? WHERE id = ? AND source = 'agent_view'",
+  );
+
+  function upsertAgentView(machineId: string, s: AgentViewSessionInfo, now: number): boolean {
+    const before = getSessionStmt.get(s.sessionId) as Record<string, unknown> | undefined;
+    if (before && before.source !== 'agent_view') return false;
+    const params = {
+      id: s.sessionId,
+      machineId,
+      prompt: s.name ?? '',
+      cwd: s.cwd,
+      kind: s.kind,
+      displayName: s.name ?? null,
+      agentStatus: s.status,
+      attachable: s.attachable === undefined ? null : s.attachable ? 1 : 0,
+      startedAt: Math.floor(s.startedAt / 1000),
+      now,
+    };
+    upsertAgentViewStmt.run(params);
+    if (!before) return true;
+    return (
+      before.status !== 'running' ||
+      before.agent_status !== params.agentStatus ||
+      (before.attachable ?? null) !== params.attachable ||
+      (before.display_name ?? null) !== params.displayName ||
+      before.cwd !== params.cwd ||
+      before.kind !== params.kind
+    );
+  }
+
+  function markMissingEnded(machineId: string, presentIds: string[], now: number): string[] {
+    const present = new Set(presentIds);
+    const ended: string[] = [];
+    for (const row of listRunningAgentViewStmt.all(machineId) as Array<{ id: string }>) {
+      if (present.has(row.id)) continue;
+      endAgentViewStmt.run(now, now, row.id);
+      ended.push(row.id);
+    }
+    return ended;
+  }
 
   // ── Queue ───────────────────────────────────────────────────
 
@@ -185,6 +252,36 @@ export function createDAL(db: Database.Database) {
         session.maxCostUsd ?? null,
         Math.floor(Date.now() / 1000),
       );
+    },
+
+    /** Upsert one agent-view session (id = claude sessionId). Returns true if new or changed. */
+    upsertAgentViewSession(machineId: string, s: AgentViewSessionInfo): boolean {
+      const now = Math.floor(Date.now() / 1000);
+      ensureMachineStmt.run(machineId, now);
+      return upsertAgentView(machineId, s, now);
+    },
+
+    /** Mark running agent_view sessions on a machine not in presentIds as completed. Returns ended ids. */
+    markMissingAgentViewSessionsEnded(machineId: string, presentIds: string[]): string[] {
+      return db.transaction(() => markMissingEnded(machineId, presentIds, Math.floor(Date.now() / 1000)))();
+    },
+
+    /** Apply a full agent-view snapshot atomically. */
+    applyAgentViewSnapshot(
+      machineId: string,
+      sessions: AgentViewSessionInfo[],
+    ): { upserted: number; ended: number; changedIds: string[] } {
+      return db.transaction(() => {
+        const now = Math.floor(Date.now() / 1000);
+        ensureMachineStmt.run(machineId, now);
+        const changedIds: string[] = [];
+        for (const s of sessions) {
+          if (upsertAgentView(machineId, s, now)) changedIds.push(s.sessionId);
+        }
+        const ended = markMissingEnded(machineId, sessions.map((s) => s.sessionId), now);
+        changedIds.push(...ended);
+        return { upserted: sessions.length, ended: ended.length, changedIds };
+      })();
     },
 
     getSession(id: string): SessionRecord | undefined {
@@ -381,6 +478,11 @@ function parseSessionRow(row: Record<string, unknown>): SessionRecord {
     recording_size_bytes: (row.recording_size_bytes as number) ?? undefined,
     recording_chunk_count: (row.recording_chunk_count as number) ?? undefined,
     tags: row.tags ? (JSON.parse(row.tags as string) as string[]) : undefined,
+    source: (row.source as 'hub' | 'agent_view' | null) ?? undefined,
+    kind: (row.kind as string) ?? undefined,
+    display_name: (row.display_name as string) ?? undefined,
+    agent_status: (row.agent_status as string) ?? undefined,
+    attachable: row.attachable == null ? undefined : row.attachable === 1,
     created_at: row.created_at as number,
   };
 }

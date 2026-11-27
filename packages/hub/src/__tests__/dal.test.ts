@@ -217,3 +217,51 @@ describe('Session Events DAL', () => {
     expect(events[1]!.event_type).toBe('post_tool_use');
   });
 });
+
+describe('Agent-view session ingest', () => {
+  const sid = '11111111-1111-4111-8111-111111111111';
+  const info = (over: Record<string, unknown> = {}) => ({
+    sessionId: sid, kind: 'bg', status: 'busy', name: 'fix bug', cwd: '/w', startedAt: 1710000000000, attachable: true, ...over,
+  });
+
+  it('has migration columns', () => {
+    const cols = (db.prepare('PRAGMA table_info(sessions)').all() as Array<{ name: string }>).map((c) => c.name);
+    for (const c of ['source', 'kind', 'display_name', 'agent_status', 'attachable']) expect(cols).toContain(c);
+  });
+
+  it('creates agent_view rows with id = sessionId', () => {
+    const r = dal.applyAgentViewSnapshot('m1', [info()]);
+    expect(r).toEqual({ upserted: 1, ended: 0, changedIds: [sid] });
+    const s = dal.getSession(sid)!;
+    expect(s.source).toBe('agent_view');
+    expect(s.claude_session_id).toBe(sid);
+    expect(s.status).toBe('running');
+    expect(s.started_at).toBe(1710000000);
+    expect(s.agent_status).toBe('busy');
+    expect(s.attachable).toBe(true);
+  });
+
+  it('reports no changes for identical snapshot, change on status flip', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    expect(dal.applyAgentViewSnapshot('m1', [info()]).changedIds).toEqual([]);
+    expect(dal.applyAgentViewSnapshot('m1', [info({ status: 'idle' })]).changedIds).toEqual([sid]);
+  });
+
+  it('ends sessions missing from a later snapshot', () => {
+    dal.applyAgentViewSnapshot('m1', [info()]);
+    const r = dal.applyAgentViewSnapshot('m1', []);
+    expect(r.ended).toBe(1);
+    expect(r.changedIds).toEqual([sid]);
+    const s = dal.getSession(sid)!;
+    expect(s.status).toBe('completed');
+    expect(s.ended_at).toBeGreaterThan(0);
+  });
+
+  it('never touches hub-sourced sessions', () => {
+    dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 1 });
+    dal.insertSession({ id: 'hub-1', machineId: 'm1', prompt: 'p', cwd: '/x', status: 'running' });
+    dal.applyAgentViewSnapshot('m1', []);
+    expect(dal.getSession('hub-1')!.status).toBe('running');
+    expect(dal.getSession('hub-1')!.source).toBe('hub');
+  });
+});

@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
@@ -19,6 +20,8 @@ export class AgentHandler {
   private readonly db: Database.Database;
   private readonly app: FastifyInstance;
   private readonly recordingsPath: string;
+  /** Emits 'bg' with agent:bg:* messages (T-012 awaits agent:bg:started by requestId). */
+  readonly bgEvents = new EventEmitter();
   private dashboardBroadcast: ((msg: unknown) => void) | null = null;
   private orchestrator: ContainerOrchestrator | null = null;
 
@@ -101,6 +104,16 @@ export class AgentHandler {
             break;
           case 'agent:container:error':
             this.handleContainerError(msg);
+            break;
+          case 'agent:bgsessions':
+            this.handleBgSessions(msg);
+            break;
+          case 'agent:bg:started':
+          case 'agent:bg:attached':
+          case 'agent:bg:detached':
+          case 'agent:bg:error':
+            this.app.log.info({ ...msg }, 'Agent-view event');
+            this.bgEvents.emit('bg', msg);
             break;
           default:
             // Approval messages are members of the discriminated union
@@ -205,6 +218,19 @@ export class AgentHandler {
       null,
       msg.activeSessions,
     );
+  }
+
+  private handleBgSessions(msg: {
+    machineId: string;
+    sessions: Parameters<DAL['applyAgentViewSnapshot']>[1];
+  }): void {
+    const { changedIds, upserted, ended } = this.dal.applyAgentViewSnapshot(msg.machineId, msg.sessions);
+    if (changedIds.length === 0) return;
+    this.app.log.debug({ machineId: msg.machineId, upserted, ended }, 'Agent-view snapshot applied');
+    for (const id of changedIds.slice(0, 50)) {
+      const session = this.dal.getSession(id);
+      if (session) this.broadcastToDashboard({ type: 'session:updated', session });
+    }
   }
 
   private handleSessionStarted(msg: {
