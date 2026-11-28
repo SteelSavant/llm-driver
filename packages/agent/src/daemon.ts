@@ -9,6 +9,7 @@ import {
   listAgentSessions,
   startBackgroundSession,
   stopAgentSession,
+  sendFollowUp,
   isEndedAgentSession,
   agentDisplayStatus,
   AgentViewError,
@@ -334,6 +335,9 @@ export class Daemon {
       case 'hub:bg:stop':
         void this.handleBgStop(msg.sessionId);
         break;
+      case 'hub:bg:reply':
+        void this.handleBgReply(msg.sessionId, msg.text);
+        break;
       // Workspace messages handled elsewhere (workspace-provisioner)
       case 'hub:workspace:provision':
       case 'hub:workspace:cleanup':
@@ -643,6 +647,37 @@ export class Daemon {
     } catch (err) {
       log.error({ sessionId, err }, 'Background session stop failed');
       this.sendBgError('stop', err instanceof Error ? err.message : 'stop failed', { sessionId });
+    }
+  }
+
+  private async handleBgReply(sessionId: string, text: string): Promise<void> {
+    const reply = (r: { ok: boolean; forkedSessionId?: string; error?: string }): void =>
+      this.wsClient.send({ type: 'agent:bg:replied', sessionId, ...r });
+    try {
+      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+      if (this.attachPool.has(sessionId) && target?.state === 'working') {
+        // Attached and mid-turn: type into the live PTY instead of forking a copy.
+        if (this.attachPool.write(sessionId, `${text}\r`)) {
+          reply({ ok: true });
+          return;
+        }
+      }
+      const root = this.config.defaultCwd;
+      if (target && (!root || !isWithinRoot(root, target.cwd))) {
+        log.warn({ sessionId }, 'Background reply rejected: cwd outside project root');
+        reply({ ok: false, error: 'session cwd is outside the allowed project root' });
+        return;
+      }
+      const res = await sendFollowUp(sessionId, text, {
+        claudeBinary: this.config.claudeBinary,
+        cwd: target?.cwd,
+      });
+      reply({ ok: true, forkedSessionId: res.forkedSessionId });
+      void this.syncBgSessions();
+    } catch (err) {
+      log.error({ sessionId, err }, 'Background reply failed');
+      reply({ ok: false, error: (err instanceof Error ? err.message : 'reply failed').slice(0, 500) });
     }
   }
 

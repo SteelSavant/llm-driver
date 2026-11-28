@@ -2,9 +2,9 @@
  * Agent-view adapter: the ONLY module in claudeHQ that knows the Claude Code
  * "agent view" CLI (`claude agents`, `claude --bg`, `claude stop`).
  *
- * Input to sessions is NOT `claude --resume <id> "msg"` (docs: refuses piped
- * I/O). A live terminal and input go through a PTY running `claude attach <id>`
- * (T-010).
+ * A live terminal and input go through a PTY running `claude attach <id>`
+ * (T-010). A follow-up to a background session that is not attached is sent
+ * with `claude --resume <id> --bg -- <text>` (see sendFollowUp).
  */
 import { execFile } from 'node:child_process';
 import { z } from 'zod';
@@ -181,4 +181,43 @@ export function agentDisplayStatus(s: AgentViewSession): string {
 export async function stopAgentSession(id: string, opts: BaseOpts & { timeoutMs?: number } = {}): Promise<void> {
   if (!ID_PATTERN.test(id)) throw new AgentViewError('invalid session id');
   await run(opts.claudeBinary ?? 'claude', ['stop', cliSessionRef(id)], { timeoutMs: opts.timeoutMs });
+}
+
+const MAX_FOLLOW_UP_BYTES = 64 * 1024;
+
+/**
+ * Sends a follow-up prompt to a background session: `claude --resume <id> --bg -- <text>`
+ * (execFile, no shell; `--` stops option parsing so text can never be read as a flag).
+ *
+ * Observed on devbox, Claude Code 2.1.332 (2026-11-28): the command exits 0 and
+ * prints `backgrounded · <short id>`. It continues the session under its own id only
+ * when the session is not running and the full lowercase UUID is passed. A short id
+ * prints `note: started a copy of that conversation as <short id>.`; a session whose
+ * process is still alive (state `done` with a pid) prints `note: session <short> is
+ * already running in the background, so this started a copy as <short id>.` and forks
+ * a new session. The fork id is only a short id; it is resolved to a full UUID via
+ * `claude agents --json --all`.
+ * @returns forkedSessionId when the CLI forked a copy (undefined when it continued the same session)
+ * @throws AgentViewError on invalid id/text or CLI failure
+ */
+export async function sendFollowUp(
+  sessionId: string,
+  text: string,
+  opts: BaseOpts & { cwd?: string; timeoutMs?: number } = {},
+): Promise<{ forkedSessionId?: string }> {
+  if (sessionId.startsWith('-') || !ID_PATTERN.test(sessionId)) throw new AgentViewError('invalid session id');
+  if (text.length === 0) throw new AgentViewError('empty follow-up text');
+  if (Buffer.byteLength(text, 'utf8') > MAX_FOLLOW_UP_BYTES) throw new AgentViewError('follow-up text exceeds 64 KiB');
+  const claudeBinary = opts.claudeBinary ?? 'claude';
+  const stdout = await run(claudeBinary, ['--resume', sessionId, '--bg', '--', text], {
+    cwd: opts.cwd,
+    timeoutMs: opts.timeoutMs,
+  });
+  const note = /started a copy[^\n]*?\bas ([0-9a-f]{8})\b/i.exec(stdout);
+  if (!note) return {};
+  const shortId = note[1]!.toLowerCase();
+  const all = await listAgentSessions({ claudeBinary, all: true, cwd: opts.cwd }).catch(() => []);
+  const match = all.filter((s) => s.sessionId.toLowerCase().startsWith(shortId));
+  if (match.length !== 1) throw new AgentViewError(`follow-up forked a copy (${shortId}) but its id could not be resolved`);
+  return { forkedSessionId: match[0]!.sessionId };
 }

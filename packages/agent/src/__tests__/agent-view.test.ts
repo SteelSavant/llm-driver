@@ -10,6 +10,7 @@ import {
   agentDisplayStatus,
   isEndedAgentSession,
   listAgentSessions,
+  sendFollowUp,
   startBackgroundSession,
   stopAgentSession,
 } from '../agent-view.js';
@@ -202,5 +203,38 @@ describe('agentDisplayStatus', () => {
     expect(s!.status).toBe('starting'); // schema fallback is unchanged...
     expect(agentDisplayStatus(s!)).toBe('dormant'); // ...but the display status uses `state`
     expect(isEndedAgentSession(s!)).toBe(false);
+  });
+});
+
+describe('sendFollowUp', () => {
+  const uuid = 'babd7721-4829-4908-a473-477d40bfd81f';
+  const copy = '19e642c6-ac5b-4634-8524-9625d3717615';
+  const listing = JSON.stringify([
+    { cwd: '/abs', kind: 'background', startedAt: 1, sessionId: copy, state: 'working' },
+  ]);
+
+  it('passes --resume <id> --bg -- <text> and returns no fork when none is noted', async () => {
+    respond(() => ({ stdout: 'backgrounded \u00b7 babd7721\n' }));
+    const res = await sendFollowUp(uuid, '--dangerous text', { cwd: '/abs' });
+    expect(mockExec.mock.calls[0]![1]).toEqual(['--resume', uuid, '--bg', '--', '--dangerous text']);
+    expect(res).toEqual({});
+  });
+
+  it('parses the fork note and resolves the full forked id', async () => {
+    respond((args) => ({
+      stdout:
+        args[0] === 'agents'
+          ? listing
+          : 'note: session babd7721 is already running in the background, so this started a copy as 19e642c6.\nbackgrounded \u00b7 19e642c6\n',
+    }));
+    expect(await sendFollowUp(uuid, 'again')).toEqual({ forkedSessionId: copy });
+  });
+
+  it('rejects option-like ids, unsafe ids, empty and oversized text without spawning', async () => {
+    await expect(sendFollowUp('-rf', 'x')).rejects.toBeInstanceOf(AgentViewError);
+    await expect(sendFollowUp('a b', 'x')).rejects.toBeInstanceOf(AgentViewError);
+    await expect(sendFollowUp(uuid, '')).rejects.toBeInstanceOf(AgentViewError);
+    await expect(sendFollowUp(uuid, 'x'.repeat(64 * 1024 + 1))).rejects.toBeInstanceOf(AgentViewError);
+    expect(mockExec).not.toHaveBeenCalled();
   });
 });
