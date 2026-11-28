@@ -1,8 +1,8 @@
 {
   "$schema": "blitz-check-report/1.0",
-  "result": "FAIL",
-  "ts": "2026-11-28T20:54:30Z",
-  "ref": "f108577c31e6ac6af951a8b80b0a055c114ef66b",
+  "result": "CONDITIONAL",
+  "ts": "2026-11-28T21:45:16Z",
+  "ref": "e8a46b280d2436f1e89273959017d034c76d5b82",
   "scope": "plan",
   "plan": "inbox-and-top-fixes",
   "stacks": [
@@ -25,14 +25,7 @@
       "error": 0
     }
   },
-  "findings": [
-    {
-      "id": "critic",
-      "severity": "P0",
-      "where": "packages/hub/src/approvals/engine.ts:168",
-      "what": "safe-bash lookaheads stop at U+2028/U+2029; git --output and rg --pre auto-approved again"
-    }
-  ],
+  "findings": [],
   "cannot_verify": [
     "T-025 layout at 390px",
     "real phone keyboard and reconnect",
@@ -40,13 +33,13 @@
   ],
   "critic": {
     "mode": "reject",
-    "verdict": "REJECT",
-    "held_out_checked": 28,
-    "held_out_total": 28,
-    "critics": 2
+    "verdict": "LGTM",
+    "held_out_checked": 29,
+    "held_out_total": 29,
+    "note": "27 carried from run at ad60225"
   },
   "tasks": {
-    "verified": 28,
+    "verified": 29,
     "failed": 0
   }
 }
