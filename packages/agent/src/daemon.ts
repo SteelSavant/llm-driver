@@ -343,6 +343,11 @@ export class Daemon {
       case 'hub:bg:stop':
         void this.handleBgStop(msg.sessionId);
         break;
+      case 'hub:session:resize':
+        // Session ids are unique across pools; each call is a no-op for unknown ids.
+        this.attachPool.resize(msg.sessionId, msg.cols, msg.rows);
+        this.pool.get(msg.sessionId)?.resize(msg.cols, msg.rows);
+        break;
       case 'hub:bg:reply':
         void this.handleBgReply(msg.sessionId, msg.text);
         break;

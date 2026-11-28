@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
-import { dashboardToHubSchema } from '@chq/shared';
+import { dashboardToHubSchema, type HubToAgentMessage, type SessionResizeMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
 
 
@@ -14,9 +14,15 @@ export class DashboardHandler {
   private readonly dal: DAL;
   private readonly app: FastifyInstance;
 
+  private sendToAgent: ((machineId: string, msg: HubToAgentMessage) => boolean) | null = null;
+
   constructor(app: FastifyInstance, dal: DAL) {
     this.app = app;
     this.dal = dal;
+  }
+
+  setAgentSender(fn: (machineId: string, msg: HubToAgentMessage) => boolean): void {
+    this.sendToAgent = fn;
   }
 
   handleConnection(socket: WebSocket): void {
@@ -38,6 +44,9 @@ export class DashboardHandler {
             break;
           case 'unsubscribe':
             this.handleUnsubscribe(client, msg);
+            break;
+          case 'session:resize':
+            this.handleResize(client, msg);
             break;
         }
       } catch (err) {
@@ -76,6 +85,22 @@ export class DashboardHandler {
         client.socket.send(data);
       }
     }
+  }
+
+  private handleResize(client: ConnectedDashboard, msg: SessionResizeMessage): void {
+    const subscribed =
+      client.subscriptions.has(`session:${msg.sessionId}`) || client.subscriptions.has('session:*');
+    if (!subscribed || !this.sendToAgent) return;
+    const session = this.dal.getSession(msg.sessionId);
+    if (!session) return;
+    const cols = Math.min(400, Math.max(20, msg.cols));
+    const rows = Math.min(200, Math.max(5, msg.rows));
+    this.sendToAgent(session.machine_id, {
+      type: 'hub:session:resize',
+      sessionId: msg.sessionId,
+      cols,
+      rows,
+    });
   }
 
   private handleSubscribe(

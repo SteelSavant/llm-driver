@@ -162,6 +162,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     dashboardHandler.broadcast(msg);
   };
   agentHandler.setDashboardBroadcast(broadcastToDashboard);
+  dashboardHandler.setAgentSender((machineId, msg) => agentHandler.sendToAgent(machineId, msg));
 
   // Container orchestrator for dynamic agent spawning
   const features = resolveFeatures(config);
