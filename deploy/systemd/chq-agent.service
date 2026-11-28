@@ -13,9 +13,12 @@ Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin
 ExecStart=%h/.local/share/mise/shims/node %h/.local/share/claudehq/packages/agent/dist/cli.js agent start
 Restart=on-failure
 RestartSec=5
-# Hardening kept compatible with PTY spawning and reading ~/.claude (no ProtectHome)
+# Hardening kept compatible with PTY spawning and reading ~/.claude (no ProtectHome).
+# No PrivateTmp: the Claude Code background daemon's sockets live in /tmp/cc-daemon-<uid>,
+# shared with `claude agents`/`attach` from SSH shells and Remote Control.
 NoNewPrivileges=yes
-PrivateTmp=yes
+# A `claude daemon` spawned by `claude --bg` stays up (with its sessions) across agent restarts.
+KillMode=process
 
 [Install]
 WantedBy=default.target
