@@ -25,7 +25,7 @@ async function sendInput(text: string): Promise<void> {
 }
 
 function onSubmit(): void {
-  sendInput(input.value + '\n');
+  sendInput(input.value + '\r');
 }
 </script>
 
@@ -45,10 +45,10 @@ function onSubmit(): void {
         <v-icon size="small" color="primary">mdi-console</v-icon>
       </template>
     </v-text-field>
-    <v-btn size="small" variant="tonal" :disabled="disabled" @click="sendInput('y\n')">
+    <v-btn size="small" variant="tonal" :disabled="disabled" @click="sendInput('y\r')">
       Yes
     </v-btn>
-    <v-btn size="small" variant="tonal" :disabled="disabled" @click="sendInput('n\n')">
+    <v-btn size="small" variant="tonal" :disabled="disabled" @click="sendInput('n\r')">
       No
     </v-btn>
     <v-btn size="small" variant="tonal" color="error" :disabled="disabled" @click="sendInput('\x03')">
