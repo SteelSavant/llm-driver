@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "claudehq-devbox-integration",
-  "updated": "2026-11-27T23:59:32Z",
+  "updated": "2026-11-28T00:06:01Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1065,11 +1065,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:01:01Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/agent/src/__tests__/hooks-config.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 592,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:01:01\n\u001b[2m   Duration \u001b[22m 138ms\u001b[2m (transform 30ms, setup 0ms, import 44ms, tests 10ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T00:01:01Z"
+          },
+          {
+            "cmd": "grep -q 'PermissionRequest' packages/agent/src/hooks-config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:01:01Z"
+          },
+          {
+            "cmd": "grep -q 'x-hook-token' packages/agent/src/hooks-config.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:01:01Z"
+          },
+          {
+            "cmd": "! grep -qF 'settings.hooks = { ...(settings.hooks ?? {}), ...hooksConfig }' packages/agent/src/hooks-config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:01:01Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "hooks-config.ts:73-76 replaces each event's whole array, deleting the user's own hooks (e.g. blitz hooks on the laptop/devbox). Identify claudeHQ entries by hub URL prefix; idempotent re-run; removeHooksConfig() for uninstall. PermissionRequest timeout 300. Header values via env interpolation (CHQ_HOOK_TOKEN, CHQ_MACHINE_ID): confirm http-hook 'headers'/'allowedEnvVars' field names in https://code.claude.com/docs/en/hooks. Test against a temp HOME, never the real ~/.claude."
     },
@@ -1108,11 +1143,53 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:02:17Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "docker compose -f deploy/unraid/docker-compose.yml --env-file deploy/unraid/.env.example config -q",
+            "exit": 0,
+            "duration_ms": 54,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:17Z"
+          },
+          {
+            "cmd": "! grep -q 'docker.sock' deploy/unraid/docker-compose.yml",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:17Z"
+          },
+          {
+            "cmd": "grep -q 'CHQ_HUB_FEATURES_CONTAINERS=false' deploy/unraid/docker-compose.yml",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:17Z"
+          },
+          {
+            "cmd": "grep -q '/mnt/user/appdata/claudehq' deploy/unraid/docker-compose.yml",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:17Z"
+          },
+          {
+            "cmd": "grep -q 'CHQ_DASHBOARD_TOKEN' deploy/unraid/.env.example",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:17Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Runs under Unraid's Compose Manager plugin (installed; Docker Compose v5.5.0). Base on deploy/docker-compose.tailscale.yml (tailscale sidecar, TS_SERVE_CONFIG, litestream) minus orchestrator/docker.sock. Hub also publishes 7700 on the LAN for SWAG. Tailnet hostname claudehq. Secrets only in .env (never committed); .env.example holds placeholders."
     },
@@ -1140,11 +1217,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:02:58Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'server_name claudehq\\.\\*;' deploy/unraid/swag/claudehq.subdomain.conf",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:58Z"
+          },
+          {
+            "cmd": "grep -q 'include /config/nginx/allowlist.conf;' deploy/unraid/swag/claudehq.subdomain.conf",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:58Z"
+          },
+          {
+            "cmd": "grep -q 'proxy_set_header Upgrade' deploy/unraid/swag/claudehq.subdomain.conf",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:02:58Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Mirror the existing /mnt/user/appdata/swag/nginx/proxy-confs/radarr.subdomain.conf pattern (ssl.conf include, access_log if=$levz_loggable, allowlist.conf include, 3600s timeouts). allowlist.conf carries the 'deny 10.10.50.1' first rule (router SNAT, see memory). DNS: *.levz.com already resolves to the proxy."
     },
@@ -1178,13 +1283,48 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:04:29Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bash -n scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:04:29Z"
+          },
+          {
+            "cmd": "grep -q '^ExecStart=' deploy/systemd/chq-agent.service",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:04:29Z"
+          },
+          {
+            "cmd": "grep -q 'enable-linger' scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:04:29Z"
+          },
+          {
+            "cmd": "grep -q 'CHQ_AGENT_TOKEN' scripts/install-agent.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:04:29Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "User unit (not root): Claude Code refuses bypassPermissions as root and the agent must see the user's ~/.claude. Install script builds the agent, writes ~/.chq/config.json (machineId devbox, hubUrl ws://<hub>:7700), stores tokens in an EnvironmentFile with 0600, calls writeHooksConfig, then 'loginctl enable-linger' and 'systemctl --user enable --now chq-agent'. node from the mise shim path."
+      "notes": "User unit (not root): Claude Code refuses bypassPermissions as root and the agent must see the user's ~/.claude. Install script builds the agent, writes ~/.chq/config.json (machineId devbox, hubUrl ws://<hub>:7700), stores tokens in an EnvironmentFile with 0600, calls writeHooksConfig, then 'loginctl enable-linger' and 'systemctl --user enable --now chq-agent'. node from the mise shim path. scope+packages/agent/src/daemon.ts (daemon never passes CHQ_AGENT_TOKEN to WsClient; required since T-003)"
     },
     {
       "id": "T-019",
@@ -1217,11 +1357,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T00:06:01Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "bash -n scripts/smoke-devbox.sh",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:06:01Z"
+          },
+          {
+            "cmd": "grep -q '/api/auth/login' scripts/smoke-devbox.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:06:01Z"
+          },
+          {
+            "cmd": "grep -q 'bg-sessions' scripts/smoke-devbox.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:06:01Z"
+          },
+          {
+            "cmd": "grep -q '/api/approvals' scripts/smoke-devbox.sh",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T00:06:01Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Runs against a live hub + devbox agent (manual step in spec §Verification): asserts 401 without cookie, login, devbox machine online, start a bg session in a scratch repo with a trivial prompt, attach receives output, stop; triggers a PermissionRequest and approves it via API within the wait window. Exits non-zero on any failed step."
     }

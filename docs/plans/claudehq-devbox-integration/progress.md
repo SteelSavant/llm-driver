@@ -34,3 +34,16 @@ Ruling: accept; T-009 named re-export gap fixed on main as Tier-1 follow-up (ind
 ## 2026-11-27T23:59:32Z verify T-014 ok=true
 Ruling: accept; hook-auth tests timed out after T-014 long-poll; test setup now passes waitMs:50 (assertions unchanged) (T-014)
 ## 2026-11-27T23:59:32Z build T-015 start (attempt 1)
+## 2026-11-28T00:01:01Z verify T-015 ok=true
+Ruling: defer; hooks resolve CHQ_HOOK_TOKEN/CHQ_MACHINE_ID from the claude process env, so T-018 must export them for login shells and the systemd user manager (claude daemon inherits it) (T-015)
+## 2026-11-28T00:01:01Z build T-016 start (attempt 1)
+## 2026-11-28T00:02:17Z verify T-016 ok=true
+## 2026-11-28T00:02:17Z build T-017 start (attempt 1)
+## 2026-11-28T00:02:58Z verify T-017 ok=true
+## 2026-11-28T00:02:58Z build T-018 start (attempt 1)
+Ruling: split; T-018 scope expanded to packages/agent/src/daemon.ts: WsClient never received agentToken, so the agent could not connect once T-003 made the token mandatory (T-018)
+## 2026-11-28T00:04:29Z verify T-018 ok=true
+## 2026-11-28T00:04:29Z build T-019 start (attempt 1)
+## 2026-11-28T00:06:01Z verify T-019 ok=true
+## 2026-11-28T00:09:29Z integration pass: live local run
+Ruling: accept; live hub (prod-like env, extras off) + real agent (temp HOME, fake claude) verified: 401 without cookie, login cookie HttpOnly, /api/features all false, /api/agents 404, hook token 401, approval long-poll allow round-trip, 20s timeout -> 200 empty, bg start 201, cwd outside root rejected, 5s sync, attach+input -> session:output over /ws/dashboard, stop -> completed, no-cookie WS close 4401. Fixed 3 integration bugs (agent WS path, hook URL tolerance, nested migrations on rebuild). Full suite 841/841, type-check 5/5, build 4/4.
