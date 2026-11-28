@@ -124,7 +124,7 @@ export async function startBackgroundSession(
   const before = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => null);
   const stdout = await run(claudeBinary, ['--bg', prompt, ...(opts.extraArgs ?? [])], { cwd });
   // `claude --bg` prints `backgrounded · <short id>` (first 8 hex chars of the session id).
-  const shortId = /backgrounded\s+\S+\s+([0-9a-f]{8})\b/i.exec(stdout)?.[1]?.toLowerCase();
+  const shortId = stdout.match(/backgrounded\s+\S+\s+([0-9a-f]{8})\b/i)?.[1]?.toLowerCase();
   const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);
   if (shortId) {
     const byShort = after.filter((s) => s.sessionId.toLowerCase().startsWith(shortId));
@@ -213,7 +213,7 @@ export async function sendFollowUp(
     cwd: opts.cwd,
     timeoutMs: opts.timeoutMs,
   });
-  const note = /started a copy[^\n]*?\bas ([0-9a-f]{8})\b/i.exec(stdout);
+  const note = stdout.match(/started a copy[^\n]*?\bas ([0-9a-f]{8})\b/i);
   if (!note) return {};
   const shortId = note[1]!.toLowerCase();
   const all = await listAgentSessions({ claudeBinary, all: true, cwd: opts.cwd }).catch(() => []);
