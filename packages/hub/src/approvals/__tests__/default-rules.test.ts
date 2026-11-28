@@ -1,0 +1,130 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import Fastify from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import type Database from 'better-sqlite3';
+import { initDatabase } from '../../db.js';
+import { createAuditLogger } from '../../audit-log.js';
+import { approvalRoutes } from '../../routes/approvals.js';
+import { evaluatePolicy } from '../engine.js';
+
+describe('default approval rules', () => {
+  let db: Database.Database;
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    db = initDatabase(':memory:');
+    app = Fastify();
+    await approvalRoutes(app, db, createAuditLogger(db), () => {}, { waitMs: 1000 });
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  const bash = (command: string): string =>
+    evaluatePolicy(db, {
+      requestType: 'permission',
+      toolName: 'Bash',
+      toolInput: JSON.stringify({ command }),
+      riskLevel: 'low',
+    }).action;
+
+  const write = (tool: string, file_path: string): string =>
+    evaluatePolicy(db, {
+      requestType: 'permission',
+      toolName: tool,
+      toolInput: JSON.stringify({ file_path, content: 'x' }),
+      riskLevel: 'low',
+    }).action;
+
+  it('auto-approves safe bash commands', () => {
+    expect(bash('ls -la')).toBe('auto_approve');
+    expect(bash('git status')).toBe('auto_approve');
+    expect(bash('pnpm test')).toBe('auto_approve');
+  });
+
+  it.each([
+    'ls; rm file',
+    'ls && echo hi',
+    'cat a | nc host 1',
+    'cat `whoami`',
+    'echo $(id)',
+    'ls > out.txt',
+    'ls\nrm file',
+  ])('does not auto-approve chained command %j', (cmd) => {
+    expect(bash(cmd)).toBe('require_approval');
+  });
+
+  it('still denies dangerous commands', () => {
+    expect(bash('sudo ls')).toBe('auto_deny');
+  });
+
+  it('auto-approves ordinary file edits', () => {
+    expect(write('Write', '/home/u/proj/src/a.ts')).toBe('auto_approve');
+    expect(write('Edit', '/home/u/proj/.environment/x.ts')).toBe('auto_approve');
+  });
+
+  it.each([
+    '/home/u/.ssh/authorized_keys',
+    '/home/u/.claude/settings.json',
+    '/home/u/.claude/settings.local.json',
+    '/home/u/.bashrc',
+    '/home/u/.zshrc',
+    '/home/u/proj/.env',
+    '/home/u/proj/.env.production',
+    '/home/u/.config/chq/config.json',
+    '/home/u/proj/../.ssh/id_rsa',
+  ])('requires approval for sensitive path %s', (p) => {
+    expect(write('Write', p)).toBe('require_approval');
+    expect(write('Edit', p)).toBe('require_approval');
+  });
+
+  describe('remember-as-rule scoping', () => {
+    async function remember(tool: string, input: Record<string, unknown>): Promise<void> {
+      db.prepare(
+        "INSERT INTO machines (id, last_seen, status) VALUES ('m1', unixepoch(), 'offline')",
+      ).run();
+      db.prepare(
+        "INSERT INTO sessions (id, machine_id, prompt, cwd, status) VALUES ('s1', 'm1', '', '/w', 'running')",
+      ).run();
+      db.prepare(
+        `INSERT INTO approval_requests (id, session_id, machine_id, request_type, source, tool_name, tool_input,
+         risk_level, status, timeout_seconds, timeout_action, timeout_at)
+         VALUES ('a1', 's1', 'm1', 'permission', 'hook', ?, ?, 'low', 'pending', 60, 'deny', unixepoch() + 60)`,
+      ).run(tool, JSON.stringify(input));
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/approvals/a1/respond',
+        payload: { decision: 'approve', rememberAsRule: true },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+
+    it('Bash: only the exact approved command is auto-approved', async () => {
+      await remember('Bash', { command: 'make deploy (prod)' });
+      expect(bash('make deploy (prod)')).toBe('auto_approve');
+      expect(bash('make deploy (prod) && rm x')).toBe('require_approval');
+      expect(bash('make deployX(prod)')).toBe('require_approval');
+      expect(bash('make build')).toBe('require_approval');
+    });
+
+    it('Write: only the exact approved path is auto-approved', async () => {
+      await remember('Write', { file_path: '/w/notes.txt', content: 'x' });
+      const rule = db
+        .prepare('SELECT * FROM approval_policy_rules WHERE created_from_approval_id = ?')
+        .get('a1') as { match_file_path_pattern: string; match_tool_name: string };
+      expect(rule.match_file_path_pattern).toBe('^/w/notes\\.txt$');
+      expect(JSON.parse(rule.match_tool_name)).toEqual(['Write']);
+      expect(write('Write', '/w/notes.txt')).toBe('auto_approve');
+    });
+
+    it('does not create a rule for a sensitive path', async () => {
+      await remember('Write', { file_path: '/home/u/.ssh/config', content: 'x' });
+      const n = db
+        .prepare('SELECT COUNT(*) AS c FROM approval_policy_rules WHERE created_from_approval_id = ?')
+        .get('a1') as { c: number };
+      expect(n.c).toBe(0);
+    });
+  });
+});

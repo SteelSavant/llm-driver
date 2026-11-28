@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import type Database from 'better-sqlite3';
 import type { ApprovalPolicyRule } from '@chq/shared';
 
@@ -19,6 +20,32 @@ function getCountRulesStmt(db: Database.Database): Database.Statement {
   const stmt = db.prepare('SELECT COUNT(*) as c FROM approval_policy_rules');
   countRulesStmtCache.set(db, stmt);
   return stmt;
+}
+
+/** Paths Write/Edit must never auto-approve: ssh, claude settings, shell rc, .env*, chq config. */
+export const SENSITIVE_PATH_PATTERN =
+  '(^|/)\\.ssh(/|$)|(^|/)\\.claude/settings[^/]*$|(^|/)\\.(bashrc|bash_profile|bash_login|bash_logout|profile|zshrc|zshenv|zprofile|zlogin|zlogout)$|(^|/)\\.config/fish/config\\.fish$|(^|/)\\.env[^/]*$|(^|/)\\.config/chq(/|$)';
+
+function parseToolInput(toolInput: string | undefined): Record<string, unknown> | null {
+  if (!toolInput) return null;
+  try {
+    const v: unknown = JSON.parse(toolInput);
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Returns tool_input.command from a JSON-encoded tool input, or null. */
+export function extractBashCommand(toolInput: string | undefined): string | null {
+  const c = parseToolInput(toolInput)?.command;
+  return typeof c === 'string' ? c : null;
+}
+
+/** Returns tool_input.file_path (normalized) from a JSON-encoded tool input, or null. */
+export function extractFilePath(toolInput: string | undefined): string | null {
+  const p = parseToolInput(toolInput)?.file_path;
+  return typeof p === 'string' ? posix.normalize(p) : null;
 }
 
 export interface PolicyResult {
@@ -78,12 +105,24 @@ function matchesRule(
   if (rule.match_bash_command_pattern && request.toolInput) {
     try {
       const regex = new RegExp(rule.match_bash_command_pattern as string);
-      if (!regex.test(request.toolInput)) return false;
+      const subject = extractBashCommand(request.toolInput) ?? request.toolInput;
+      if (!regex.test(subject)) return false;
     } catch {
       return false;
     }
   } else if (rule.match_bash_command_pattern && !request.toolInput) {
     return false;
+  }
+
+  // Match file path pattern (Write/Edit tool_input.file_path)
+  if (rule.match_file_path_pattern) {
+    const filePath = extractFilePath(request.toolInput);
+    if (!filePath) return false;
+    try {
+      if (!new RegExp(rule.match_file_path_pattern as string).test(filePath)) return false;
+    } catch {
+      return false;
+    }
   }
 
   // Match risk level
@@ -129,8 +168,17 @@ export const DEFAULT_RULES: Omit<ApprovalPolicyRule, 'created_at'>[] = [
     enabled: true,
     match_tool_name: ['Bash'],
     match_bash_command_pattern:
-      '^(ls|cat|head|tail|wc|find|grep|rg|git\\s+(status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node\\s|tsc|eslint|prettier|jest|vitest)',
+      '^(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node|tsc|eslint|prettier|jest|vitest)(?:[ \\t][^;&|`$<>\\n\\r]*)?$',
     action: 'auto_approve',
+  },
+  {
+    id: 'default-sensitive-path-require',
+    name: 'Require approval for sensitive file writes',
+    priority: 35,
+    enabled: true,
+    match_tool_name: ['Write', 'Edit'],
+    match_file_path_pattern: SENSITIVE_PATH_PATTERN,
+    action: 'require_approval',
   },
   {
     id: 'default-code-edit-approve',

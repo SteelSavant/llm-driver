@@ -3,10 +3,20 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type Database from 'better-sqlite3';
 import { classifyRisk } from '../approvals/risk-classifier.js';
-import { evaluatePolicy, seedDefaultRules } from '../approvals/engine.js';
+import {
+  evaluatePolicy,
+  seedDefaultRules,
+  extractBashCommand,
+  extractFilePath,
+  SENSITIVE_PATH_PATTERN,
+} from '../approvals/engine.js';
 import type { AuditLogger } from '../audit-log.js';
 import { verifyToken } from '../auth.js';
 import { ApprovalWaiter, type ApprovalWaitResult } from '../approvals/waiter.js';
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export async function approvalRoutes(
   app: FastifyInstance,
@@ -74,8 +84,9 @@ export async function approvalRoutes(
   `);
   const insertRememberRuleStmt = db.prepare(`
     INSERT INTO approval_policy_rules
-    (id, name, enabled, priority, match_tool_name, action, created_from_approval_id)
-    VALUES (?, ?, 1, 45, ?, 'auto_approve', ?)
+    (id, name, enabled, priority, match_tool_name, match_bash_command_pattern,
+     match_file_path_pattern, action, created_from_approval_id)
+    VALUES (?, ?, 1, 45, ?, ?, ?, 'auto_approve', ?)
   `);
   const deletePolicyRuleStmt = db.prepare('DELETE FROM approval_policy_rules WHERE id = ?');
 
@@ -324,19 +335,37 @@ export async function approvalRoutes(
     // Create policy rule if "remember" was checked
     if (body.rememberAsRule && body.decision === 'approve' && approval.tool_name) {
       const ruleId = randomUUID();
-      insertRememberRuleStmt.run(
-        ruleId,
-        `Auto-approve ${approval.tool_name} (from approval)`,
-        JSON.stringify([approval.tool_name]),
-        req.params.id,
-      );
-      audit.append({
-        action: 'approval.policy_rule_create',
-        entityType: 'approval_policy_rule',
-        entityId: ruleId,
-        actor: 'user',
-        details: { sourceApprovalId: req.params.id, toolName: approval.tool_name },
-      });
+      const toolName = approval.tool_name as string;
+      const rawInput = (approval.tool_input as string | null) ?? undefined;
+      let bashPattern: string | null = null;
+      let pathPattern: string | null = null;
+      let skip = false;
+      if (toolName === 'Bash') {
+        const command = extractBashCommand(rawInput);
+        if (command === null) skip = true;
+        else bashPattern = `^${escapeRegExp(command)}$`;
+      } else if (toolName === 'Write' || toolName === 'Edit') {
+        const filePath = extractFilePath(rawInput);
+        if (filePath === null || new RegExp(SENSITIVE_PATH_PATTERN).test(filePath)) skip = true;
+        else pathPattern = `^${escapeRegExp(filePath)}$`;
+      }
+      if (!skip) {
+        insertRememberRuleStmt.run(
+          ruleId,
+          `Auto-approve ${toolName} (from approval)`,
+          JSON.stringify([toolName]),
+          bashPattern,
+          pathPattern,
+          req.params.id,
+        );
+        audit.append({
+          action: 'approval.policy_rule_create',
+          entityType: 'approval_policy_rule',
+          entityId: ruleId,
+          actor: 'user',
+          details: { sourceApprovalId: req.params.id, toolName: approval.tool_name },
+        });
+      }
     }
 
     audit.append({
