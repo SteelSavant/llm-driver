@@ -1,8 +1,8 @@
 {
   "$schema": "blitz-check-report/1.0",
-  "result": "FAIL",
-  "ts": "2026-11-28T23:30:42Z",
-  "ref": "477e1c68181213e70fd7a983e9fd6b688f617fa6",
+  "result": "CONDITIONAL",
+  "ts": "2026-11-28T23:50:58Z",
+  "ref": "2df994008e904d9b31b6687f1d94fdcd7f52fba2",
   "scope": "plan",
   "plan": "claudehq-devbox-integration",
   "stacks": [
@@ -25,41 +25,17 @@
       "error": 0
     }
   },
-  "findings": [
-    {
-      "id": "critic",
-      "severity": "P0",
-      "where": "packages/hub/src/auth.ts:97",
-      "what": "raw-URL auth guard bypassed by percent-encoded /api path; fixed after check"
-    },
-    {
-      "id": "critic",
-      "severity": "P1",
-      "where": "packages/hub/src/server.ts:203",
-      "what": "login rate limit bypassed by percent-encoded path; fixed after check"
-    },
-    {
-      "id": "critic",
-      "severity": "P1",
-      "where": "packages/agent/src/agent-view.ts:125",
-      "what": "bg prompt parsed as claude flag; fixed after check"
-    },
-    {
-      "id": "critic",
-      "severity": "P2",
-      "where": "scripts/install-agent.sh:66",
-      "what": "uninstall hook-removal command pointed at a file the build did not emit; fixed after check"
-    }
-  ],
+  "findings": [],
   "cannot_verify": [
-    "live terminal output over WebSocket"
+    "live terminal output over WebSocket",
+    "WebSocket auth via test harness (code reading only)"
   ],
   "critic": {
     "mode": "reject",
-    "verdict": "REJECT",
+    "verdict": "LGTM",
     "held_out_checked": 19,
     "held_out_total": 19,
-    "critics": 2
+    "note": "16 carried from previous run"
   },
   "tasks": {
     "verified": 19,
