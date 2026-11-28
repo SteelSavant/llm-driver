@@ -485,6 +485,19 @@ export class Daemon {
       return;
     }
 
+    const root = this.config.defaultCwd;
+    const cwd = msg.cwd || root || process.cwd();
+    if (!root || !isWithinRoot(root, cwd)) {
+      log.warn({ sessionId: msg.sessionId, hasRoot: Boolean(root) }, 'Session start rejected: cwd outside project root');
+      this.wsClient.send({
+        type: 'agent:session:ended',
+        sessionId: msg.sessionId,
+        exitCode: 1,
+        claudeSessionId: null,
+      });
+      return;
+    }
+
     // Store session metadata for the started event
     this.sessionMeta.set(msg.sessionId, { prompt: msg.prompt, cwd: msg.cwd });
 
@@ -501,7 +514,7 @@ export class Daemon {
     this.pool.spawn({
       sessionId: msg.sessionId,
       prompt: msg.prompt,
-      cwd: msg.cwd || this.config.defaultCwd || process.cwd(),
+      cwd,
       flags: msg.flags.length > 0 ? msg.flags : this.config.defaultFlags,
       machineId: this.config.machineId,
       claudeBinary: this.config.claudeBinary,

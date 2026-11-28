@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { OutputChunk } from '@chq/shared';
 
 interface FakePty {
@@ -136,5 +139,36 @@ describe('isWithinRoot', () => {
     expect(isWithinRoot('/work', '/workshop')).toBe(false);
     expect(isWithinRoot('/work', '/work/../etc')).toBe(false);
     expect(isWithinRoot('/work', '/etc')).toBe(false);
+  });
+
+  describe('symlinks', () => {
+    let tmp: string;
+    let root: string;
+    let outside: string;
+    beforeEach(() => {
+      tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'chq-root-')));
+      root = path.join(tmp, 'root');
+      outside = path.join(tmp, 'outside');
+      fs.mkdirSync(root);
+      fs.mkdirSync(outside);
+    });
+    afterEach(() => {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    it('rejects a symlink inside root pointing outside', () => {
+      fs.symlinkSync(outside, path.join(root, 'link'));
+      expect(isWithinRoot(root, path.join(root, 'link'))).toBe(false);
+      expect(isWithinRoot(root, path.join(root, 'link', 'sub'))).toBe(false);
+    });
+    it('accepts a symlink inside root pointing inside', () => {
+      fs.mkdirSync(path.join(root, 'real'));
+      fs.symlinkSync(path.join(root, 'real'), path.join(root, 'ok'));
+      expect(isWithinRoot(root, path.join(root, 'ok'))).toBe(true);
+    });
+    it('resolves nonexistent paths via the existing parent', () => {
+      expect(isWithinRoot(root, path.join(root, 'new', 'deeper'))).toBe(true);
+      expect(isWithinRoot(root, path.join(outside, 'new'))).toBe(false);
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { OutputChunk } from '@chq/shared';
 import { PtySession } from './session.js';
@@ -13,14 +14,27 @@ export interface AttachOptions {
   rows?: number;
 }
 
+/** realpath of `p`; when it does not exist, realpath of the nearest existing ancestor plus the remainder. */
+function realResolve(p: string): string {
+  const resolved = path.resolve(p);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    const parent = path.dirname(resolved);
+    if (parent === resolved) return resolved;
+    return path.join(realResolve(parent), path.basename(resolved));
+  }
+}
+
 /**
- * True when `cwd` equals `root` or is inside it (after path.resolve).
+ * True when `cwd` equals `root` or is inside it, after resolving symlinks
+ * (nonexistent paths resolve via their nearest existing ancestor).
  * @param root - allowed project root
  * @param cwd - requested working directory
  */
 export function isWithinRoot(root: string, cwd: string): boolean {
-  const r = path.resolve(root);
-  const c = path.resolve(cwd);
+  const r = realResolve(root);
+  const c = realResolve(cwd);
   return c === r || c.startsWith(r.endsWith(path.sep) ? r : r + path.sep);
 }
 
