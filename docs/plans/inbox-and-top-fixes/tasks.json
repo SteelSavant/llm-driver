@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "inbox-and-top-fixes",
-  "updated": "2026-11-28T19:23:39Z",
+  "updated": "2026-11-28T19:44:00Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1632,11 +1632,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T19:43:22Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/attention-sweeper.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 752,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 14:43:22\n\u001b[2m   Duration \u001b[22m 380ms\u001b[2m (transform 90ms, setup 0ms, import 177ms, tests 130ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T19:43:22Z"
+          },
+          {
+            "cmd": "grep -q 'repeated unchanged snapshots' packages/hub/src/__tests__/attention-sweeper.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:22Z"
+          },
+          {
+            "cmd": "! grep -qE '^\\s*last_activity_at = excluded\\.last_activity_at\\s*$' packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:22Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check finding P1: upsertAgentViewStmt rewrites last_activity_at on every 5s snapshot, so sweeper inactivity threshold (600s) is never reached; only machine_offline works. Bump activity only when the snapshot row changed (agent_status/state/display_name) or on hook events. New test must stall a working session after repeated unchanged snapshots WITHOUT hand-setting last_activity_at after the snapshot; also fix fixture kind 'bg' -> 'background'. Wrap the sweep interval callback in try/catch with a pino error log."
     },
@@ -1659,11 +1687,32 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T19:43:37Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/attention-engine.test.ts src/__tests__/attention-notify.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1769,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m26 passed\u001b[39m\u001b[22m\u001b[90m (26)\u001b[39m\n\u001b[2m   Start at \u001b[22m 14:43:36\n\u001b[2m   Duration \u001b[22m 1.36s\u001b[2m (transform 171ms, setup 0ms, import 402ms, tests 1.23s, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T19:43:37Z"
+          },
+          {
+            "cmd": "grep -q 'finished turn keeps one open item' packages/hub/src/__tests__/attention-engine.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:37Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check finding P2, seen live on session ff088ee8: after a non-question Stop the hook opened stop_done and the agent-view snapshot opened a second item (agent_needs_input, state awaiting_reply, which notifies). T-012 merged only reply-type reasons. A stop_done item must absorb a following agent_needs_input/idle_prompt for the same wait: one open item, state stays idle_done, no attention.awaiting_reply notification. Also resolve a stale permission_prompt item on Stop."
     },
@@ -1691,11 +1740,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T19:43:55Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5530,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-28T19:43:55Z"
+          },
+          {
+            "cmd": "! grep -q 'style=\"height: 500px\"' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:55Z"
+          },
+          {
+            "cmd": "grep -q 'flex-wrap' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:55Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check finding P2, measured on the deployed site at 390x844 touch emulation: /sessions/<id> lays out 579px wide and /sessions 489px (document.documentElement.scrollWidth), so the app-bar icons and the fixed bottom nav are pushed off-screen. Cause on the detail page: header row (title, status chip, Replay, Stop) does not wrap. Also trackVisualViewport sets the terminal element height to visualViewport.height - top while its wrapper is a fixed 500px div, so on tall phones it can overlap the key bar and input: size the wrapper, not a child, and keep key bar + input visible above the keyboard. Pass :readonly to TerminalView for view-only/ended sessions. Manual check: scrollWidth == 390 on both pages."
     },
@@ -1722,11 +1799,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T19:43:40Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/approval-remember.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 756,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 14:43:40\n\u001b[2m   Duration \u001b[22m 352ms\u001b[2m (transform 80ms, setup 0ms, import 166ms, tests 101ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T19:43:40Z"
+          },
+          {
+            "cmd": "grep -q 'no tool-wide rule' packages/hub/src/__tests__/approval-remember.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:40Z"
+          },
+          {
+            "cmd": "grep -qE 'MultiEdit|NotebookEdit' packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:43:40Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check finding P2: routes/approvals.ts scopes remembered rules only for Bash/Write/Edit; any other tool (MultiEdit, NotebookEdit, WebFetch, mcp__*) gets an auto_approve rule with bash_pattern and path_pattern both null, i.e. every later call of that tool is approved, including sensitive paths. Spec outcome: remember approves only the exact command or file. For file tools (MultiEdit, NotebookEdit) scope by exact path and apply SENSITIVE_PATH_PATTERN; for any other tool create no rule (skip) and return that in the response. If an existing remember test file covers this route, extend it instead and keep this file name for the new cases."
     },
@@ -1755,11 +1860,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T19:44:00Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/attention-reply.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 748,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 14:43:59\n\u001b[2m   Duration \u001b[22m 378ms\u001b[2m (transform 104ms, setup 0ms, import 193ms, tests 112ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T19:44:00Z"
+          },
+          {
+            "cmd": "grep -q 'broadcasts the item with its error' packages/hub/src/__tests__/attention-reply.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:44:00Z"
+          },
+          {
+            "cmd": "grep -q 'attention:upserted' packages/hub/src/routes/attention.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T19:44:00Z"
+          }
+        ]
+      },
       "origin": "check",
       "notes": "check finding P2: when the agent answers ok:false or the 30s timer fires, the route only writes attention_items.error; nothing is broadcast, so the inbox shows the reply as sent until a refetch. Broadcast attention:upserted with the error on both paths. Same task, agent side: buildSubmitInput strips paste markers in a single pass, so a nested marker (ESC[2 ESC[201~ 01~) survives; strip until stable and add a test."
     }

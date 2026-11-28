@@ -60,3 +60,13 @@ Ruling: accept; asyncRewake spike verdict 'viable with limits' on claude 2.1.332
 ## 2026-11-28T19:24:09Z check FAIL check-report.md
 Ruling: spec-defect; reply route keyed on sessions.kind instead of source/attachable, fixtures wrote the wrong column; fixed in 266879a after a live 422 (T-016)
 Ruling: defer; reject critic not spawned because confirmed findings already fail the check; T-023..T-027 added from check
+## 2026-11-28T19:42:45Z build T-023 start (attempt 1)
+## 2026-11-28T19:42:45Z build T-024 start (attempt 1)
+## 2026-11-28T19:42:45Z build T-025 start (attempt 1)
+## 2026-11-28T19:42:46Z build T-026 start (attempt 1)
+## 2026-11-28T19:42:46Z build T-027 start (attempt 1)
+## 2026-11-28T19:43:22Z verify T-023 ok=true
+## 2026-11-28T19:43:37Z verify T-024 ok=true
+## 2026-11-28T19:43:40Z verify T-026 ok=true
+## 2026-11-28T19:43:55Z verify T-025 ok=true
+## 2026-11-28T19:44:00Z verify T-027 ok=true
