@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useTheme, useDisplay } from 'vuetify';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
 import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
 import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
+import { useAttentionStore } from '../stores/attention';
 
 const { mdAndUp } = useDisplay();
 const drawer = ref(mdAndUp.value);
@@ -45,6 +46,7 @@ const chipLabel = computed(() => {
 });
 
 const allNavItems = [
+  { title: 'Inbox', icon: 'mdi-inbox', to: '/inbox' },
   { title: 'Overview', icon: 'mdi-view-dashboard', to: '/' },
   { title: 'Jobs', icon: 'mdi-briefcase-outline', to: '/jobs' },
   { title: 'Repos', icon: 'mdi-source-repository', to: '/repos' },
@@ -71,8 +73,26 @@ const bottomNavItems = [
 const features = useFeaturesStore();
 const route = useRoute();
 
+const attention = useAttentionStore();
+// WS wiring lives here, not in the store.
+const offUpserted = ws.onMessage('attention:upserted', () => attention.handleUpserted());
+const offResolved = ws.onMessage('attention:resolved', (msg) => attention.handleResolved(msg.id));
+// Refetch on every (re)connect so missed events are recovered.
+watch(
+  () => ws.state.value,
+  (s) => {
+    if (s === 'connected') void attention.fetchItems();
+  },
+);
+
 onMounted(() => {
   if (!features.loaded && !features.loading) void features.fetchFeatures();
+  void attention.fetchItems();
+});
+
+onUnmounted(() => {
+  offUpserted();
+  offResolved();
 });
 
 const navItems = computed(() =>
@@ -142,7 +162,11 @@ function toggleTheme(): void {
           :title="item.title"
           :to="item.to"
           rounded="lg"
-        />
+        >
+          <template v-if="item.to === '/inbox' && attention.openCount > 0" #append>
+            <v-badge inline color="error" :content="attention.openCount" aria-label="Open inbox items" />
+          </template>
+        </v-list-item>
       </v-list>
 
       <template #append>
@@ -165,7 +189,14 @@ function toggleTheme(): void {
 
     <v-bottom-navigation v-if="!mdAndUp" grow color="primary">
       <v-btn v-for="item in visibleBottomNav" :key="item.to" :to="item.to" :aria-label="item.title">
-        <v-icon>{{ item.icon }}</v-icon>
+        <v-badge
+          v-if="item.to === '/inbox' && attention.openCount > 0"
+          color="error"
+          :content="attention.openCount"
+        >
+          <v-icon>{{ item.icon }}</v-icon>
+        </v-badge>
+        <v-icon v-else>{{ item.icon }}</v-icon>
         <span>{{ item.title }}</span>
       </v-btn>
     </v-bottom-navigation>
