@@ -78,6 +78,22 @@ function isExempt(p: string): boolean {
   return !p.startsWith('/api/');
 }
 
+/**
+ * The path the router matched, not the raw URL. The router percent-decodes before matching, so
+ * `/%61pi/sessions` reaches the `/api/sessions` handler; a check on the raw URL would not see `/api/`.
+ * Unmatched requests fall back to the decoded raw path.
+ */
+export function routedPath(req: FastifyRequest): string {
+  const matched = req.routeOptions?.url;
+  if (matched) return matched;
+  const raw = req.url.split('?')[0] ?? '';
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /** Registers login/me/logout routes and the /api/* cookie guard. */
 export async function registerAuth(app: FastifyInstance, opts: AuthOptions): Promise<AuthHandle> {
   let secret = opts.sessionSecret;
@@ -94,8 +110,7 @@ export async function registerAuth(app: FastifyInstance, opts: AuthOptions): Pro
     `Path=/; HttpOnly; SameSite=Strict${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
 
   app.addHook('onRequest', async (req, reply) => {
-    const p = req.url.split('?')[0] ?? '';
-    if (isExempt(p) || isAuthenticated(req)) return;
+    if (isExempt(routedPath(req)) || isAuthenticated(req)) return;
     return reply.code(401).send({ error: 'Unauthorized' });
   });
 

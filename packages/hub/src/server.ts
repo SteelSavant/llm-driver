@@ -37,7 +37,7 @@ import { createEnforcementSweeper } from './scheduler/enforcement.js';
 import { createFilesystemSdkClient } from './services/agent-sdk-client.js';
 import { createTelemetryFromEnv } from './costs/telemetry.js';
 import { startRetentionCron } from './retention.js';
-import { assertAuthConfig, registerAuth, verifyToken, type AuthHandle } from './auth.js';
+import { assertAuthConfig, registerAuth, routedPath, verifyToken, type AuthHandle } from './auth.js';
 
 export interface ResolvedFeatures {
   containers: boolean;
@@ -199,8 +199,8 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await app.register(rateLimit, {
     max: 100,
     timeWindow: '1 minute',
-    keyGenerator: (req) => `${req.url.startsWith('/hooks/') ? 'hooks' : 'api'}:${req.ip}`,
-    allowList: (req) => !isCountedPath(req.url),
+    keyGenerator: (req) => `${routedPath(req).startsWith('/hooks/') ? 'hooks' : 'api'}:${req.ip}`,
+    allowList: (req) => !isCountedPath(routedPath(req)),
   });
 
   // Auth guard: refuse to start without tokens (unless CHQ_INSECURE_DEV=1)

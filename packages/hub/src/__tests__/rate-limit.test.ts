@@ -62,6 +62,24 @@ describe('rate limiting', () => {
     await app.close();
   });
 
+  it('limits login reached through a percent-encoded path', async () => {
+    const app = await build();
+    const hit = () =>
+      app.inject({ method: 'POST', url: '/%61pi/auth/login', remoteAddress: '127.0.0.9', payload: { token: 'wrong' } });
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++) codes.push((await hit()).statusCode);
+    expect(codes.filter((c) => c === 429).length).toBeGreaterThanOrEqual(2);
+    await app.close();
+  }, 20000);
+
+  it('refuses a percent-encoded API path without a cookie on the real server', async () => {
+    const app = await build();
+    expect((await app.inject({ method: 'GET', url: '/api/sessions' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/%61pi/sessions' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/%61pi/machines' })).statusCode).toBe(401);
+    await app.close();
+  });
+
   it('does not count static assets', async () => {
     const app = await build();
     for (let i = 0; i < 120; i++) {

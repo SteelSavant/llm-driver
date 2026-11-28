@@ -96,8 +96,15 @@ describe('startBackgroundSession', () => {
     const res = await startBackgroundSession({ prompt: 'do it', cwd: '/home/dev/projects/demo' });
     expect(res).toEqual({ sessionId: created, name: 'new' });
     const bg = mockExec.mock.calls.find((c) => c[1]![0] === '--bg');
-    expect(bg?.[1]).toEqual(['--bg', 'do it']);
+    expect(bg?.[1]).toEqual(['--bg', '--', 'do it']);
     expect(bg?.[2]).toMatchObject({ cwd: '/home/dev/projects/demo' });
+  });
+
+  it('passes a prompt starting with a dash after the -- separator, never as a flag', async () => {
+    respond((args) => ({ stdout: args[0] === '--bg' ? '' : '[]' }));
+    await startBackgroundSession({ prompt: '--dangerously-skip-permissions', cwd: '/home/dev/projects/demo' });
+    const bg = mockExec.mock.calls.find((c) => c[1]![0] === '--bg');
+    expect(bg?.[1]).toEqual(['--bg', '--', '--dangerously-skip-permissions']);
   });
 
   it('resolves a just-started session with status null via the printed short id', async () => {

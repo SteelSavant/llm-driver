@@ -112,7 +112,8 @@ const startSchema = z.object({
 });
 
 /**
- * Starts a background session (`claude --bg <prompt>` run in `cwd`).
+ * Starts a background session (`claude --bg -- <prompt>` run in `cwd`).
+ * `--` stops option parsing, so a prompt starting with `-` is never read as a claude flag.
  * The new session id is found by diffing the session list before/after; undefined if not determinable.
  * @throws AgentViewError on CLI failure; ZodError on invalid prompt/cwd
  */
@@ -122,7 +123,7 @@ export async function startBackgroundSession(
   const { prompt, cwd } = startSchema.parse(opts);
   const claudeBinary = opts.claudeBinary ?? 'claude';
   const before = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => null);
-  const stdout = await run(claudeBinary, ['--bg', prompt, ...(opts.extraArgs ?? [])], { cwd });
+  const stdout = await run(claudeBinary, ['--bg', ...(opts.extraArgs ?? []), '--', prompt], { cwd });
   // `claude --bg` prints `backgrounded · <short id>` (first 8 hex chars of the session id).
   const shortId = stdout.match(/backgrounded\s+\S+\s+([0-9a-f]{8})\b/i)?.[1]?.toLowerCase();
   const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);

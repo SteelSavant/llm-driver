@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/cli.ts'],
+  // hooks-config is its own entry: scripts/install-agent.sh --uninstall imports it to remove hooks.
+  entry: ['src/index.ts', 'src/cli.ts', 'src/hooks-config.ts'],
   format: ['esm'],
   dts: true,
   clean: true,

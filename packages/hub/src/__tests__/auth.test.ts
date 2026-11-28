@@ -56,6 +56,18 @@ describe('registerAuth', () => {
     expect(res.json()).toEqual({ error: 'Unauthorized' });
   });
 
+  it.each(['/%61pi/ping', '/%61%70%69/ping', '/api/%70ing', '/API/ping', '/api//ping', '/api/ping/', '/api/ping?x=1', '//api/ping'])(
+    'never serves a protected route without a cookie via path variant %s',
+    async (url) => {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode === 200 && res.body.includes('pong')).toBe(false);
+    },
+  );
+
+  it('rejects a percent-encoded /api path without a cookie', async () => {
+    expect((await app.inject({ method: 'GET', url: '/%61pi/ping' })).statusCode).toBe(401);
+  });
+
   it('rejects wrong token', async () => {
     expect((await login('nope')).statusCode).toBe(401);
   });
