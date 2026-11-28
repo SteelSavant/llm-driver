@@ -7,14 +7,10 @@ import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
 import type { ContainerOrchestrator } from '../container-orchestrator.js';
 
-interface ConnectedAgent {
-  machineId: string;
-  socket: WebSocket;
-  connectedAt: number;
-}
+const PING_INTERVAL_MS = 30000;
 
 export class AgentHandler {
-  private agents = new Map<string, ConnectedAgent>();
+  private agents = new Map<string, WebSocket>();
   private offlineTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly dal: DAL;
   private readonly db: Database.Database;
@@ -42,6 +38,20 @@ export class AgentHandler {
 
   handleConnection(socket: WebSocket): void {
     let machineId: string | null = null;
+
+    // Liveness: ping every interval; a socket that never answered the previous ping is dead.
+    let alive = true;
+    socket.on('pong', () => {
+      alive = true;
+    });
+    const pingTimer = setInterval(() => {
+      if (!alive) {
+        socket.terminate();
+        return;
+      }
+      alive = false;
+      socket.ping();
+    }, PING_INTERVAL_MS);
 
     socket.on('message', (raw) => {
       try {
@@ -128,7 +138,10 @@ export class AgentHandler {
     });
 
     socket.on('close', () => {
+      clearInterval(pingTimer);
       if (machineId) {
+        // A newer socket may have re-registered this machine; only evict our own.
+        if (this.agents.get(machineId) !== socket) return;
         this.agents.delete(machineId);
 
         // If this was a spawned container agent, mark it stopped immediately.
@@ -153,7 +166,7 @@ export class AgentHandler {
   sendToAgent(machineId: string, msg: HubToAgentMessage): boolean {
     const agent = this.agents.get(machineId);
     if (!agent) return false;
-    agent.socket.send(JSON.stringify(msg));
+    agent.send(JSON.stringify(msg));
     return true;
   }
 
@@ -172,11 +185,7 @@ export class AgentHandler {
       this.offlineTimers.delete(msg.machineId);
     }
 
-    this.agents.set(msg.machineId, {
-      machineId: msg.machineId,
-      socket,
-      connectedAt: Date.now(),
-    });
+    this.agents.set(msg.machineId, socket);
 
     this.dal.upsertMachine({
       id: msg.machineId,
