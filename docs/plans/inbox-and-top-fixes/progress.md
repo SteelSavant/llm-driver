@@ -75,3 +75,5 @@ Ruling: spec-defect; safe-bash matcher blocks find actions only as bare tokens, 
 ## 2026-11-28T20:46:10Z build T-028 start (attempt 1)
 ## 2026-11-28T20:47:40Z verify T-028 ok=true
 ## 2026-11-28T20:54:30Z check FAIL check-report.md
+## 2026-11-28T21:19:25Z build T-029 start (attempt 1)
+## 2026-11-28T21:20:31Z verify T-029 ok=true
