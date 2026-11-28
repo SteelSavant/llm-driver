@@ -39,13 +39,16 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     if (size) options?.onResize?.(size.cols, size.rows);
   }
 
-  // Keep the container above the soft keyboard on touch devices.
-  function trackVisualViewport(el: HTMLElement): void {
+  // Keep the terminal wrapper (marked data-terminal-wrapper; falls back to the container)
+  // above the soft keyboard on touch devices, leaving data-reserve px for the key bar and input.
+  function trackVisualViewport(container: HTMLElement): void {
     const vv = typeof window !== 'undefined' ? window.visualViewport : null;
     if (!vv || !isTouchDevice()) return;
+    const el = container.closest<HTMLElement>('[data-terminal-wrapper]') ?? container;
+    const reserve = Number(el.dataset.reserve ?? 0) || 0;
     const apply = (): void => {
       const top = el.getBoundingClientRect().top;
-      const h = Math.max(200, Math.floor(vv.height - Math.max(top, 0)));
+      const h = Math.max(200, Math.floor(vv.height - Math.max(top, 0) - reserve));
       el.style.height = `${h}px`;
     };
     vv.addEventListener('resize', apply);

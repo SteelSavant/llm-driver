@@ -113,9 +113,9 @@ function goToSession(id: string): void {
 
 <template>
   <div>
-    <div class="d-flex align-center justify-space-between mb-4">
+    <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
       <h1 class="text-h4 font-weight-bold">Sessions</h1>
-      <div class="d-flex ga-2">
+      <div class="d-flex flex-wrap ga-2">
         <v-btn color="primary" prepend-icon="mdi-plus" @click="openNew">New background session</v-btn>
         <v-btn variant="tonal" prepend-icon="mdi-grid" to="/sessions/grid">
           Grid View
@@ -200,8 +200,8 @@ function goToSession(id: string): void {
       No sessions found.
     </v-alert>
 
+    <div v-else class="sessions-table">
     <v-data-table
-      v-else
       :items="filteredSessions"
       :headers="[
         { title: 'Status', key: 'status', width: '100px' },
@@ -247,6 +247,7 @@ function goToSession(id: string): void {
           @click.stop="router.push(`/sessions/${(item as { id: string }).id}/replay`)" />
       </template>
     </v-data-table>
+    </div>
 
     <v-dialog v-model="showNew" max-width="560">
       <v-card>
@@ -288,3 +289,11 @@ function goToSession(id: string): void {
     </v-snackbar>
   </div>
 </template>
+
+<style scoped>
+.sessions-table {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+</style>

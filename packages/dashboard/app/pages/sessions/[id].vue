@@ -132,18 +132,18 @@ async function resumeSession(): Promise<void> {
 
 <template>
   <div>
-    <div class="d-flex align-center ga-3 mb-4">
-      <v-btn icon="mdi-arrow-left" variant="text" @click="router.back()" />
+    <div class="d-flex flex-wrap align-center ga-2 ga-sm-3 mb-4">
+      <v-btn icon="mdi-arrow-left" variant="text" aria-label="Back" @click="router.back()" />
       <h1 class="text-h5 font-weight-bold">Session</h1>
       <v-chip v-if="session" :color="statusColor[session.status] ?? 'default'" size="small">
         {{ session.status }}
       </v-chip>
       <v-spacer />
+      <div class="d-flex flex-wrap ga-2">
       <v-btn
         v-if="isCompleted"
         variant="tonal"
         prepend-icon="mdi-replay"
-        class="mr-2"
         :to="`/sessions/${sessionId}/replay`"
       >
         Replay
@@ -153,7 +153,6 @@ async function resumeSession(): Promise<void> {
         color="primary"
         variant="tonal"
         prepend-icon="mdi-message-reply"
-        class="mr-2"
         @click="showResume = true"
       >
         Resume
@@ -176,6 +175,7 @@ async function resumeSession(): Promise<void> {
       >
         Kill
       </v-btn>
+      </div>
     </div>
 
     <v-alert
@@ -196,7 +196,7 @@ async function resumeSession(): Promise<void> {
     <template v-else-if="session">
       <v-alert v-if="viewOnly" type="info" variant="tonal" class="mb-4">
         Interactive sessions started outside claudeHQ are view-only; they cannot be attached.
-        <div class="text-caption mt-1">
+        <div class="text-caption mt-1 text-break">
           {{ session.display_name ?? session.id }} · {{ session.kind ?? 'unknown' }} ·
           {{ session.agent_status ?? session.status }} · {{ session.machine_id }} ·
           {{ session.cwd }}
@@ -207,17 +207,17 @@ async function resumeSession(): Promise<void> {
       <v-card class="mb-4">
         <v-card-text>
           <v-row dense>
-            <v-col cols="12" sm="6">
+            <v-col cols="12" sm="6" class="min-w-0">
               <div class="text-caption text-medium-emphasis">Prompt</div>
-              <div>{{ session.prompt }}</div>
+              <div class="text-break">{{ session.prompt }}</div>
             </v-col>
-            <v-col cols="6" sm="3">
+            <v-col cols="6" sm="3" class="min-w-0">
               <div class="text-caption text-medium-emphasis">Machine</div>
-              <div>{{ session.machine_id }}</div>
+              <div class="text-truncate">{{ session.machine_id }}</div>
             </v-col>
-            <v-col cols="6" sm="3">
+            <v-col cols="6" sm="3" class="min-w-0">
               <div class="text-caption text-medium-emphasis">Directory</div>
-              <div class="text-truncate">{{ session.cwd }}</div>
+              <div class="text-truncate" :title="session.cwd">{{ session.cwd }}</div>
             </v-col>
           </v-row>
         </v-card-text>
@@ -238,8 +238,13 @@ async function resumeSession(): Promise<void> {
         <v-divider />
         <v-window v-model="activeTab">
           <v-window-item value="terminal">
-            <div style="height: 500px">
-              <TerminalView ref="terminalRef" :session-id="sessionId" @fit="onTerminalFit" />
+            <div class="terminal-wrapper" data-terminal-wrapper :data-reserve="viewOnly ? 0 : 150">
+              <TerminalView
+                ref="terminalRef"
+                :session-id="sessionId"
+                :readonly="viewOnly || !isRunning"
+                @fit="onTerminalFit"
+              />
             </div>
             <TerminalKeyBar v-if="!viewOnly" @key="onKeyBar" />
           </v-window-item>
@@ -314,3 +319,16 @@ async function resumeSession(): Promise<void> {
     </v-dialog>
   </div>
 </template>
+
+<style scoped>
+.min-w-0 {
+  min-width: 0;
+}
+.terminal-wrapper {
+  height: 500px;
+  max-width: 100%;
+}
+.terminal-wrapper :deep(.terminal-container) {
+  min-height: 0;
+}
+</style>
