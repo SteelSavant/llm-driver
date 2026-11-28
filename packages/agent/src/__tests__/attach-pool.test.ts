@@ -52,7 +52,8 @@ describe('AttachPool', () => {
     const attached = vi.fn();
     pool.on('attached', attached);
     pool.attach(ID, opts);
-    expect(spawned[0]!.args).toEqual(['attach', ID]);
+    // claude attach matches the 8-char short id, not the full UUID.
+    expect(spawned[0]!.args).toEqual(['attach', ID.slice(0, 8)]);
     expect(attached).toHaveBeenCalledWith(ID);
     pool.disposeAll();
   });

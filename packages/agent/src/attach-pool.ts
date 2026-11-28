@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import type { OutputChunk } from '@chq/shared';
 import { PtySession } from './session.js';
+import { cliSessionRef } from './agent-view.js';
 
 export type DetachReason = 'requested' | 'exited' | 'error';
 
@@ -59,7 +60,7 @@ export class AttachPool extends EventEmitter {
     const session = new PtySession({
       id: sessionId,
       command: opts.claudeBinary,
-      args: ['attach', sessionId],
+      args: ['attach', cliSessionRef(sessionId)],
       cwd: opts.cwd ?? process.cwd(),
       machineId: this.machineId,
       cols: opts.cols,

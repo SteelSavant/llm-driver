@@ -7,6 +7,7 @@ vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 import { execFile } from 'node:child_process';
 import {
   AgentViewError,
+  isEndedAgentSession,
   listAgentSessions,
   startBackgroundSession,
   stopAgentSession,
@@ -158,5 +159,21 @@ describe('stopAgentSession', () => {
     respond(() => ({ stdout: '' }));
     await stopAgentSession('demo-bg');
     expect(mockExec.mock.calls[0]![1]).toEqual(['stop', 'demo-bg']);
+  });
+
+  it('passes the short id for a full session UUID', async () => {
+    respond(() => ({ stdout: '' }));
+    await stopAgentSession('FBEECF57-f9f8-40a2-95d6-625fc7b347ab');
+    expect(mockExec.mock.calls[0]![1]).toEqual(['stop', 'fbeecf57']);
+  });
+});
+
+describe('isEndedAgentSession', () => {
+  const base = { cwd: '/abs', kind: 'background', startedAt: 1, sessionId: 'fbeecf57-f9f8-40a2-95d6-625fc7b347ab', status: 'idle' };
+  it('is true for done/failed/stopped and false for running, blocked or missing state', async () => {
+    const states = ['done', 'failed', 'stopped', 'blocked', null, undefined];
+    respond(() => ({ stdout: JSON.stringify(states.map((state) => ({ ...base, state }))) }));
+    const sessions = await listAgentSessions();
+    expect(sessions.map(isEndedAgentSession)).toEqual([true, true, true, false, false, false]);
   });
 });

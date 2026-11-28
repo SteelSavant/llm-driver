@@ -134,11 +134,31 @@ export async function startBackgroundSession(
   return { sessionId: fresh[0]!.sessionId, name: fresh[0]!.name };
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The id form `claude stop|attach|logs` accept. Claude Code 2.1.332 matches the
+ * 8-char short id (or a name) and rejects the full session UUID.
+ * @returns the short id for a UUID, otherwise the input unchanged
+ */
+export function cliSessionRef(id: string): string {
+  return UUID_PATTERN.test(id) ? id.slice(0, 8).toLowerCase() : id;
+}
+
+/** Agent-view `state` values that mean the session is no longer running. */
+const TERMINAL_STATES = new Set(['done', 'failed', 'stopped']);
+
+/** True when an agent-view session has finished (`state` done/failed/stopped). */
+export function isEndedAgentSession(s: AgentViewSession): boolean {
+  const state = (s as Record<string, unknown>).state;
+  return typeof state === 'string' && TERMINAL_STATES.has(state);
+}
+
 /**
  * Stops a session by id or name (`claude stop <id>`).
  * @throws AgentViewError on invalid id or CLI failure
  */
 export async function stopAgentSession(id: string, opts: BaseOpts & { timeoutMs?: number } = {}): Promise<void> {
   if (!ID_PATTERN.test(id)) throw new AgentViewError('invalid session id');
-  await run(opts.claudeBinary ?? 'claude', ['stop', id], { timeoutMs: opts.timeoutMs });
+  await run(opts.claudeBinary ?? 'claude', ['stop', cliSessionRef(id)], { timeoutMs: opts.timeoutMs });
 }

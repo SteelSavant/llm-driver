@@ -5,7 +5,13 @@ import path from 'node:path';
 import { type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo } from '@chq/shared';
 import { PtyPool } from './pty-pool.js';
 import { AttachPool, isWithinRoot, type DetachReason } from './attach-pool.js';
-import { listAgentSessions, startBackgroundSession, stopAgentSession, AgentViewError } from './agent-view.js';
+import {
+  listAgentSessions,
+  startBackgroundSession,
+  stopAgentSession,
+  isEndedAgentSession,
+  AgentViewError,
+} from './agent-view.js';
 import { WsClient } from './ws-client.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -528,7 +534,8 @@ export class Daemon {
     this.bgSyncInFlight = true;
     try {
       const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
-      const sessions: AgentViewSessionInfo[] = listed.map((s) => ({
+      // Finished sessions stay listed (state done/failed); omit them so the hub marks them ended.
+      const sessions: AgentViewSessionInfo[] = listed.filter((s) => !isEndedAgentSession(s)).map((s) => ({
         sessionId: s.sessionId,
         kind: s.kind,
         status: s.status,
