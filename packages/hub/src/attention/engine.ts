@@ -81,6 +81,8 @@ export interface AttentionApplyResult {
 
 export interface AttentionEngine {
   apply(input: AttentionApplyInput): AttentionApplyResult;
+  /** Manually resolve one open item and broadcast `attention:resolved`; undefined if missing or already resolved. */
+  resolve(id: string, resolution: AttentionResolution, now?: number): AttentionItem | undefined;
 }
 
 const AGENT_VIEW_WAIT_REASONS: readonly AttentionReason[] = [
@@ -266,6 +268,11 @@ export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngin
   const notify = deps.notify ?? ((): void => {});
 
   return {
+    resolve(id: string, resolution: AttentionResolution, now?: number): AttentionItem | undefined {
+      const r = store.resolve(id, resolution, now);
+      if (r) broadcast({ type: 'attention:resolved', id: r.id, resolution: r.resolution });
+      return r;
+    },
     apply({ sessionId, event, now }: AttentionApplyInput): AttentionApplyResult {
       const transition = nextAttentionState(event);
       const at = now ?? Math.floor(Date.now() / 1000);

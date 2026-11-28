@@ -14,6 +14,8 @@ import { sessionRoutes } from './routes/sessions.js';
 import { hookRoutes } from './routes/hooks.js';
 import { createAttentionEngine } from './attention/engine.js';
 import { createAttentionStore } from './attention/store.js';
+import { startAttentionSweeper } from './attention/sweeper.js';
+import { attentionRoutes } from './routes/attention.js';
 import { queueRoutes } from './routes/queues.js';
 import { approvalRoutes } from './routes/approvals.js';
 import { notificationRoutes } from './routes/notifications.js';
@@ -278,6 +280,11 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   });
   agentHandler.setAttentionEngine(attentionEngine);
   await hookRoutes(app, dal, attentionEngine);
+  await attentionRoutes(app, db, attentionEngine);
+  const stopAttentionSweeper = startAttentionSweeper({ db, engine: attentionEngine });
+  app.addHook('onClose', async () => {
+    stopAttentionSweeper();
+  });
   await queueRoutes(app, dal, auditLogger);
   await approvalRoutes(app, db, auditLogger, broadcastToDashboard);
   await notificationRoutes(app, db);
