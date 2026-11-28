@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, computed, ref } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useApprovalsStore } from '../../stores/approvals';
 import ApproveWithRememberDialog from '../../components/approval/ApproveWithRememberDialog.vue';
 import ApprovalDetailDrawer from '../../components/approval/ApprovalDetailDrawer.vue';
@@ -10,7 +11,43 @@ definePageMeta({ layout: 'default' });
 const store = useApprovalsStore();
 const actionError = ref<string | null>(null);
 
-onMounted(() => store.fetchApprovals());
+const route = useRoute();
+const router = useRouter();
+
+// Deep link (?action=approve|deny&id=): confirm sheet before acting.
+const linkAction = ref<{ id: string; action: 'approve' | 'deny' } | null>(null);
+const linkSheetOpen = ref(false);
+const linkBusy = ref(false);
+
+onMounted(async () => {
+  await store.fetchApprovals();
+  const action = route.query.action;
+  const id = route.query.id;
+  if ((action === 'approve' || action === 'deny') && typeof id === 'string' && id) {
+    if (store.approvals.some((a) => a.id === id && a.status === 'pending')) {
+      linkAction.value = { id, action };
+      linkSheetOpen.value = true;
+    } else {
+      actionError.value = 'That approval is no longer pending.';
+    }
+    void router.replace({ path: route.path, query: {} });
+  }
+});
+
+async function confirmLinkAction(): Promise<void> {
+  if (!linkAction.value) return;
+  linkBusy.value = true;
+  try {
+    actionError.value = null;
+    await store.respond(linkAction.value.id, linkAction.value.action);
+    linkSheetOpen.value = false;
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : 'Failed to resolve approval';
+    linkSheetOpen.value = false;
+  } finally {
+    linkBusy.value = false;
+  }
+}
 
 // CAP-027: three-way decision drawer state.
 const drawerOpen = ref(false);
@@ -187,6 +224,27 @@ async function bulkApproveAllLowRisk(): Promise<void> {
         <span v-else class="text-caption text-medium-emphasis">—</span>
       </template>
     </v-data-table>
+
+    <v-bottom-sheet v-model="linkSheetOpen">
+      <v-card v-if="linkAction" class="pa-4">
+        <v-card-title>
+          {{ linkAction.action === 'approve' ? 'Approve' : 'Deny' }} this request?
+        </v-card-title>
+        <v-card-text>Request <code>{{ linkAction.id.slice(0, 8) }}</code></v-card-text>
+        <v-card-actions>
+          <v-btn variant="text" @click="linkSheetOpen = false">Cancel</v-btn>
+          <v-spacer />
+          <v-btn
+            :color="linkAction.action === 'approve' ? 'success' : 'error'"
+            variant="flat"
+            :loading="linkBusy"
+            @click="confirmLinkAction"
+          >
+            {{ linkAction.action === 'approve' ? 'Approve' : 'Deny' }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-bottom-sheet>
 
     <!-- CAP-028: Approve-and-Remember flow -->
     <ApproveWithRememberDialog

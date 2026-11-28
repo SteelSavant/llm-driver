@@ -19,6 +19,8 @@ const _global = globalThis as unknown as {
   __chq_ws_init?: boolean;
   __chq_ws_handlers?: Map<string, Set<MessageHandler>>;
   __chq_ws_global_handlers?: Set<MessageHandler>;
+  __chq_ws_subscriptions?: Map<string, DashboardToHubMessage>;
+  __chq_ws_vis?: boolean;
 };
 
 const state = (_global.__chq_ws_state ??= ref<WsState>('disconnected') as Ref<WsState>);
@@ -28,6 +30,13 @@ let reconnectTimer: ReturnType<typeof setTimeout> | null = (_global.__chq_ws_tim
 let initialized = (_global.__chq_ws_init ?? false);
 const handlers = (_global.__chq_ws_handlers ??= new Map<string, Set<MessageHandler>>());
 const globalHandlers = (_global.__chq_ws_global_handlers ??= new Set<MessageHandler>());
+// Active subscriptions, keyed by resource:id. Replayed on every (re)open;
+// subscribes issued before the socket is open are queued here too.
+const subscriptions = (_global.__chq_ws_subscriptions ??= new Map<string, DashboardToHubMessage>());
+
+function subKey(resource: string, id?: string): string {
+  return `${resource}:${id ?? ''}`;
+}
 
 // Clean up stale connection on HMR
 if (import.meta.hot) {
@@ -84,6 +93,9 @@ function doConnect(): void {
   ws.onopen = () => {
     state.value = 'connected';
     reconnectAttempts = 0;
+    for (const sub of subscriptions.values()) {
+      ws?.send(JSON.stringify(sub));
+    }
     if (import.meta.dev) {
       console.log('[WS] Connected to Hub');
     }
@@ -144,6 +156,21 @@ function scheduleReconnect(): void {
   }, delay);
 }
 
+// Reconnect immediately when the tab wakes (mobile sleep) and the socket is dead.
+if (typeof document !== 'undefined' && !_global.__chq_ws_vis) {
+  _global.__chq_ws_vis = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !initialized) return;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    reconnectAttempts = 0;
+    doConnect();
+  });
+}
+
 export function useWebSocket() {
   // Initialize once on first use
   if (!initialized && typeof window !== 'undefined') {
@@ -157,10 +184,13 @@ export function useWebSocket() {
   }
 
   function subscribe(resource: 'session' | 'machine' | 'queue', id?: string): void {
-    send({ type: 'subscribe', resource, id });
+    const msg: DashboardToHubMessage = { type: 'subscribe', resource, id };
+    subscriptions.set(subKey(resource, id), msg);
+    send(msg);
   }
 
   function unsubscribe(resource: 'session' | 'machine' | 'queue', id?: string): void {
+    subscriptions.delete(subKey(resource, id));
     send({ type: 'unsubscribe', resource, id });
   }
 

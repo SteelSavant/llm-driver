@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { useTheme } from 'vuetify';
+import { useTheme, useDisplay } from 'vuetify';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
 import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
 import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
 
-const drawer = ref(true);
+const { mdAndUp } = useDisplay();
+const drawer = ref(mdAndUp.value);
+watch(mdAndUp, (wide) => {
+  drawer.value = wide;
+});
 const theme = useTheme();
 
 // HI-05: bind the sidebar connection chip to the real WS state.
@@ -56,6 +60,14 @@ const allNavItems = [
   { title: 'Help', icon: 'mdi-help-circle-outline', to: '/help' },
 ];
 
+const bottomNavPaths = ['/inbox', '/sessions', '/approvals', '/machines'];
+const bottomNavItems = [
+  { title: 'Inbox', icon: 'mdi-inbox', to: '/inbox' },
+  { title: 'Sessions', icon: 'mdi-console', to: '/sessions' },
+  { title: 'Approvals', icon: 'mdi-shield-check', to: '/approvals' },
+  { title: 'Machines', icon: 'mdi-server', to: '/machines' },
+];
+
 const features = useFeaturesStore();
 const route = useRoute();
 
@@ -67,6 +79,13 @@ const navItems = computed(() =>
   allNavItems.filter((item) => {
     const key = requiredFeatureFor(item.to);
     return key === null || features.isEnabled(key);
+  }),
+);
+
+const visibleBottomNav = computed(() =>
+  bottomNavItems.filter((item) => {
+    const key = requiredFeatureFor(item.to);
+    return bottomNavPaths.includes(item.to) && (key === null || features.isEnabled(key));
   }),
 );
 
@@ -114,7 +133,7 @@ function toggleTheme(): void {
       />
     </v-app-bar>
 
-    <v-navigation-drawer v-model="drawer" :rail="false" permanent>
+    <v-navigation-drawer v-model="drawer" :rail="false" :temporary="!mdAndUp">
       <v-list nav density="comfortable">
         <v-list-item
           v-for="item in navItems"
@@ -136,12 +155,19 @@ function toggleTheme(): void {
     </v-navigation-drawer>
 
     <v-main>
-      <v-container fluid class="pa-6">
+      <v-container fluid :class="mdAndUp ? 'pa-6' : 'pa-3 pb-16'">
         <v-alert v-if="routeDisabled" type="info" variant="tonal">
           This feature is disabled on this hub
         </v-alert>
         <slot v-else />
       </v-container>
     </v-main>
+
+    <v-bottom-navigation v-if="!mdAndUp" grow color="primary">
+      <v-btn v-for="item in visibleBottomNav" :key="item.to" :to="item.to" :aria-label="item.title">
+        <v-icon>{{ item.icon }}</v-icon>
+        <span>{{ item.title }}</span>
+      </v-btn>
+    </v-bottom-navigation>
   </v-app>
 </template>
