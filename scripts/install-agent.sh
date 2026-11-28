@@ -47,6 +47,12 @@ if [ "$uninstall" -eq 1 ]; then
   [ -f "$ENV_FILE" ] && prev_hub="$(sed -n 's/^CHQ_AGENT_HUB_URL=//p' "$ENV_FILE" | head -n1)"
   systemctl --user disable --now chq-agent 2>/dev/null || true
   rm -f "$UNIT" "$ENV_FILE" "$HOOK_ENV" "$ENVD_FILE"
+  if [ -f "$HOME/.ssh/environment" ]; then
+    tmp="$(mktemp)"
+    grep -vE '^CHQ_(HOOK_TOKEN|MACHINE_ID)=' "$HOME/.ssh/environment" > "$tmp" || true
+    cat "$tmp" > "$HOME/.ssh/environment"
+    rm -f "$tmp"
+  fi
   if [ -f "$BASHRC" ] && grep -qF "$BASHRC_MARK" "$BASHRC"; then
     tmp="$(mktemp)"
     grep -vF "$BASHRC_MARK" "$BASHRC" > "$tmp" || true
@@ -125,7 +131,14 @@ EOF
 cat > "$HOOK_ENV" <<EOF
 export CHQ_HOOK_TOKEN='$hook_token' CHQ_MACHINE_ID='$machine_id'
 EOF
-chmod 600 "$ENV_FILE" "$ENVD_FILE" "$HOOK_ENV" "$CHQ_DIR/config.json"
+# ...and non-interactive ssh (`ssh host claude --bg ...` and the claude daemon it spawns), when
+# sshd allows it (PermitUserEnvironment CHQ_HOOK_TOKEN,CHQ_MACHINE_ID). Other lines are kept.
+SSH_ENV="$HOME/.ssh/environment"
+mkdir -p "$HOME/.ssh"
+{ [ -f "$SSH_ENV" ] && grep -vE '^CHQ_(HOOK_TOKEN|MACHINE_ID)=' "$SSH_ENV" || true
+  printf 'CHQ_HOOK_TOKEN=%s\nCHQ_MACHINE_ID=%s\n' "$hook_token" "$machine_id"; } > "$SSH_ENV.tmp"
+mv "$SSH_ENV.tmp" "$SSH_ENV"
+chmod 600 "$ENV_FILE" "$ENVD_FILE" "$HOOK_ENV" "$CHQ_DIR/config.json" "$SSH_ENV"
 if ! { [ -f "$BASHRC" ] && grep -qF "$BASHRC_MARK" "$BASHRC"; }; then
   printf '[ -f "$HOME/.config/chq/hook.env" ] && . "$HOME/.config/chq/hook.env" %s\n' "$BASHRC_MARK" >> "$BASHRC"
 fi
