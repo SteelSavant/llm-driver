@@ -151,6 +151,10 @@ const LEGACY_SAFE_BASH_PATTERN_V2 =
 const LEGACY_SAFE_BASH_PATTERN_V3 =
   '^(?!.*[ \\t](?:-exec|-execdir|-ok|-okdir|-delete|-fprint\\w*|-fls)(?:[ \\t]|$))(?!.*--(?:output|pre)\\b)(?:(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>\\n\\r]*)?|git\\s+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$';
 
+/** Fourth shipped pattern: its option checks stopped at U+2028/U+2029, which the argument class accepted. */
+const LEGACY_SAFE_BASH_PATTERN_V4 =
+  '^(?!.*-[\\\\\'"]*-[\\\\\'"]*o[\\\\\'"]*u)(?!.*-[\\\\\'"]*-[\\\\\'"]*p[\\\\\'"]*r(?![\\\\\'"]*e[\\\\\'"]*t[\\\\\'"]*t[\\\\\'"]*y))(?!.*-[\\\\\'"]*-[\\\\\'"]*h[\\\\\'"]*o)(?:(?:ls|cat|head|tail|wc|grep)(?:[ \\t][^;&|`$<>\\n\\r]*)?|(?:rg|git[ \\t]+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>{\\n\\r]*)?|git[ \\t]+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$';
+
 /**
  * Quote and backslash characters the shell removes, so `-'-output'` and `-\\-output` both reach the
  * program as `--output`. The option checks below allow these between every character.
@@ -164,9 +168,12 @@ const Q = '[\\\\\'"]*';
  * - Any option starting `--pr` other than `--pretty`, and any starting `--ho`, is refused
  *   (rg `--pre` and `--hostname-bin` run a program).
  * - rg and git arguments may not contain `{`, so brace expansion cannot assemble an option.
+ * - The whole command must be printable ASCII or tab. `.` in the option checks stops at line
+ *   terminators such as U+2028, so nothing outside that range may reach any branch.
  */
 const SAFE_BASH_PATTERN =
   '^' +
+  '(?=[\\t\\x20-\\x7e]*$)' +
   `(?!.*-${Q}-${Q}o${Q}u)` +
   `(?!.*-${Q}-${Q}p${Q}r(?!${Q}e${Q}t${Q}t${Q}y))` +
   `(?!.*-${Q}-${Q}h${Q}o)` +
@@ -273,12 +280,13 @@ function upgradeDefaultRules(db: Database.Database): void {
     if (safeBash?.match_bash_command_pattern) {
       db.prepare(
         `UPDATE approval_policy_rules SET match_bash_command_pattern = ?
-         WHERE id = 'default-safe-bash-approve' AND match_bash_command_pattern IN (?, ?, ?)`,
+         WHERE id = 'default-safe-bash-approve' AND match_bash_command_pattern IN (?, ?, ?, ?)`,
       ).run(
         safeBash.match_bash_command_pattern,
         LEGACY_SAFE_BASH_PATTERN,
         LEGACY_SAFE_BASH_PATTERN_V2,
         LEGACY_SAFE_BASH_PATTERN_V3,
+        LEGACY_SAFE_BASH_PATTERN_V4,
       );
     }
     if (sensitive) insertRule(db.prepare(INSERT_RULE_SQL), sensitive);

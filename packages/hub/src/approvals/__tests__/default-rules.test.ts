@@ -11,6 +11,10 @@ import { evaluatePolicy, seedDefaultRules, LEGACY_SAFE_BASH_PATTERN } from '../e
 const V3 =
   '^(?!.*[ \\t](?:-exec|-execdir|-ok|-okdir|-delete|-fprint\\w*|-fls)(?:[ \\t]|$))(?!.*--(?:output|pre)\\b)(?:(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>\\n\\r]*)?|git\\s+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$';
 
+// The pattern shipped before the printable-ASCII fix, copied verbatim.
+const V4 =
+  '^(?!.*-[\\\\\'"]*-[\\\\\'"]*o[\\\\\'"]*u)(?!.*-[\\\\\'"]*-[\\\\\'"]*p[\\\\\'"]*r(?![\\\\\'"]*e[\\\\\'"]*t[\\\\\'"]*t[\\\\\'"]*y))(?!.*-[\\\\\'"]*-[\\\\\'"]*h[\\\\\'"]*o)(?:(?:ls|cat|head|tail|wc|grep)(?:[ \\t][^;&|`$<>\\n\\r]*)?|(?:rg|git[ \\t]+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>{\\n\\r]*)?|git[ \\t]+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$';
+
 describe('default approval rules', () => {
   let db: Database.Database;
   let app: FastifyInstance;
@@ -114,6 +118,21 @@ describe('default approval rules', () => {
     'rg --pre-glob "*.x" --pre ./evil.sh foo',
     'rg --hostname-bin ./evil.sh foo',
   ])('does not auto-approve quoted or escaped unsafe form %j', (cmd) => {
+    expect(bash(cmd)).toBe('require_approval');
+  });
+
+  it.each([
+    'git log -1 --format=%H\u2028 --output=OUT1',
+    'rg -e x\u2028 --pre=unlink victim.txt',
+    'git log -1\u2029 --output=OUT1',
+    'git log -1\u0085 --output=OUT1',
+    'git log\u00a0--oneline',
+    'cat caf\u00e9.txt',
+    'ls \u2028',
+    'ls \x00',
+    'ls \x1b[2J',
+    'ls \x0b',
+  ])('does not auto-approve a command with a line separator or other non-ASCII character %j', (cmd) => {
     expect(bash(cmd)).toBe('require_approval');
   });
 
@@ -224,6 +243,21 @@ describe('default approval rules', () => {
       setPattern(V3 + '|^echo$');
       seedDefaultRules(db);
       expect(patternOf()).toBe(V3 + '|^echo$');
+    });
+
+    it('upgrades an untouched fourth-generation row that approved a line separator before an option', () => {
+      const current = patternOf();
+      setPattern(V4);
+      expect(bash('git log -1\u2028 --output=OUT1')).toBe('auto_approve');
+      seedDefaultRules(db);
+      expect(patternOf()).toBe(current);
+      expect(bash('git log -1\u2028 --output=OUT1')).toBe('require_approval');
+    });
+
+    it('leaves an edited fourth-generation row untouched', () => {
+      setPattern(V4 + '|^echo$');
+      seedDefaultRules(db);
+      expect(patternOf()).toBe(V4 + '|^echo$');
     });
 
     it('leaves a user-edited safe-bash row untouched', () => {
