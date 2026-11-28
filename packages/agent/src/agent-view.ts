@@ -17,7 +17,11 @@ export const agentSessionSchema = z
     startedAt: z.number(), // epoch milliseconds
     sessionId: z.string().uuid(),
     name: z.string().optional(),
-    status: z.string(),
+    // A session that was just started reports `status: null` (Claude Code 2.1.332).
+    status: z
+      .string()
+      .nullish()
+      .transform((v) => v ?? 'starting'),
   })
   .passthrough();
 
@@ -115,10 +119,16 @@ export async function startBackgroundSession(
   const { prompt, cwd } = startSchema.parse(opts);
   const claudeBinary = opts.claudeBinary ?? 'claude';
   const before = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => null);
-  await run(claudeBinary, ['--bg', prompt, ...(opts.extraArgs ?? [])], { cwd });
+  const stdout = await run(claudeBinary, ['--bg', prompt, ...(opts.extraArgs ?? [])], { cwd });
+  // `claude --bg` prints `backgrounded · <short id>` (first 8 hex chars of the session id).
+  const shortId = /backgrounded\s+\S+\s+([0-9a-f]{8})\b/i.exec(stdout)?.[1]?.toLowerCase();
+  const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);
+  if (shortId) {
+    const byShort = after.filter((s) => s.sessionId.toLowerCase().startsWith(shortId));
+    if (byShort.length === 1) return { sessionId: byShort[0]!.sessionId, name: byShort[0]!.name };
+  }
   if (!before) return {};
   const known = new Set(before.map((s) => s.sessionId));
-  const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);
   const fresh = after.filter((s) => !known.has(s.sessionId));
   if (fresh.length !== 1) return {};
   return { sessionId: fresh[0]!.sessionId, name: fresh[0]!.name };

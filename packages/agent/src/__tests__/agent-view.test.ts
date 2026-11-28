@@ -41,9 +41,19 @@ describe('listAgentSessions', () => {
 
   it('passes --all and --cwd', async () => {
     respond(() => ({ stdout: '[]' }));
-    await listAgentSessions({ all: true, cwd: '/home/dev/projects/demo', claudeBinary: '/bin/claude' });
+    await listAgentSessions({
+      all: true,
+      cwd: '/home/dev/projects/demo',
+      claudeBinary: '/bin/claude',
+    });
     expect(mockExec.mock.calls[0]![0]).toBe('/bin/claude');
-    expect(mockExec.mock.calls[0]![1]).toEqual(['agents', '--json', '--all', '--cwd', '/home/dev/projects/demo']);
+    expect(mockExec.mock.calls[0]![1]).toEqual([
+      'agents',
+      '--json',
+      '--all',
+      '--cwd',
+      '/home/dev/projects/demo',
+    ]);
   });
 
   it('throws AgentViewError on non-zero exit and invalid JSON', async () => {
@@ -70,7 +80,14 @@ describe('startBackgroundSession', () => {
         return { stdout: '' };
       }
       const base = JSON.parse(fixture) as unknown[];
-      const extra = { cwd: '/home/dev/projects/demo', kind: 'background', startedAt: 1, sessionId: created, name: 'new', status: 'busy' };
+      const extra = {
+        cwd: '/home/dev/projects/demo',
+        kind: 'background',
+        startedAt: 1,
+        sessionId: created,
+        name: 'new',
+        status: 'busy',
+      };
       return { stdout: JSON.stringify(started ? [...base, extra] : base) };
     });
     const res = await startBackgroundSession({ prompt: 'do it', cwd: '/home/dev/projects/demo' });
@@ -78,6 +95,50 @@ describe('startBackgroundSession', () => {
     const bg = mockExec.mock.calls.find((c) => c[1]![0] === '--bg');
     expect(bg?.[1]).toEqual(['--bg', 'do it']);
     expect(bg?.[2]).toMatchObject({ cwd: '/home/dev/projects/demo' });
+  });
+
+  it('resolves a just-started session with status null via the printed short id', async () => {
+    const created = 'f194480c-3ecf-4857-ae6f-d6b1aad70d3b';
+    let started = false;
+    respond((args) => {
+      if (args[0] === '--bg') {
+        started = true;
+        return {
+          stdout:
+            'Starting background service…\nbackgrounded · f194480c\n  claude attach f194480c    open in this terminal\n',
+        };
+      }
+      const base = JSON.parse(fixture) as unknown[];
+      // Shape observed from Claude Code 2.1.332 right after `claude --bg`.
+      const extra = {
+        pid: 14030,
+        id: 'f194480c',
+        cwd: '/abs',
+        kind: 'background',
+        startedAt: 1,
+        sessionId: created,
+        name: 'Reply PONG',
+        status: null,
+      };
+      return { stdout: JSON.stringify(started ? [...base, extra] : base) };
+    });
+    expect(await startBackgroundSession({ prompt: 'x', cwd: '/abs' })).toEqual({
+      sessionId: created,
+      name: 'Reply PONG',
+    });
+  });
+
+  it('maps a null status to starting', async () => {
+    const s = {
+      cwd: '/abs',
+      kind: 'background',
+      startedAt: 1,
+      sessionId: 'f194480c-3ecf-4857-ae6f-d6b1aad70d3b',
+      status: null,
+    };
+    respond(() => ({ stdout: JSON.stringify([s]) }));
+    const [only] = await listAgentSessions();
+    expect(only?.status).toBe('starting');
   });
 
   it('returns no id when not determinable', async () => {
