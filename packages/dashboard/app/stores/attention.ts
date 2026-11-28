@@ -48,8 +48,7 @@ export const useAttentionStore = defineStore('attention', () => {
     if (t) clearTimeout(t);
     replyTimers.delete(id);
     if (pendingReplies.value[id]) {
-      const { [id]: _removed, ...rest } = pendingReplies.value;
-      pendingReplies.value = rest;
+      pendingReplies.value = Object.fromEntries(Object.entries(pendingReplies.value).filter(([key]) => key !== id));
     }
   }
 
@@ -81,8 +80,7 @@ export const useAttentionStore = defineStore('attention', () => {
   function handleResolved(id: string): void {
     items.value = items.value.filter((i) => i.id !== id);
     clearPending(id);
-    const { [id]: _removed, ...rest } = actionErrors.value;
-    actionErrors.value = rest;
+    actionErrors.value = Object.fromEntries(Object.entries(actionErrors.value).filter(([key]) => key !== id));
   }
 
   function readableError(status: number, fallback: string): string {
@@ -104,8 +102,7 @@ export const useAttentionStore = defineStore('attention', () => {
   }
 
   async function reply(id: string, text: string): Promise<boolean> {
-    const { [id]: _removed, ...rest } = actionErrors.value;
-    actionErrors.value = rest;
+    actionErrors.value = Object.fromEntries(Object.entries(actionErrors.value).filter(([key]) => key !== id));
     try {
       const res = await fetch(`/api/attention/${encodeURIComponent(id)}/reply`, {
         method: 'POST',
