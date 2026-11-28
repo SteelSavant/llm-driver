@@ -289,7 +289,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   agentHandler.setAttentionEngine(attentionEngine);
   await hookRoutes(app, dal, attentionEngine);
   await attentionRoutes(app, db, attentionEngine, { agentHandler, audit: auditLogger });
-  const stopAttentionSweeper = startAttentionSweeper({ db, engine: attentionEngine });
+  const stopAttentionSweeper = startAttentionSweeper({ db, engine: attentionEngine, logger: app.log });
   app.addHook('onClose', async () => {
     stopAttentionSweeper();
   });
