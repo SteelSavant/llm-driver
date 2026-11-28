@@ -8,11 +8,50 @@ import type { AuditLogger } from '../audit-log.js';
 import { checkHardStop } from '../costs/hard-stop.js';
 import { streamRecording, getRecordingMeta } from '../recordings.js';
 
+/** Claude CLI flags a client may pass; value = takes a separate value token. */
+const ALLOWED_SESSION_FLAGS: ReadonlyMap<string, boolean> = new Map([
+  ['--dangerously-skip-permissions', false],
+  ['--verbose', false],
+  ['--model', true],
+  ['--permission-mode', true],
+  ['--max-turns', true],
+  ['--allowedTools', true],
+  ['--disallowedTools', true],
+]);
+
+function findDisallowedFlag(flags: string[]): string | undefined {
+  let expectValue = false;
+  for (const token of flags) {
+    if (expectValue) {
+      expectValue = false;
+      if (!token.startsWith('-')) continue;
+    }
+    if (!token.startsWith('-')) return token;
+    const [name, ...rest] = token.split('=');
+    const takesValue = ALLOWED_SESSION_FLAGS.get(name as string);
+    if (takesValue === undefined) return token;
+    if (takesValue && rest.length === 0) expectValue = true;
+  }
+  return undefined;
+}
+
 const createSessionBody = z.object({
   machineId: z.string(),
   prompt: z.string().min(1),
-  cwd: z.string().min(1),
-  flags: z.array(z.string()).optional(),
+  cwd: z
+    .string()
+    .min(1)
+    .refine((p) => p.startsWith('/'), { message: 'cwd must be absolute' })
+    .refine((p) => !p.split('/').includes('..'), { message: "cwd must not contain '..'" }),
+  flags: z
+    .array(z.string())
+    .optional()
+    .superRefine((flags, ctx) => {
+      const bad = flags ? findDisallowedFlag(flags) : undefined;
+      if (bad !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `flag not allowed: ${bad}` });
+      }
+    }),
   // CAP-010: optional tags on create
   tags: z.array(z.string().min(1)).optional(),
   // CAP-070 / story 015-002: per-session budget + timeout controls.
@@ -67,7 +106,13 @@ export async function sessionRoutes(
 
   // Start new session
   app.post('/api/sessions', async (req, reply) => {
-    const body = createSessionBody.parse(req.body);
+    const parsedBody = createSessionBody.safeParse(req.body);
+    if (!parsedBody.success) {
+      return reply
+        .code(400)
+        .send({ error: parsedBody.error.issues.map((i) => i.message).join('; ') });
+    }
+    const body = parsedBody.data;
 
     // CAP-071 / story 015-004: hard-stop guard. Blocks new sessions
     // when the monthly budget has been reached AND budget_config
