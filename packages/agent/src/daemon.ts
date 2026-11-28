@@ -14,6 +14,7 @@ import {
   agentDisplayStatus,
   AgentViewError,
 } from './agent-view.js';
+import { BgReplier } from './bg-reply.js';
 import { WsClient } from './ws-client.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -54,6 +55,7 @@ export class Daemon {
   private readonly sessionMeta = new Map<string, { prompt: string; cwd: string }>();
   private readonly containerMeta = new Map<string, ContainerMeta>();
   private readonly attachPool: AttachPool;
+  private readonly bgReplier: BgReplier;
   private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
   private bgSyncInFlight = false;
   private lastListErrorAt = 0;
@@ -64,6 +66,11 @@ export class Daemon {
     this.pool = new PtyPool(config.maxConcurrentSessions);
     this.containerPool = new ContainerPool();
     this.attachPool = new AttachPool(config.machineId);
+    this.bgReplier = new BgReplier({
+      pool: this.attachPool,
+      attachOpts: () => ({ claudeBinary: this.config.claudeBinary, cwd: this.config.defaultCwd }),
+      fallback: (id, text) => this.forkReply(id, text),
+    });
 
     this.wsClient = new WsClient({
       url: config.hubUrl,
@@ -256,6 +263,7 @@ export class Daemon {
       log.info('Shutting down...');
 
       this.stopBgSync();
+      this.bgReplier.dispose();
       this.attachPool.disposeAll();
       await this.pool.killAll();
       this.wsClient.destroy();
@@ -623,6 +631,7 @@ export class Daemon {
   }
 
   private handleBgAttach(msg: { sessionId: string; cols?: number; rows?: number }): void {
+    this.bgReplier.release(msg.sessionId);
     try {
       this.attachPool.attach(msg.sessionId, {
         claudeBinary: this.config.claudeBinary,
@@ -654,31 +663,26 @@ export class Daemon {
     const reply = (r: { ok: boolean; forkedSessionId?: string; error?: string }): void =>
       this.wsClient.send({ type: 'agent:bg:replied', sessionId, ...r });
     try {
-      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
-      const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
-      if (this.attachPool.has(sessionId) && target?.state === 'working') {
-        // Attached and mid-turn: type into the live PTY instead of forking a copy.
-        if (this.attachPool.write(sessionId, `${text}\r`)) {
-          reply({ ok: true });
-          return;
-        }
-      }
-      const root = this.config.defaultCwd;
-      if (target && (!root || !isWithinRoot(root, target.cwd))) {
-        log.warn({ sessionId }, 'Background reply rejected: cwd outside project root');
-        reply({ ok: false, error: 'session cwd is outside the allowed project root' });
-        return;
-      }
-      const res = await sendFollowUp(sessionId, text, {
-        claudeBinary: this.config.claudeBinary,
-        cwd: target?.cwd,
-      });
+      const res = await this.bgReplier.reply(sessionId, text);
       reply({ ok: true, forkedSessionId: res.forkedSessionId });
-      void this.syncBgSessions();
     } catch (err) {
       log.error({ sessionId, err }, 'Background reply failed');
       reply({ ok: false, error: (err instanceof Error ? err.message : 'reply failed').slice(0, 500) });
     }
+  }
+
+  /** Fork fallback: `claude --resume --bg` in the session's cwd (must be inside the project root). */
+  private async forkReply(sessionId: string, text: string): Promise<{ forkedSessionId?: string }> {
+    const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+    const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+    const root = this.config.defaultCwd;
+    if (target && (!root || !isWithinRoot(root, target.cwd))) {
+      log.warn({ sessionId }, 'Background reply rejected: cwd outside project root');
+      throw new AgentViewError('session cwd is outside the allowed project root');
+    }
+    const res = await sendFollowUp(sessionId, text, { claudeBinary: this.config.claudeBinary, cwd: target?.cwd });
+    void this.syncBgSessions();
+    return res;
   }
 
   private handleSessionInput(sessionId: string, input: string): void {
