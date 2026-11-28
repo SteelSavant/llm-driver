@@ -168,7 +168,7 @@ export const DEFAULT_RULES: Omit<ApprovalPolicyRule, 'created_at'>[] = [
     enabled: true,
     match_tool_name: ['Bash'],
     match_bash_command_pattern:
-      '^(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node|tsc|eslint|prettier|jest|vitest)(?:[ \\t][^;&|`$<>\\n\\r]*)?$',
+      '^(?!.*[ \\t](?:-exec|-execdir|-ok|-okdir|-delete|-fprint\\w*|-fls)(?:[ \\t]|$))(?!.*--(?:output|pre)\\b)(?:(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>\\n\\r]*)?|git\\s+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$',
     action: 'auto_approve',
   },
   {

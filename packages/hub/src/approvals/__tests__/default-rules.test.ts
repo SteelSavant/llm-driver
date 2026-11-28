@@ -41,7 +41,8 @@ describe('default approval rules', () => {
   it('auto-approves safe bash commands', () => {
     expect(bash('ls -la')).toBe('auto_approve');
     expect(bash('git status')).toBe('auto_approve');
-    expect(bash('pnpm test')).toBe('auto_approve');
+    expect(bash('find . -name "*.ts"')).toBe('auto_approve');
+    expect(bash('git branch -a')).toBe('auto_approve');
   });
 
   it.each([
@@ -53,6 +54,35 @@ describe('default approval rules', () => {
     'ls > out.txt',
     'ls\nrm file',
   ])('does not auto-approve chained command %j', (cmd) => {
+    expect(bash(cmd)).toBe('require_approval');
+  });
+
+  it.each([
+    'node script.js',
+    'node',
+    'python3 x.py',
+    'npx foo',
+    'npm test',
+    'pnpm test',
+    'pnpm run build',
+    'pnpm exec foo',
+    'bash -c ls',
+    'sh run.sh',
+    'env FOO=1 ls',
+    'xargs ls',
+    'tsc',
+    'vitest',
+    'find . -exec rm {} +',
+    'find . -execdir rm {} +',
+    'find . -delete',
+    'find . -ok rm {} ;',
+    'find . -fprint out.txt',
+    'find . -fprint0 out.txt',
+    'rg --pre ./evil.sh foo',
+    'git diff --output=x',
+    'git branch newbranch',
+    'git branch -D main',
+  ])('does not auto-approve runner or unsafe form %j', (cmd) => {
     expect(bash(cmd)).toBe('require_approval');
   });
 
