@@ -333,6 +333,7 @@ export async function approvalRoutes(
     }
 
     // Create policy rule if "remember" was checked
+    let ruleCreated = false;
     if (body.rememberAsRule && body.decision === 'approve' && approval.tool_name) {
       const ruleId = randomUUID();
       const toolName = approval.tool_name as string;
@@ -344,11 +345,20 @@ export async function approvalRoutes(
         const command = extractBashCommand(rawInput);
         if (command === null) skip = true;
         else bashPattern = `^${escapeRegExp(command)}$`;
-      } else if (toolName === 'Write' || toolName === 'Edit') {
+      } else if (
+        toolName === 'Write' ||
+        toolName === 'Edit' ||
+        toolName === 'MultiEdit' ||
+        toolName === 'NotebookEdit'
+      ) {
         const filePath = extractFilePath(rawInput);
         if (filePath === null || new RegExp(SENSITIVE_PATH_PATTERN).test(filePath)) skip = true;
         else pathPattern = `^${escapeRegExp(filePath)}$`;
+      } else {
+        // No tool-wide rule: an unscoped auto_approve would approve every later call.
+        skip = true;
       }
+      ruleCreated = !skip;
       if (!skip) {
         insertRememberRuleStmt.run(
           ruleId,
@@ -381,7 +391,9 @@ export async function approvalRoutes(
     });
 
     app.log.info({ approvalId: req.params.id, decision: body.decision }, 'Approval resolved');
-    return { status, approvalId: req.params.id };
+    return body.rememberAsRule && body.decision === 'approve'
+      ? { status, approvalId: req.params.id, ruleCreated }
+      : { status, approvalId: req.params.id };
   });
 
   // Bulk respond
