@@ -56,11 +56,30 @@ export function resolveFeatures(
   };
 }
 
+/**
+ * Parse CHQ_TRUST_PROXY into a Fastify trustProxy value.
+ * Unset: loopback + private ranges. "true"/"false": boolean. Digits: hop count.
+ * Otherwise a comma-separated list of IPs/CIDRs/keywords.
+ */
+export function parseTrustProxy(raw: string | undefined): boolean | number | string {
+  const v = raw?.trim();
+  if (!v) return 'loopback,linklocal,uniquelocal';
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+}
+
+function isCountedPath(url: string): boolean {
+  return url.startsWith('/api/') || url.startsWith('/hooks/') || url.startsWith('/ws/');
+}
+
 export async function createServer(config: HubConfig): Promise<ReturnType<typeof Fastify>> {
   const app = Fastify({
     logger: {
       level: config.logLevel,
     },
+    trustProxy: parseTrustProxy(process.env.CHQ_TRUST_PROXY),
   });
 
   // Ensure data directories exist
@@ -109,15 +128,29 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     agentHandler.setOrchestrator(orchestrator);
   }
 
+  // Rate limiting: only /api, /hooks, /ws are counted (static assets exempt);
+  // hooks are keyed separately from dashboard traffic. Client IP comes from
+  // trustProxy (CHQ_TRUST_PROXY), so a reverse proxy does not collapse all
+  // clients into one bucket. The onRoute hook must precede the plugin so its
+  // per-route login override (10/min) is seen by the plugin's own onRoute hook.
+  app.addHook('onRoute', (route) => {
+    if (route.method === 'POST' && route.url === '/api/auth/login') {
+      route.config = { ...route.config, rateLimit: { max: 10, timeWindow: '1 minute' } };
+    }
+  });
+  await app.register(rateLimit, {
+    max: 100,
+    timeWindow: '1 minute',
+    keyGenerator: (req) => `${req.url.startsWith('/hooks/') ? 'hooks' : 'api'}:${req.ip}`,
+    allowList: (req) => !isCountedPath(req.url),
+  });
+
   // Auth guard: refuse to start without tokens (unless CHQ_INSECURE_DEV=1)
   assertAuthConfig(process.env, app.log);
   const dashboardToken = process.env.CHQ_DASHBOARD_TOKEN;
   const auth: AuthHandle = dashboardToken
     ? await registerAuth(app, { dashboardToken, sessionSecret: process.env.CHQ_SESSION_SECRET })
     : { isAuthenticated: () => true };
-
-  // Rate limiting — 100 requests per minute globally
-  await app.register(rateLimit, { max: 100, timeWindow: '1 minute' });
 
   // WebSocket support
   await app.register(fastifyWebsocket);
