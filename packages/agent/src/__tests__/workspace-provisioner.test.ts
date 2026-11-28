@@ -26,18 +26,14 @@ vi.mock('../git-ops.js', () => ({
 }));
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { isGitRepo, cloneRepo, fetchRepo, createWorktree } from '../git-ops.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { isGitRepo } from '../git-ops.js';
 import { provisionWorkspace, detectPackageManager, detectNodeVersion } from '../workspace-provisioner.js';
 
 const mockExecFileSync = vi.mocked(execFileSync);
 const mockExistsSync = vi.mocked(existsSync);
-const mockMkdirSync = vi.mocked(mkdirSync);
 const mockReadFileSync = vi.mocked(readFileSync);
 const mockIsGitRepo = vi.mocked(isGitRepo);
-const mockCloneRepo = vi.mocked(cloneRepo);
-const mockFetchRepo = vi.mocked(fetchRepo);
-const mockCreateWorktree = vi.mocked(createWorktree);
 
 function baseOpts() {
   return {

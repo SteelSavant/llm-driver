@@ -1,5 +1,5 @@
 import { computeCost } from './formula.js';
-import { normalizeModelId, type ModelId } from './pricing.js';
+import type { ModelId } from './pricing.js';
 
 /**
  * CAP-072 / story 015-005: upfront token counter + cost estimate.

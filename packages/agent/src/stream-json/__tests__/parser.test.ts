@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { createStreamJsonParser, type StreamJsonEvent } from '../parser.js';
 
 // CAP-017 / story 014-007: stream-json line parser.

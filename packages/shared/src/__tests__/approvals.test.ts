@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { ZodError } from 'zod';
 import {
   approvalRequestTypeSchema,
   approvalSourceSchema,
