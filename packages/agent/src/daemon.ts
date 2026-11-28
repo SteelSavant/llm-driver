@@ -61,6 +61,7 @@ export class Daemon {
     this.wsClient = new WsClient({
       url: config.hubUrl,
       machineId: config.machineId,
+      agentToken: process.env.CHQ_AGENT_TOKEN,
       version: '0.1.0',
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
@@ -71,8 +72,16 @@ export class Daemon {
   async start(): Promise<void> {
     log.info({ machineId: this.config.machineId }, 'Starting agent daemon');
 
+    // Hub rejects agents without x-agent-token (T-003); fail fast instead of reconnect-looping on 401.
+    if (!process.env.CHQ_AGENT_TOKEN && process.env.CHQ_INSECURE_DEV !== '1') {
+      log.error('CHQ_AGENT_TOKEN is not set (set CHQ_INSECURE_DEV=1 to skip for local dev)');
+      process.exit(1);
+    }
+    // Sessions spawned by the agent inherit the machine id for hook headers
+    process.env.CHQ_MACHINE_ID ??= this.config.machineId;
+
     // Write Claude Code hooks config before spawning any sessions
-    writeHooksConfig(this.config.hubUrl);
+    writeHooksConfig(this.config.hubUrl, { machineId: this.config.machineId });
     log.info('Wrote Claude Code hooks config');
 
     // Wire up pool events → WS client

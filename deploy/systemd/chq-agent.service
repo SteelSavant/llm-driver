@@ -1,0 +1,21 @@
+[Unit]
+Description=claudeHQ agent (Claude Code session runner)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+# 0600 file: CHQ_AGENT_TOKEN, CHQ_HOOK_TOKEN, CHQ_MACHINE_ID, CHQ_AGENT_HUB_URL
+EnvironmentFile=%h/.config/chq/agent.env
+# mise shims so node 24 and claude resolve in the user's environment
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin
+ExecStart=%h/.local/share/mise/shims/node %h/.local/share/claudehq/packages/agent/dist/cli.js agent start
+Restart=on-failure
+RestartSec=5
+# Hardening kept compatible with PTY spawning and reading ~/.claude (no ProtectHome)
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target
