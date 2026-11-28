@@ -86,6 +86,13 @@ services:
       - CHQ_HOOK_TOKEN=${CHQ_HOOK_TOKEN:?set in .env}
       - CHQ_SESSION_SECRET=${CHQ_SESSION_SECRET:?set in .env}
       - CHQ_APPROVAL_WAIT_SECONDS=${CHQ_APPROVAL_WAIT_SECONDS:-240}
+      # Base URL used in notification links (ntfy click-through to /inbox).
+      - CHQ_PUBLIC_URL=${CHQ_PUBLIC_URL:-https://claudehq.levz.com}
+      # Optional. Empty keeps the defaults: same-host WebSocket origins only,
+      # loopback/private proxies trusted, default notification host allowlist.
+      - CHQ_ALLOWED_ORIGINS=${CHQ_ALLOWED_ORIGINS:-}
+      - CHQ_TRUST_PROXY=${CHQ_TRUST_PROXY:-}
+      - CHQ_NOTIFY_ALLOW_HOSTS=${CHQ_NOTIFY_ALLOW_HOSTS:-}
     volumes:
       - /mnt/user/appdata/claudehq/data:/app/data
     mem_limit: 512m
