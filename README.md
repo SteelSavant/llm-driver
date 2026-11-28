@@ -30,6 +30,8 @@ A self-hosted workforce management platform for Claude Code. Manage, monitor, an
 ## Features
 
 - **Live Terminal Streaming** -- Watch Claude Code work in real-time via xterm.js in your browser
+- **Claude Code Agent View** -- Start, list, attach to and stop Claude Code background sessions (`claude --bg`) on any agent machine
+- **Token Login** -- The Hub refuses to start without dashboard/agent/hook tokens; the dashboard signs in with a token and an HttpOnly session cookie
 - **Multi-Machine Management** -- Agents on any machine connect to a central Hub over Tailscale
 - **Session Queue** -- Queue tasks with priority ordering, auto-advance when slots free up
 - **Approval System** -- Policy engine auto-approves safe actions, queues risky ones for human review
@@ -45,7 +47,7 @@ A self-hosted workforce management platform for Claude Code. Manage, monitor, an
 
 ## Prerequisites
 
-- **Node.js** >= 20
+- **Node.js** >= 24 (`engines` in `package.json`; the Docker image uses `node:24-bookworm-slim`)
 - **pnpm** >= 9 (installed via corepack: `corepack enable`)
 - **Claude Code** installed on agent machines (`curl -fsSL https://claude.ai/install.sh | bash`)
 - **Tailscale** (optional but recommended) for mesh networking between machines
@@ -70,10 +72,18 @@ pnpm turbo build
 
 ### 3. Start the Hub
 
+The Hub refuses to start unless `CHQ_DASHBOARD_TOKEN`, `CHQ_AGENT_TOKEN` and `CHQ_HOOK_TOKEN` are set (see [Authentication](#authentication)):
+
 ```bash
 cd packages/hub
+export CHQ_DASHBOARD_TOKEN=$(openssl rand -hex 32)
+export CHQ_AGENT_TOKEN=$(openssl rand -hex 32)
+export CHQ_HOOK_TOKEN=$(openssl rand -hex 32)
+export CHQ_SESSION_SECRET=$(openssl rand -hex 32)
 node dist/index.js
 ```
+
+For throwaway local development only, `CHQ_INSECURE_DEV=1` skips the token check and disables dashboard login.
 
 The Hub starts on `http://localhost:7700`. Verify:
 
@@ -89,7 +99,7 @@ cd packages/dashboard
 pnpm dev
 ```
 
-Opens at `http://localhost:3000`. The dashboard proxies API calls to the Hub automatically.
+Opens at `http://localhost:3000`. The dashboard proxies API calls to the Hub automatically. You are redirected to `/login`; enter the `CHQ_DASHBOARD_TOKEN` value.
 
 ### 5. Configure an Agent
 
@@ -113,12 +123,16 @@ If using Tailscale, replace `localhost` with the Hub machine's Tailscale IP:
 
 ### 6. Start the Agent
 
+The agent needs the same `CHQ_AGENT_TOKEN` as the Hub (sent as the `x-agent-token` header on `/ws/agent`) and `CHQ_HOOK_TOKEN` for Claude Code hook callbacks:
+
 ```bash
 cd packages/agent
+export CHQ_AGENT_TOKEN=...   # same value as the Hub
+export CHQ_HOOK_TOKEN=...    # same value as the Hub
 node dist/cli.js agent start
 ```
 
-The agent connects to the Hub, registers, and starts sending heartbeats. You should see the machine appear in the dashboard.
+The agent connects to the Hub, registers, and starts sending heartbeats. You should see the machine appear in the dashboard. On start it also adds claudeHQ HTTP hooks to `~/.claude/settings.json`; the hook token is referenced as `$CHQ_HOOK_TOKEN`, never written to the file, so every Claude process on the machine needs `CHQ_HOOK_TOKEN` and `CHQ_MACHINE_ID` in its environment. For a long-running install use [`scripts/install-agent.sh`](#option-d-unraid-hub--devbox-agent), which handles that.
 
 ## Docker Deployment
 
@@ -261,6 +275,47 @@ volumes:
   ts-state:
 ```
 
+### Option D: Unraid Hub + devbox Agent
+
+The reference deployment: the Hub runs on an Unraid server and one agent runs on a Linux dev VM ("devbox").
+
+**Hub (`deploy/unraid/`)** -- a Compose Manager stack with two containers:
+
+- `claudehq-tailscale` joins the tailnet and serves HTTPS on `:443` with Tailscale Serve (`ts-serve.json`; Funnel is disabled). It also publishes `:7700` on the LAN for the reverse proxy and the agent.
+- `claudehq-hub` is built from a checkout on the host (`Dockerfile.hub`), shares the Tailscale container's network, and keeps its data in `/mnt/user/appdata/claudehq/data`. Containers, GitHub, jobs and the scheduler are turned off, and the Docker socket is not mounted.
+- `swag/claudehq.subdomain.conf` is an optional SWAG (nginx) proxy config for a LAN/HTTPS hostname, with WebSocket upgrade headers.
+
+```bash
+# On the Unraid host
+git clone https://github.com/lasswellt/claudeHQ.git /mnt/user/appdata/claudehq/src
+cd /mnt/user/appdata/claudehq/src/deploy/unraid
+cp .env.example .env     # fill in every secret with `openssl rand -hex 32`, plus TS_AUTHKEY
+docker compose up -d --build
+```
+
+Compose refuses to start if `CHQ_DASHBOARD_TOKEN`, `CHQ_AGENT_TOKEN`, `CHQ_HOOK_TOKEN` or `CHQ_SESSION_SECRET` is unset.
+
+**Agent (`scripts/install-agent.sh`)** -- installs the agent as a systemd *user* service on the devbox. Run it as your normal user, not root (Claude Code refuses bypass-permissions as root, and the agent must use your `~/.claude`). It needs Node >= 24 and `claude` on `PATH`.
+
+```bash
+# On the devbox, from a claudeHQ checkout
+export CHQ_AGENT_TOKEN=... CHQ_HOOK_TOKEN=...   # or enter them at the prompt; never pass tokens as args
+scripts/install-agent.sh --hub-url ws://<hub-lan-ip>:7700 --machine-id devbox --project-root ~/Projects
+claude daemon stop                               # so background sessions pick up the hook env
+journalctl --user -u chq-agent -f
+```
+
+The script copies the source to `~/.local/share/claudehq` and builds `@chq/agent`. It writes `~/.chq/config.json` (no secrets) and `~/.config/chq/agent.env` (0600), then installs `deploy/systemd/chq-agent.service`, enables linger, and restarts the service. It also exports `CHQ_HOOK_TOKEN`/`CHQ_MACHINE_ID` to every Claude process: systemd `environment.d`, `~/.bashrc`, and `~/.ssh/environment` for non-interactive `ssh devbox claude --bg ...`, which needs `PermitUserEnvironment` in sshd. Running it again upgrades in place. `--uninstall` removes the unit and env files but leaves the hooks in `~/.claude/settings.json`, and prints the command that removes them. The unit uses `KillMode=process` and no `PrivateTmp`, so a `claude daemon` and its background sessions survive agent restarts and stay reachable from SSH shells.
+
+**Smoke test (`scripts/smoke-devbox.sh`)** -- an end-to-end check against the live deployment, run by hand and not in CI. It needs `curl` and `jq`; `websocat` is optional, for the live-output check.
+
+```bash
+CHQ_URL=https://claudehq.<tailnet>.ts.net CHQ_DASHBOARD_TOKEN=... CHQ_HOOK_TOKEN=... \
+CHQ_SMOKE_CWD=/home/<user>/Projects/chq-smoke scripts/smoke-devbox.sh
+```
+
+It checks, in order: unauthenticated `401` → login → machine online → features → start a background session → listed as `agent_view` → attach → approval round-trip → stop → `completed` → logout → `401`. It stops at the first failure and stops the smoke session on exit.
+
 ### Connecting an Agent to a Dockerized Hub
 
 The Agent runs on machines where you want Claude Code to execute. It does NOT run inside the Hub's Docker container — it runs separately (bare metal, its own Docker container, or in WSL2).
@@ -270,8 +325,8 @@ The Agent runs on machines where you want Claude Code to execute. It does NOT ru
 # 1. Install Claude Code
 curl -fsSL https://claude.ai/install.sh | bash
 
-# 2. Install Node.js >= 20
-# (use nvm, fnm, or system package manager)
+# 2. Install Node.js >= 24
+# (use mise, nvm, fnm, or system package manager)
 
 # 3. Clone Claude HQ and build the agent
 git clone https://github.com/lasswellt/claudeHQ.git
@@ -291,11 +346,14 @@ cat > ~/.chq/config.json << 'EOF'
 }
 EOF
 
-# 5. Start the agent
+# 5. Start the agent (tokens must match the Hub's)
+export CHQ_AGENT_TOKEN=... CHQ_HOOK_TOKEN=...
 cd packages/agent
 node dist/cli.js agent start
 # Agent will connect to the Hub and appear in the dashboard
 ```
+
+On a Linux machine with systemd, prefer `scripts/install-agent.sh` (see [Option D](#option-d-unraid-hub--devbox-agent)).
 
 ### What's in the Docker Image
 
@@ -306,7 +364,7 @@ Stage 1: turbo prune    — Extract only hub + shared packages from the monorepo
 Stage 2: pnpm install   — Install dependencies (with native module compilation)
 Stage 3: turbo build     — Compile TypeScript
 Stage 4: prod deps      — Install production-only dependencies
-Stage 5: runtime        — node:22-bookworm-slim with built artifacts + dashboard static files
+Stage 5: runtime        — node:24-bookworm-slim with built artifacts + dashboard static files
 ```
 
 Final image: ~250MB. Base is Debian (not Alpine) because `better-sqlite3` needs glibc.
@@ -323,6 +381,19 @@ Final image: ~250MB. Base is Debian (not Alpine) because `better-sqlite3` needs 
 | `CHQ_HUB_RECORDINGSPATH` | `./data/recordings` | JSONL recording storage |
 | `CHQ_HUB_LOGLEVEL` | `info` | Log level (fatal/error/warn/info/debug/trace) |
 | `CHQ_HUB_DASHBOARDSTATICPATH` | - | Path to dashboard static files (production) |
+
+### Authentication
+
+The Hub refuses to start unless all three tokens are set. The only exception is `CHQ_INSECURE_DEV=1`, which disables auth and must never be used outside local development.
+
+| Variable | Used by | Description |
+|----------|---------|-------------|
+| `CHQ_DASHBOARD_TOKEN` | Dashboard / API | Entered on `/login`. `POST /api/auth/login { token }` sets an HttpOnly `chq_session` cookie (7 days, `Secure` behind an HTTPS proxy). Every `/api/*` route and `/ws/dashboard` need that cookie. |
+| `CHQ_AGENT_TOKEN` | Agents | Sent as the `x-agent-token` header on `/ws/agent`; a wrong token closes the socket with `4401`. |
+| `CHQ_HOOK_TOKEN` | Claude Code hooks | Checked on the Claude Code `/hooks/*` callbacks (approvals, session events). GitHub webhooks use their own HMAC signature. |
+| `CHQ_SESSION_SECRET` | Hub | HMAC key for session cookies. If unset, a random key is used and logins reset on restart. |
+
+Generate each one with `openssl rand -hex 32`. Tokens are compared in constant time, and a failed login is delayed.
 
 ### Agent (`~/.chq/config.json`)
 
@@ -348,6 +419,31 @@ Final image: ~250MB. Base is Debian (not Alpine) because `better-sqlite3` needs 
 | `claudeBinary` | No | `claude` | Path to Claude Code binary |
 | `defaultFlags` | No | `[]` | Default CLI flags for sessions |
 | `maxConcurrentSessions` | No | `2` | Max parallel PTY sessions |
+| `defaultCwd` | No | - | Project root. Background sessions may only start in a `cwd` under it. |
+
+Tokens are not part of `config.json`; they come from the environment (`CHQ_AGENT_TOKEN`, `CHQ_HOOK_TOKEN`).
+
+## Background Sessions (Claude Code Agent View)
+
+Besides PTY sessions that the Hub spawns, the agent mirrors Claude Code's own background sessions: the agent view (`claude --bg`, `claude agents`, `claude attach`, `claude stop`). Only `packages/agent/src/agent-view.ts` talks to that CLI.
+
+- **Discovery** -- every 5 s the agent runs `claude agents --json --all` and sends the list to the Hub (`agent:bgsessions`). The Hub stores each entry as a session with `source = agent_view`. Interactive sessions started outside claudeHQ are listed as view-only.
+- **Start** -- `POST /api/machines/:id/bg-sessions { prompt, cwd }` runs `claude --bg <prompt>` in `cwd` on that machine.
+- **Attach / input** -- opening the session page calls `POST /api/sessions/:id/attach`. The agent then runs `claude attach <short-id>` in a PTY and streams it to the dashboard terminal, and input goes back through the same PTY. Claude Code 2.1.332 only accepts the 8-character short id, not the full UUID.
+- **Stop** -- `POST /api/sessions/:id/stop` runs `claude stop <short-id>`.
+
+How the agent-view `state` maps to claudeHQ:
+
+| Agent-view `state` | Hub `status` | Shown as | Attachable |
+|--------------------|--------------|----------|------------|
+| (none; interactive) | `running` | `status` from Claude, e.g. `idle`/`busy` | No (view-only) |
+| any other state | `running` | the state | Yes |
+| `blocked` | `running` | `blocked` (needs input) | Yes |
+| `done`, process alive (`pid`) | `running` | `idle` | Yes |
+| `done`, no process | `running` | `dormant` | Yes (attach resumes it) |
+| `failed`, `stopped`, or gone from the list | `completed` | -- | No |
+
+A `done` session has only finished its turn. It stays resumable, so it stays listed until you stop it.
 
 ## Dashboard Pages
 
@@ -406,6 +502,14 @@ Configure rules in **Settings > Approval Policies** or via `POST /api/approval-p
 
 ## API Reference
 
+### Auth
+
+```
+POST   /api/auth/login            { token } -> sets chq_session cookie
+GET    /api/auth/me               200 when signed in, else 401
+POST   /api/auth/logout           Clears the cookie
+```
+
 ### Sessions
 
 ```
@@ -416,6 +520,10 @@ DELETE /api/sessions/:id          Kill session
 POST   /api/sessions/:id/input    Send PTY input { input: "yes\n" }
 POST   /api/sessions/:id/resume   Resume with follow-up { prompt }
 GET    /api/sessions/:id/recording Stream JSONL recording
+POST   /api/machines/:id/bg-sessions  Start agent-view session { prompt, cwd } (201, or 202 pending)
+POST   /api/sessions/:id/attach   Attach to agent-view session { cols?, rows? } (202)
+POST   /api/sessions/:id/detach   Detach (202)
+POST   /api/sessions/:id/stop     Stop agent-view session (202)
 ```
 
 ### Machines
@@ -479,8 +587,11 @@ pnpm install
 # Build all packages
 pnpm turbo build
 
-# Run tests (36 tests)
+# Run all tests (vitest across every package; Node 24 required for better-sqlite3)
 npx vitest run
+
+# Type-check
+pnpm type-check
 
 # Start Hub in dev mode
 cd packages/hub && node dist/index.js
@@ -509,6 +620,7 @@ make test      # vitest run
 
 ## Security Notes
 
+- **Mandatory token auth** -- the Hub will not start without dashboard, agent and hook tokens; the dashboard uses an HttpOnly signed session cookie
 - **Default-deny approval system** -- unresolved tool calls are denied, not allowed
 - **No `--dangerously-skip-permissions` by default** -- must be explicitly configured per agent
 - **Shell injection protected** -- all git operations use `execFileSync` with argument arrays
