@@ -1,61 +1,45 @@
 ---
 result: FAIL
-ts: 2026-11-28T19:51:11Z
-ref: 048e890807347c7e422244e2d6dbee3bd4a42ca4
+ts: 2026-11-28T20:54:30Z
+ref: f108577c31e6ac6af951a8b80b0a055c114ef66b
 scope: plan
 plan: inbox-and-top-fixes
 ---
-
 # Check report: inbox-and-top-fixes
 
-## Summary
-
-Gates green, 27/27 tasks verify, deterministic rows clean, but the reject critic confirmed one P1 in T-005: the default safe-bash auto-approve rule can be bypassed by quoting or escaping a destructive `find` action. T-028 added. This rule is live on the deployed hub.
+`[check] FAIL scope=plan ref=f108577 gates=4/4 findings=C1/M0/m5 critic=REJECT e2e=partial`
 
 ## Gates
-
 | Gate | Result |
 |---|---|
-| type-check (`pnpm type-check`, project script; no toolchain row) | pass |
-| lint | pass, 0 errors, 8 warnings |
-| tests (full) | pass, 1016/1016 in 73 files |
-| build | pass, 4/4 |
-| e2e | partial: live smoke and inbox reply round-trip passed on the previous deploy; T-023 to T-027 are not deployed and T-025 is not measured in a browser |
+| type-check | pass |
+| lint | pass (0 errors, 8 warnings) |
+| build | pass |
+| test | pass (1034 tests, 73 files) |
 
-## Tasks
+Tasks: 28/28 pass `tasks.sh verify`. Ratchet: no regression (test_count 1034 ≥ 893, type_errors 0, lint errors 0).
 
-T-001 to T-027: `tasks.sh verify` ok at 048e890807347c7e422244e2d6dbee3bd4a42ca4. T-028: open.
+## Deterministic lane
+Delta since the previous check (048e890..HEAD) is two files (T-028). Deleted-test, hook-bypass and shortcut detectors re-run on that delta: clean. Rows covering earlier commits were run in the two previous checks and not repeated.
 
-## Findings
-
-### Critical (blocks)
-
-- `packages/hub/src/approvals/engine.ts:177`: P1 (critic, reject authority, confirmed by probe on a freshly seeded DB and by reading the pattern). The lookahead blocks `-exec`/`-delete` etc. only as bare tokens; quotes and backslashes are allowed characters. `find . '-delete'`, `find . \\-delete` and `find . -name '*.ts' '-exec' rm -rf '{}' +` are auto-approved. Spec outcome "safe-bash rule matches single safe commands only" unmet. → T-028
-
-### Minor / advisory
-
-- T-005: abbreviated long options (`git diff --outpu=FILE`, `rg --pr=CMD`) pass the `--output`/`--pre` block; not reproduced against the real tools. Folded into T-028.
-- T-023: one tool call longer than 10 minutes with no hook events is flagged stalled until its next hook fires.
-- T-024: if the agent's "blocked" snapshot arrives before the Stop hook, the second item and notification still occur (order not covered by tests).
-- T-026: real `NotebookEdit` input uses `notebook_path`, so "remember" creates no rule for it (fails safe); the test uses `file_path`.
-- Carried from the previous report: default `trustProxy` trusts private ranges; wake reconnect skipped when the socket reports OPEN; terminal input POST errors swallowed; fork fallback skips the root check for unlisted sessions.
+## Blocker
+- **P0 (critic, confirmed, reproduced on main thread)** `packages/hub/src/approvals/engine.ts` SAFE_BASH_PATTERN: the option lookaheads use `.`, which stops at U+2028/U+2029; the argument class accepts those characters and bash treats them as ordinary word characters. `git log -1 --format=%H<U+2028> --output=OUT1` and `rg -e x<U+2028> --pre=unlink victim.txt` are auto-approved; the critic ran both in a scratch repo (file written, file deleted). Task T-029 added.
 
 ## Critic
+Two reject critics (opus, high), tasks split between them so held-out checks cover every task; deviation from the one-critic contract, taken because a single critic stopped at 9/27 last run. Derived verdict: REJECT (1 confirmed reject-authority finding).
+Held-out: 28/28 authored. 26 ok, T-028 failed (the blocker), T-025 not measurable (see below). T-005 ruling (spec-defect) reviewed and stands. LEGACY_SAFE_BASH_PATTERN_V3 confirmed byte-identical to the deployed pattern; upgrade path covered by tests.
 
-REJECT (opus, high). Stopped at its turn limit and was resumed once; held-out checks ran for 9 of 27 tasks (T-005 failed; T-012, T-015, T-016, T-023, T-024, T-026, T-027 ok), 18 not checked. An incomplete `held_out[]` is itself a REJECT.
+## Advisory (not blocking)
+- T-027: after a failed reply the inbox card shows the error and "Reply sent, waiting" together until the 65s timer (`stores/attention.ts:71`); unreproduced, code reading.
+- T-017: WebSocket subscriptions have no refcount (`useWebSocket.ts:193`); unreproduced.
+- T-021: key bar renders on finished sessions where input is dropped (`sessions/[id].vue:249`).
+- T-022: spike doc records no devbox cleanup.
+- T-028: git log/diff/show can run programs named in git config (pager, external diff, textconv); needs attacker-controlled config.
 
-## Ratchet
+## Cannot verify
+- T-025 layout at 390px (never measured in a browser after the change).
+- Real phone keyboard and reconnect behaviour.
+- ntfy delivery (not configured).
 
-No regression.
-
-## Security posture
-
-`check-registry-validate` 0. `startup-validate --strict` 2: schema finding in blitz's own `.cc-sessions/test-journal.meta.json`; no injection.
-
-## Not verified
-
-T-025 layout at 390 px; soft keyboard and lock/unlock reconnect on a real phone; ntfy delivery; multi-line reply live.
-
-## Next
-
-`/blitz:build inbox-and-top-fixes` (T-028), deploy, measure T-025 on the deployed site, re-check.
+## Coverage
+Deterministic 4/4 gates plus task verify; e2e partial. Recommendation: needs-human-review. Architectural fit, UX and business intent are not auto-verified.

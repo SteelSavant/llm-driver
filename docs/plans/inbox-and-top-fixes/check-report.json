@@ -1,8 +1,8 @@
 {
   "$schema": "blitz-check-report/1.0",
   "result": "FAIL",
-  "ts": "2026-11-28T19:51:11Z",
-  "ref": "048e890807347c7e422244e2d6dbee3bd4a42ca4",
+  "ts": "2026-11-28T20:54:30Z",
+  "ref": "f108577c31e6ac6af951a8b80b0a055c114ef66b",
   "scope": "plan",
   "plan": "inbox-and-top-fixes",
   "stacks": [
@@ -11,42 +11,42 @@
   "lanes": {
     "deterministic": {
       "selected": 41,
-      "ran": 17,
-      "pass": 17,
+      "ran": 7,
+      "pass": 7,
       "finding": 0,
       "error": 0,
-      "skipped": 24
+      "note": "delta-only re-run; remaining rows ran in previous checks"
     },
     "semantic": {
-      "selected": 1,
-      "ran": 1,
+      "selected": 0,
+      "ran": 0,
       "pass": 0,
-      "finding": 1,
+      "finding": 0,
       "error": 0
     }
   },
   "findings": [
     {
       "id": "critic",
-      "severity": "P1",
-      "where": "packages/hub/src/approvals/engine.ts:177",
-      "what": "safe-bash auto-approve bypass via quoted/escaped find actions (T-028)"
+      "severity": "P0",
+      "where": "packages/hub/src/approvals/engine.ts:168",
+      "what": "safe-bash lookaheads stop at U+2028/U+2029; git --output and rg --pre auto-approved again"
     }
   ],
   "cannot_verify": [
-    "T-025 layout at 390px after the change",
+    "T-025 layout at 390px",
     "real phone keyboard and reconnect",
     "ntfy delivery"
   ],
   "critic": {
     "mode": "reject",
     "verdict": "REJECT",
-    "held_out_checked": 9,
-    "held_out_total": 27
+    "held_out_checked": 28,
+    "held_out_total": 28,
+    "critics": 2
   },
   "tasks": {
-    "verified": 27,
-    "failed": 0,
-    "open": 1
+    "verified": 28,
+    "failed": 0
   }
 }
