@@ -10,6 +10,7 @@ import {
   startBackgroundSession,
   stopAgentSession,
   isEndedAgentSession,
+  agentDisplayStatus,
   AgentViewError,
 } from './agent-view.js';
 import { WsClient } from './ws-client.js';
@@ -534,11 +535,12 @@ export class Daemon {
     this.bgSyncInFlight = true;
     try {
       const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
-      // Finished sessions stay listed (state done/failed); omit them so the hub marks them ended.
+      // `--all` keeps failed/stopped sessions listed; omit them so the hub marks them ended.
+      // `done` sessions stay: they are idle/dormant and resumable with `claude attach`.
       const sessions: AgentViewSessionInfo[] = listed.filter((s) => !isEndedAgentSession(s)).map((s) => ({
         sessionId: s.sessionId,
         kind: s.kind,
-        status: s.status,
+        status: agentDisplayStatus(s),
         name: s.name,
         cwd: s.cwd,
         startedAt: s.startedAt,

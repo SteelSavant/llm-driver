@@ -7,6 +7,7 @@ vi.mock('node:child_process', () => ({ execFile: vi.fn() }));
 import { execFile } from 'node:child_process';
 import {
   AgentViewError,
+  agentDisplayStatus,
   isEndedAgentSession,
   listAgentSessions,
   startBackgroundSession,
@@ -170,10 +171,36 @@ describe('stopAgentSession', () => {
 
 describe('isEndedAgentSession', () => {
   const base = { cwd: '/abs', kind: 'background', startedAt: 1, sessionId: 'fbeecf57-f9f8-40a2-95d6-625fc7b347ab', status: 'idle' };
-  it('is true for done/failed/stopped and false for running, blocked or missing state', async () => {
-    const states = ['done', 'failed', 'stopped', 'blocked', null, undefined];
+  it('is true only for failed/stopped; done/blocked/running/missing state stay resumable', async () => {
+    const states = ['done', 'failed', 'stopped', 'blocked', 'working', null, undefined];
     respond(() => ({ stdout: JSON.stringify(states.map((state) => ({ ...base, state }))) }));
     const sessions = await listAgentSessions();
-    expect(sessions.map(isEndedAgentSession)).toEqual([true, true, true, false, false, false]);
+    expect(sessions.map(isEndedAgentSession)).toEqual([false, true, true, false, false, false, false]);
+  });
+});
+
+describe('agentDisplayStatus', () => {
+  // Shapes copied from real `claude agents --json --all` output (Claude Code 2.1.332).
+  const realShapes = [
+    { pid: 12840, cwd: '/p', kind: 'interactive', startedAt: 1, sessionId: '24e90bd2-2ec5-473d-8a08-879601ec8f50', name: 'projects-ca', status: 'idle' },
+    { id: 'd274eda5', cwd: '/p', kind: 'background', startedAt: 2, sessionId: 'd274eda5-1e89-459c-9550-7a93c1f11887', name: 'ping', state: 'done' },
+    { id: '9b1c2d3e', pid: 555, cwd: '/p', kind: 'background', startedAt: 3, sessionId: '9b1c2d3e-1e89-459c-9550-7a93c1f11887', state: 'done', status: 'idle' },
+    { id: 'cfb344ea', cwd: '/p', kind: 'background', startedAt: 4, sessionId: 'cfb344ea-4efe-4c3d-8f43-227334e56c99', state: 'stopped' },
+    { id: 'aa11bb22', pid: 556, cwd: '/p', kind: 'background', startedAt: 5, sessionId: 'aa11bb22-4efe-4c3d-8f43-227334e56c99', state: 'blocked', status: 'busy' },
+    { cwd: '/p', kind: 'background', startedAt: 6, sessionId: 'cc33dd44-4efe-4c3d-8f43-227334e56c99', status: null },
+  ];
+
+  it('maps done -> idle (live pid) / dormant (no pid), passes other states, falls back to status', async () => {
+    respond(() => ({ stdout: JSON.stringify(realShapes) }));
+    const sessions = await listAgentSessions({ all: true });
+    expect(sessions.map(agentDisplayStatus)).toEqual(['idle', 'dormant', 'idle', 'stopped', 'blocked', 'starting']);
+  });
+
+  it('never reports a done background session without status as starting', async () => {
+    respond(() => ({ stdout: JSON.stringify([realShapes[1]]) }));
+    const [s] = await listAgentSessions({ all: true });
+    expect(s!.status).toBe('starting'); // schema fallback is unchanged...
+    expect(agentDisplayStatus(s!)).toBe('dormant'); // ...but the display status uses `state`
+    expect(isEndedAgentSession(s!)).toBe(false);
   });
 });

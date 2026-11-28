@@ -17,6 +17,9 @@ export const agentSessionSchema = z
     startedAt: z.number(), // epoch milliseconds
     sessionId: z.string().uuid(),
     name: z.string().optional(),
+    // Background sessions report `state` (done/blocked/failed/stopped/...) and
+    // often no `status`; interactive sessions report `status` and no `state`.
+    state: z.string().nullish(),
     // A session that was just started reports `status: null` (Claude Code 2.1.332).
     status: z
       .string()
@@ -145,13 +148,30 @@ export function cliSessionRef(id: string): string {
   return UUID_PATTERN.test(id) ? id.slice(0, 8).toLowerCase() : id;
 }
 
-/** Agent-view `state` values that mean the session is no longer running. */
-const TERMINAL_STATES = new Set(['done', 'failed', 'stopped']);
+/**
+ * Agent-view `state` values that mean the session is gone for good. A `done`
+ * session has only finished its turn: `claude attach <short-id>` resumes it.
+ */
+const TERMINAL_STATES = new Set(['failed', 'stopped']);
 
-/** True when an agent-view session has finished (`state` done/failed/stopped). */
+/** True when an agent-view session can no longer be resumed (`state` failed/stopped). */
 export function isEndedAgentSession(s: AgentViewSession): boolean {
-  const state = (s as Record<string, unknown>).state;
-  return typeof state === 'string' && TERMINAL_STATES.has(state);
+  return typeof s.state === 'string' && TERMINAL_STATES.has(s.state);
+}
+
+/**
+ * Status label for a listed session:
+ * - `done` with a live process (`pid`) → `idle`; without one → `dormant`
+ *   (both attachable: attach restarts a dormant session).
+ * - any other `state` (blocked, working, ...) → that state.
+ * - no `state` (interactive sessions) → `status` (`starting` when unreported).
+ */
+export function agentDisplayStatus(s: AgentViewSession): string {
+  if (typeof s.state === 'string' && s.state.length > 0) {
+    if (s.state === 'done') return s.pid === undefined ? 'dormant' : 'idle';
+    return s.state;
+  }
+  return s.status;
 }
 
 /**

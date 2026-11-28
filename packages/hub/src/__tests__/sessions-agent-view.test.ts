@@ -141,6 +141,27 @@ describe('agent-view session routes', () => {
     expect(fake.sent[0]).toEqual({ type: 'hub:bg:attach', sessionId: SID, cols: 80, rows: 24 });
   });
 
+  it('a completed agent_view session that reappears (idle/dormant) is running and attachable again', async () => {
+    // Simulates the old agent dropping a `done` session: the hub marked it completed.
+    dal.applyAgentViewSnapshot('m1', [
+      { sessionId: SID2, kind: 'interactive', status: 'running', cwd: '/w', startedAt: 1, attachable: false },
+    ]);
+    expect(dal.getSession(SID)?.status).toBe('completed');
+
+    dal.applyAgentViewSnapshot('m1', [
+      { sessionId: SID, kind: 'background', status: 'dormant', cwd: '/w', startedAt: 1, attachable: true },
+      { sessionId: SID2, kind: 'interactive', status: 'running', cwd: '/w', startedAt: 1, attachable: false },
+    ]);
+    const revived = dal.getSession(SID);
+    expect(revived?.status).toBe('running');
+    expect(revived?.agent_status).toBe('dormant');
+    expect(revived?.ended_at ?? null).toBeNull();
+
+    const res = await app.inject({ method: 'POST', url: `/api/sessions/${SID}/attach`, payload: {} });
+    expect(res.statusCode).toBe(202);
+    expect(fake.sent[0]).toMatchObject({ type: 'hub:bg:attach', sessionId: SID });
+  });
+
   it('detach -> 202 sends hub:bg:detach', async () => {
     const res = await app.inject({ method: 'POST', url: `/api/sessions/${SID}/detach` });
     expect(res.statusCode).toBe(202);
