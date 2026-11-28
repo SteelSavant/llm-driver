@@ -70,6 +70,49 @@ export function parseTrustProxy(raw: string | undefined): boolean | number | str
   return v;
 }
 
+/**
+ * Parse CHQ_ALLOWED_ORIGINS (comma-separated origins) into a normalized list.
+ */
+export function parseAllowedOrigins(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter((o) => o.length > 0);
+}
+
+/**
+ * Whether a WebSocket upgrade Origin is acceptable. A missing Origin (non-browser
+ * client) is allowed; otherwise it must match the request Host or be allowlisted.
+ */
+export function isOriginAllowed(
+  origin: string | undefined,
+  host: string | undefined,
+  allowed: readonly string[],
+): boolean {
+  if (!origin) return true;
+  if (allowed.includes(origin)) return true;
+  try {
+    return host !== undefined && new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  // Nuxt SPA emits an inline bootstrap script (window.__NUXT__ config).
+  "script-src 'self' 'unsafe-inline'",
+  // Vuetify injects inline styles.
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' ws: wss:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 function isCountedPath(url: string): boolean {
   return url.startsWith('/api/') || url.startsWith('/hooks/') || url.startsWith('/ws/');
 }
@@ -127,6 +170,15 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     orchestrator.setDashboardBroadcast(broadcastToDashboard);
     agentHandler.setOrchestrator(orchestrator);
   }
+
+  // Security headers on every response
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    return payload;
+  });
 
   // Rate limiting: only /api, /hooks, /ws are counted (static assets exempt);
   // hooks are keyed separately from dashboard traffic. Client IP comes from
@@ -191,6 +243,13 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   app.get('/ws/dashboard', { websocket: true }, (socket, req) => {
     if (!auth.isAuthenticated(req)) {
       socket.close(4401, 'Unauthorized');
+      return;
+    }
+    const originHeader = req.headers.origin;
+    const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+    if (!isOriginAllowed(origin, req.headers.host, parseAllowedOrigins(process.env.CHQ_ALLOWED_ORIGINS))) {
+      app.log.warn({ origin }, 'Dashboard WebSocket rejected: origin not allowed');
+      socket.close(4403, 'Forbidden origin');
       return;
     }
     dashboardHandler.handleConnection(socket);
