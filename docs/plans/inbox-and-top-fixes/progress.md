@@ -70,3 +70,5 @@ Ruling: defer; reject critic not spawned because confirmed findings already fail
 ## 2026-11-28T19:43:40Z verify T-026 ok=true
 ## 2026-11-28T19:43:55Z verify T-025 ok=true
 ## 2026-11-28T19:44:00Z verify T-027 ok=true
+## 2026-11-28T19:51:11Z check FAIL check-report.md
+Ruling: spec-defect; safe-bash matcher blocks find actions only as bare tokens, quoted/escaped forms auto-approve; T-028 added (T-005)

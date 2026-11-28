@@ -1,7 +1,7 @@
 ---
 result: FAIL
-ts: 2026-11-28T19:24:09Z
-ref: 266879ad0e21413dd1ecedaa12de14d39c3b759a
+ts: 2026-11-28T19:51:11Z
+ref: 048e890807347c7e422244e2d6dbee3bd4a42ca4
 scope: plan
 plan: inbox-and-top-fixes
 ---
@@ -10,71 +10,52 @@ plan: inbox-and-top-fixes
 
 ## Summary
 
-Gates are green and all 22 original tasks re-verify, but live testing on the deployed system and the survey found one P1 and four P2 defects. One more (the reply route) was found live and fixed during this run. Five follow-up tasks (T-023 to T-027) are open.
+Gates green, 27/27 tasks verify, deterministic rows clean, but the reject critic confirmed one P1 in T-005: the default safe-bash auto-approve rule can be bypassed by quoting or escaping a destructive `find` action. T-028 added. This rule is live on the deployed hub.
 
 ## Gates
 
 | Gate | Result |
 |---|---|
-| type-check (`pnpm type-check`; no toolchain row, run from the project script) | pass, 0 errors |
-| lint | pass, 0 errors, 8 warnings (12 pre-existing errors fixed in bde36e6) |
-| tests (full) | pass, 1006/1006 in 72 files |
-| build | pass, 4/4 packages |
-| e2e | partial: `scripts/smoke-devbox.sh` ALL PASS on the deployed hub; inbox question → reply round-trip passed live; phone-size browser pass over 5 routes, 0 console errors |
+| type-check (`pnpm type-check`, project script; no toolchain row) | pass |
+| lint | pass, 0 errors, 8 warnings |
+| tests (full) | pass, 1016/1016 in 73 files |
+| build | pass, 4/4 |
+| e2e | partial: live smoke and inbox reply round-trip passed on the previous deploy; T-023 to T-027 are not deployed and T-025 is not measured in a browser |
 
 ## Tasks
 
-T-001 to T-022: `tasks.sh verify` ok on every task at 266879ad0e21413dd1ecedaa12de14d39c3b759a. T-023 to T-027: open (added by this check).
+T-001 to T-027: `tasks.sh verify` ok at 048e890807347c7e422244e2d6dbee3bd4a42ca4. T-028: open.
 
 ## Findings
 
-### Fixed in this run
+### Critical (blocks)
 
-- `packages/hub/src/routes/attention.ts`: P1. Reply route tested `sessions.kind === 'agent_view'`; real values are `background | interactive` (`agent_view` is `sessions.source`). Every reply returned 422. Test fixtures wrote the wrong column, so tests passed. Fixed in 266879a (replyable = `source = agent_view` and `attachable`), regression test added, redeployed, live round-trip confirmed in the same session id.
+- `packages/hub/src/approvals/engine.ts:177`: P1 (critic, reject authority, confirmed by probe on a freshly seeded DB and by reading the pattern). The lookahead blocks `-exec`/`-delete` etc. only as bare tokens; quotes and backslashes are allowed characters. `find . '-delete'`, `find . \\-delete` and `find . -name '*.ts' '-exec' rm -rf '{}' +` are auto-approved. Spec outcome "safe-bash rule matches single safe commands only" unmet. → T-028
 
-### Major (open)
+### Minor / advisory
 
-- `packages/hub/src/dal.ts:90` + `attention/sweeper.ts:43`: P1. Inactivity stall never fires: each 5 s agent snapshot rewrites `last_activity_at`. Only the machine-offline path works. The sweeper test sets the column by hand. → T-023
-- `packages/hub/src/attention/engine.ts`: P2. A finished (non-question) turn opens two items, `stop_done` and `agent_needs_input`; the second is `awaiting_reply` and notifies. Seen live on session ff088ee8. → T-024
-- `packages/dashboard/app/pages/sessions/[id].vue`, `sessions/index.vue`: P2. At 390 px the detail page lays out 579 px wide and the list 489 px; app-bar icons and bottom nav are pushed off-screen. Measured on the deployed site. Terminal height is also set on a child of a fixed 500 px wrapper (reviewer finding, not reproduced on a running session). → T-025
-- `packages/hub/src/routes/approvals.ts:343`: P2. "Remember as rule" for any tool other than Bash/Write/Edit stores a rule with no command or path pattern, so every later call of that tool is auto-approved. → T-026
-- `packages/hub/src/routes/attention.ts`: P2. Reply failure and timeout write `error` but broadcast nothing. → T-027
-
-### Minor / advisory (not tasks)
-
-- `server.ts` `parseTrustProxy`: default trusts all private ranges and port 7700 is open on the LAN, so a LAN client can spoof `X-Forwarded-For` and dodge the login limit. Mitigation without code: set `CHQ_TRUST_PROXY` to the proxy addresses.
-- `useWebSocket.ts:162`: wake handler skips reconnect when the socket still reports OPEN; needs a phone test (lock 2+ min).
-- `TerminalView.vue:24`: input POST failures are swallowed.
-- `notifications.ts` webhook guard blocks only literal loopback names (pre-existing).
-- `daemon.ts` fork fallback skips the root check when the session is not listed.
-- `routes/jobs.ts` legacy `/workspaces/<id>` cwd is now rejected by the root check (jobs are disabled in this deployment).
-- Shared 100/min hook bucket per machine may 429 with several busy sessions; 0 seen in 20 min of logs.
-
-### Not reproduced (dropped)
-
-- Hook sessions landing on machine `unknown`: 35/35 live sessions are on `devbox`.
-- `check:test-tamper` hit in `hooks-config.test.ts`: assertion was strengthened, not removed. Assertions 1434 → 1727.
-
-## Deterministic registry rows
-
-41 selected (22 design rows not run: no design adapter). 17 run over 31 changed source files: 0 reject-authority hits. P3 hits reviewed, none real (guard-clause `return {}`, dev fallback `localhost:7700`, one pre-existing TODO).
-
-## Ratchet
-
-Bootstrapped this run (`docs/sweeps/ratchet.json`); no regression possible on first run.
+- T-005: abbreviated long options (`git diff --outpu=FILE`, `rg --pr=CMD`) pass the `--output`/`--pre` block; not reproduced against the real tools. Folded into T-028.
+- T-023: one tool call longer than 10 minutes with no hook events is flagged stalled until its next hook fires.
+- T-024: if the agent's "blocked" snapshot arrives before the Stop hook, the second item and notification still occur (order not covered by tests).
+- T-026: real `NotebookEdit` input uses `notebook_path`, so "remember" creates no rule for it (fails safe); the test uses `file_path`.
+- Carried from the previous report: default `trustProxy` trusts private ranges; wake reconnect skipped when the socket reports OPEN; terminal input POST errors swallowed; fork fallback skips the root check for unlisted sessions.
 
 ## Critic
 
-Skipped. The verdict was already FAIL from confirmed findings, so the reject critic would not change it; it runs on the re-check after T-023 to T-027.
+REJECT (opus, high). Stopped at its turn limit and was resumed once; held-out checks ran for 9 of 27 tasks (T-005 failed; T-012, T-015, T-016, T-023, T-024, T-026, T-027 ok), 18 not checked. An incomplete `held_out[]` is itself a REJECT.
+
+## Ratchet
+
+No regression.
 
 ## Security posture
 
-`check-registry-validate` 0. `startup-validate --strict` 2: schema finding in blitz's own `.cc-sessions/test-journal.meta.json` (missing session_id/status); no injection.
+`check-registry-validate` 0. `startup-validate --strict` 2: schema finding in blitz's own `.cc-sessions/test-journal.meta.json`; no injection.
 
 ## Not verified
 
-Real phone: soft keyboard with the key bar, lock/unlock reconnect. ntfy delivery (no webhook configured). Multi-line reply (bracketed paste) live.
+T-025 layout at 390 px; soft keyboard and lock/unlock reconnect on a real phone; ntfy delivery; multi-line reply live.
 
 ## Next
 
-`/blitz:build inbox-and-top-fixes` (T-023 to T-027), redeploy, then `/blitz:check --scope plan inbox-and-top-fixes`.
+`/blitz:build inbox-and-top-fixes` (T-028), deploy, measure T-025 on the deployed site, re-check.

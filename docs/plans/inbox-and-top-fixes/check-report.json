@@ -1,8 +1,8 @@
 {
   "$schema": "blitz-check-report/1.0",
   "result": "FAIL",
-  "ts": "2026-11-28T19:24:09Z",
-  "ref": "266879ad0e21413dd1ecedaa12de14d39c3b759a",
+  "ts": "2026-11-28T19:51:11Z",
+  "ref": "048e890807347c7e422244e2d6dbee3bd4a42ca4",
   "scope": "plan",
   "plan": "inbox-and-top-fixes",
   "stacks": [
@@ -18,56 +18,35 @@
       "skipped": 24
     },
     "semantic": {
-      "selected": 4,
-      "ran": 4,
+      "selected": 1,
+      "ran": 1,
       "pass": 0,
-      "finding": 4,
+      "finding": 1,
       "error": 0
     }
   },
   "findings": [
     {
-      "id": "survey-backend",
+      "id": "critic",
       "severity": "P1",
-      "where": "packages/hub/src/dal.ts:90",
-      "what": "inactivity stall never fires; snapshot rewrites last_activity_at (T-023)"
-    },
-    {
-      "id": "live",
-      "severity": "P2",
-      "where": "packages/hub/src/attention/engine.ts",
-      "what": "finished turn opens two items and notifies (T-024)"
-    },
-    {
-      "id": "e2e",
-      "severity": "P2",
-      "where": "packages/dashboard/app/pages/sessions/[id].vue",
-      "what": "579px layout at 390px viewport (T-025)"
-    },
-    {
-      "id": "survey-security",
-      "severity": "P2",
-      "where": "packages/hub/src/routes/approvals.ts:343",
-      "what": "remember-as-rule tool-wide for non Bash/Write/Edit tools (T-026)"
-    },
-    {
-      "id": "survey-backend",
-      "severity": "P2",
-      "where": "packages/hub/src/routes/attention.ts",
-      "what": "reply failure not broadcast (T-027)"
+      "where": "packages/hub/src/approvals/engine.ts:177",
+      "what": "safe-bash auto-approve bypass via quoted/escaped find actions (T-028)"
     }
   ],
   "cannot_verify": [
-    "soft keyboard and lock/unlock reconnect on a real phone",
+    "T-025 layout at 390px after the change",
+    "real phone keyboard and reconnect",
     "ntfy delivery"
   ],
   "critic": {
     "mode": "reject",
-    "verdict": "skipped"
+    "verdict": "REJECT",
+    "held_out_checked": 9,
+    "held_out_total": 27
   },
   "tasks": {
-    "verified": 22,
+    "verified": 27,
     "failed": 0,
-    "open": 5
+    "open": 1
   }
 }
