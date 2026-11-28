@@ -6,6 +6,7 @@ import { createDAL, type DAL } from '../dal.js';
 import { hookRoutes } from '../routes/hooks.js';
 import { createAttentionStore, type AttentionStore } from '../attention/store.js';
 import {
+  attentionNotificationType,
   createAttentionEngine,
   endsWithQuestion,
   nextAttentionState,
@@ -164,6 +165,32 @@ describe('hook routes + attention engine', () => {
       'attention:resolved',
       'attention:upserted',
     ]);
+  });
+
+  it('finished turn keeps one open item when agent-view reports blocked or idle_prompt', async () => {
+    await post('stop', { last_assistant_message: 'All done.' });
+    const replyNotifies = (): number =>
+      notified.filter((e) => attentionNotificationType(e.item) === 'attention.awaiting_reply').length;
+    expect(replyNotifies()).toBe(0);
+    const engine = createAttentionEngine({
+      store,
+      dal,
+      broadcast: (m) => messages.push(m),
+      notify: (e) => notified.push(e),
+    });
+    engine.apply({ sessionId: SID, event: { kind: 'agent_view', state: 'blocked', waitingFor: null } });
+    await post('notification', { notification_type: 'idle_prompt', message: 'Claude is waiting' });
+    const open = store.listOpenBySession(SID);
+    expect(open.map((i) => i.reason)).toEqual(['stop_done']);
+    expect(open[0]).toMatchObject({ state: 'idle_done' });
+    expect(sessionState()).toBe('idle_done');
+    expect(replyNotifies()).toBe(0);
+  });
+
+  it('Stop resolves a stale permission_prompt item', async () => {
+    await post('notification', { notification_type: 'permission_prompt', message: 'Allow Bash?' });
+    await post('stop', { last_assistant_message: 'Done.' });
+    expect(store.listOpenBySession(SID).map((i) => i.reason)).toEqual(['stop_done']);
   });
 
   it('UserPromptSubmit resolves open reply items as user_typed and sets working', async () => {

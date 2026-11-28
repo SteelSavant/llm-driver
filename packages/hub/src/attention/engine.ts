@@ -100,6 +100,8 @@ const REPLY_REASONS: readonly AttentionReason[] = [
   'waiting_for',
   'agent_needs_input',
 ];
+/** Reasons that only restate a finished turn when a `stop_done` item is already open. */
+const ABSORBED_BY_STOP_DONE: readonly AttentionReason[] = ['agent_needs_input', 'idle_prompt'];
 const SUMMARY_MAX = 300;
 const MESSAGE_MAX = 8000;
 
@@ -142,7 +144,7 @@ export function nextAttentionState(event: AttentionEvent): AttentionTransition {
             lastAssistantMessage,
           },
           resolution: 'superseded',
-          resolveReasons: ['stop_done'],
+          resolveReasons: ['stop_done', 'permission_prompt'],
           completeSession: false,
         };
       }
@@ -154,7 +156,7 @@ export function nextAttentionState(event: AttentionEvent): AttentionTransition {
           lastAssistantMessage,
         },
         resolution: 'superseded',
-        resolveReasons: ['stop_question'],
+        resolveReasons: ['stop_question', 'permission_prompt'],
         completeSession: false,
       };
     }
@@ -296,7 +298,12 @@ export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngin
 
       let upserted: AttentionItem | null = null;
       let created = false;
-      if (transition.item && session) {
+      // A finished turn (stop_done) is not a question: the follow-up "blocked"/idle report of the same wait is absorbed.
+      const absorbed =
+        transition.item !== null &&
+        ABSORBED_BY_STOP_DONE.includes(transition.item.reason) &&
+        store.listOpenBySession(sessionId).some((o) => o.reason === 'stop_done');
+      if (transition.item && session && !absorbed) {
         let spec = transition.item;
         // One wait, one item: fold a reply-type report into an already-open item of the same group.
         const twin = REPLY_REASONS.includes(spec.reason)
@@ -325,7 +332,7 @@ export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngin
         created = result.created;
       }
 
-      if (transition.state) store.setSessionAttentionState(sessionId, transition.state);
+      if (transition.state && !absorbed) store.setSessionAttentionState(sessionId, transition.state);
       if (transition.completeSession) dal.updateSessionStatus(sessionId, 'completed');
 
       for (const r of resolved) {
