@@ -5,6 +5,7 @@ import type Database from 'better-sqlite3';
 import { agentToHubSchema, type HubToAgentMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
+import type { AttentionEngine } from '../attention/engine.js';
 import type { ContainerOrchestrator } from '../container-orchestrator.js';
 
 const PING_INTERVAL_MS = 30000;
@@ -20,6 +21,11 @@ export class AgentHandler {
   readonly bgEvents = new EventEmitter();
   private dashboardBroadcast: ((msg: unknown) => void) | null = null;
   private orchestrator: ContainerOrchestrator | null = null;
+  private attentionEngine: AttentionEngine | null = null;
+  /** Last `state|waitingFor` fed to the engine per session, so unchanged snapshots do not re-broadcast. */
+  private agentViewSignatures = new Map<string, string>();
+  /** Consecutive empty snapshots per machine; one empty snapshot must not end every session. */
+  private emptySnapshots = new Map<string, number>();
 
   constructor(app: FastifyInstance, dal: DAL, db: Database.Database, recordingsPath: string) {
     this.app = app;
@@ -30,6 +36,10 @@ export class AgentHandler {
 
   setOrchestrator(orchestrator: ContainerOrchestrator): void {
     this.orchestrator = orchestrator;
+  }
+
+  setAttentionEngine(engine: AttentionEngine): void {
+    this.attentionEngine = engine;
   }
 
   setDashboardBroadcast(fn: (msg: unknown) => void): void {
@@ -233,12 +243,42 @@ export class AgentHandler {
     machineId: string;
     sessions: Parameters<DAL['applyAgentViewSnapshot']>[1];
   }): void {
+    if (msg.sessions.length === 0) {
+      const empties = (this.emptySnapshots.get(msg.machineId) ?? 0) + 1;
+      this.emptySnapshots.set(msg.machineId, empties);
+      if (empties < 2) return;
+    } else {
+      this.emptySnapshots.delete(msg.machineId);
+    }
     const { changedIds, upserted, ended } = this.dal.applyAgentViewSnapshot(msg.machineId, msg.sessions);
+    this.syncAttention(msg.sessions, changedIds);
     if (changedIds.length === 0) return;
     this.app.log.debug({ machineId: msg.machineId, upserted, ended }, 'Agent-view snapshot applied');
     for (const id of changedIds.slice(0, 50)) {
       const session = this.dal.getSession(id);
       if (session) this.broadcastToDashboard({ type: 'session:updated', session });
+    }
+  }
+
+  /** Feed agent-view `state` / `waitingFor` to the attention engine; ended sessions resolve their items. */
+  private syncAttention(sessions: Parameters<DAL['applyAgentViewSnapshot']>[1], changedIds: string[]): void {
+    const engine = this.attentionEngine;
+    if (!engine) return;
+    const present = new Set(sessions.map((s) => s.sessionId));
+    for (const s of sessions) {
+      if (s.state === undefined && !s.waitingFor) continue;
+      const signature = `${s.state ?? ''}|${s.waitingFor ?? ''}`;
+      if (this.agentViewSignatures.get(s.sessionId) === signature) continue;
+      this.agentViewSignatures.set(s.sessionId, signature);
+      engine.apply({
+        sessionId: s.sessionId,
+        event: { kind: 'agent_view', state: s.state, waitingFor: s.waitingFor },
+      });
+    }
+    for (const id of changedIds) {
+      if (present.has(id)) continue;
+      this.agentViewSignatures.delete(id);
+      engine.apply({ sessionId: id, event: { kind: 'session_end' } });
     }
   }
 

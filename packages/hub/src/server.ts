@@ -271,11 +271,13 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   // REST routes
   await machineRoutes(app, dal);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
-  await hookRoutes(
-    app,
+  const attentionEngine = createAttentionEngine({
+    store: createAttentionStore(db),
     dal,
-    createAttentionEngine({ store: createAttentionStore(db), dal, broadcast: broadcastToDashboard }),
-  );
+    broadcast: broadcastToDashboard,
+  });
+  agentHandler.setAttentionEngine(attentionEngine);
+  await hookRoutes(app, dal, attentionEngine);
   await queueRoutes(app, dal, auditLogger);
   await approvalRoutes(app, db, auditLogger, broadcastToDashboard);
   await notificationRoutes(app, db);

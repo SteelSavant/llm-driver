@@ -17,7 +17,11 @@ export type AttentionEvent =
   | { kind: 'post_tool' }
   | { kind: 'user_prompt' }
   | { kind: 'stop_failure'; error: string; lastAssistantMessage?: string }
-  | { kind: 'session_end' };
+  | { kind: 'session_end' }
+  /** Agent-view snapshot overlay: Claude's own `state` / `waitingFor` strings. */
+  | { kind: 'agent_view'; state?: string; waitingFor?: string | null }
+  /** Sweeper verdict: no activity for too long, or the machine went offline. */
+  | { kind: 'stalled'; cause: 'inactive' | 'machine_offline' };
 
 /** The item an event wants open for its session, if any. */
 export interface AttentionItemSpec {
@@ -26,6 +30,7 @@ export interface AttentionItemSpec {
   lastAssistantMessage?: string;
   notificationType?: string;
   error?: string;
+  waitingFor?: string;
 }
 
 /** Pure result of a transition; `apply()` turns it into store writes. */
@@ -78,6 +83,12 @@ export interface AttentionEngine {
   apply(input: AttentionApplyInput): AttentionApplyResult;
 }
 
+const AGENT_VIEW_WAIT_REASONS: readonly AttentionReason[] = [
+  'waiting_for',
+  'agent_needs_input',
+  'permission_prompt',
+  'stall',
+];
 const SUMMARY_MAX = 300;
 const MESSAGE_MAX = 8000;
 
@@ -191,6 +202,51 @@ export function nextAttentionState(event: AttentionEvent): AttentionTransition {
       };
     case 'session_end':
       return { state: 'ended', item: null, resolution: 'ended', completeSession: true };
+    case 'agent_view': {
+      const waitingFor = event.waitingFor?.trim();
+      if (waitingFor) {
+        const approval = /approv|permission/i.test(waitingFor);
+        return {
+          // Approval waits share the hook reason so both sources upsert the same open item.
+          state: approval ? 'awaiting_approval' : 'awaiting_reply',
+          item: {
+            reason: approval ? 'permission_prompt' : 'waiting_for',
+            summary: truncate(`Waiting for: ${waitingFor}`, SUMMARY_MAX),
+            waitingFor: truncate(waitingFor, SUMMARY_MAX),
+          },
+          resolution: null,
+          completeSession: false,
+        };
+      }
+      if (event.state === 'blocked') {
+        return {
+          state: 'awaiting_reply',
+          item: { reason: 'agent_needs_input', summary: 'Agent is blocked and needs input' },
+          resolution: null,
+          completeSession: false,
+        };
+      }
+      return {
+        state: event.state === 'working' ? 'working' : null,
+        item: null,
+        resolution: 'superseded',
+        resolveReasons: AGENT_VIEW_WAIT_REASONS,
+        completeSession: false,
+      };
+    }
+    case 'stalled':
+      return {
+        state: 'stalled',
+        item: {
+          reason: 'stall',
+          summary:
+            event.cause === 'machine_offline'
+              ? 'Machine went offline while the session was working'
+              : 'No activity for a while; the session may be stuck',
+        },
+        resolution: null,
+        completeSession: false,
+      };
   }
 }
 
@@ -209,7 +265,8 @@ export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngin
       const session = dal.getSession(sessionId);
       const resolved: AttentionItem[] = [];
 
-      store.touchSessionActivity(sessionId, at);
+      // A stall verdict must not look like fresh activity.
+      if (event.kind !== 'stalled') store.touchSessionActivity(sessionId, at);
 
       if (transition.resolution) {
         const { resolution, resolveReasons, keepReasons } = transition;
