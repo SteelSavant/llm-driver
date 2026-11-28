@@ -29,12 +29,19 @@ const viewOnly = computed(() => isAgentView.value && session.value?.attachable =
 const showStopConfirm = ref(false);
 const stopping = ref(false);
 let attached = false;
+// Fitted terminal size (from TerminalView); attach waits for it so the PTY gets the real size.
+const termSize = ref<{ cols: number; rows: number } | null>(null);
+
+function onTerminalFit(size: { cols: number; rows: number }): void {
+  termSize.value = size;
+  void maybeAttach();
+}
 
 async function maybeAttach(): Promise<void> {
-  if (attached || !isAgentView.value || viewOnly.value) return;
+  if (attached || !isAgentView.value || viewOnly.value || !termSize.value) return;
   attached = true;
   try {
-    await sessionsStore.attachSession(sessionId.value);
+    await sessionsStore.attachSession(sessionId.value, termSize.value);
   } catch (e) {
     attached = false;
     actionError.value = e instanceof Error ? e.message : 'Failed to attach';
@@ -215,7 +222,7 @@ async function resumeSession(): Promise<void> {
         <v-window v-model="activeTab">
           <v-window-item value="terminal">
             <div style="height: 500px">
-              <TerminalView :session-id="sessionId" />
+              <TerminalView :session-id="sessionId" @fit="onTerminalFit" />
             </div>
           </v-window-item>
           <v-window-item value="events">

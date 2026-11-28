@@ -7,6 +7,17 @@ import '@xterm/xterm/css/xterm.css';
 export interface UseTerminalOptions {
   fontSize?: number;
   cursorBlink?: boolean;
+  /** Called with raw keystroke data typed into the terminal. */
+  onData?: (data: string) => void;
+  /** Called (debounced 150ms) with the fitted size after every fit change. */
+  onResize?: (cols: number, rows: number) => void;
+}
+
+const RESIZE_DEBOUNCE_MS = 150;
+
+function isTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia?.('(pointer: coarse)').matches === true || navigator.maxTouchPoints > 0;
 }
 
 export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: UseTerminalOptions) {
@@ -14,6 +25,38 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
   const fitAddon = ref<FitAddon | null>(null);
   let resizeObserver: ResizeObserver | null = null;
   let fitDebounce: ReturnType<typeof setTimeout> | null = null;
+  let sizeDebounce: ReturnType<typeof setTimeout> | null = null;
+  let viewportCleanup: (() => void) | null = null;
+  const disposables: Array<{ dispose(): void }> = [];
+
+  function currentSize(): { cols: number; rows: number } | null {
+    const t = terminal.value;
+    return t ? { cols: t.cols, rows: t.rows } : null;
+  }
+
+  function emitSizeNow(): void {
+    const size = currentSize();
+    if (size) options?.onResize?.(size.cols, size.rows);
+  }
+
+  // Keep the container above the soft keyboard on touch devices.
+  function trackVisualViewport(el: HTMLElement): void {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!vv || !isTouchDevice()) return;
+    const apply = (): void => {
+      const top = el.getBoundingClientRect().top;
+      const h = Math.max(200, Math.floor(vv.height - Math.max(top, 0)));
+      el.style.height = `${h}px`;
+    };
+    vv.addEventListener('resize', apply);
+    vv.addEventListener('scroll', apply);
+    apply();
+    viewportCleanup = () => {
+      vv.removeEventListener('resize', apply);
+      vv.removeEventListener('scroll', apply);
+      el.style.height = '';
+    };
+  }
 
   function init(): void {
     if (!containerRef.value) return;
@@ -37,12 +80,24 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     term.open(containerRef.value);
     fit.fit();
 
-    // Try WebGL, fall back to DOM
-    try {
-      term.loadAddon(new WebglAddon());
-    } catch {
-      // DOM renderer is fine
+    // Try WebGL (skipped on touch devices), fall back to DOM
+    if (!isTouchDevice()) {
+      try {
+        term.loadAddon(new WebglAddon());
+      } catch {
+        // DOM renderer is fine
+      }
     }
+
+    if (options?.onData) {
+      disposables.push(term.onData(options.onData));
+    }
+    disposables.push(
+      term.onResize(() => {
+        if (sizeDebounce) clearTimeout(sizeDebounce);
+        sizeDebounce = setTimeout(emitSizeNow, RESIZE_DEBOUNCE_MS);
+      }),
+    );
 
     // Resize on container change
     resizeObserver = new ResizeObserver(() => {
@@ -53,6 +108,8 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
 
     terminal.value = term;
     fitAddon.value = fit;
+    trackVisualViewport(containerRef.value);
+    emitSizeNow();
   }
 
   function write(data: string): void {
@@ -65,7 +122,11 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
 
   function dispose(): void {
     if (fitDebounce) clearTimeout(fitDebounce);
+    if (sizeDebounce) clearTimeout(sizeDebounce);
     resizeObserver?.disconnect();
+    viewportCleanup?.();
+    viewportCleanup = null;
+    for (const d of disposables.splice(0)) d.dispose();
     terminal.value?.dispose();
     terminal.value = null;
     fitAddon.value = null;
@@ -74,5 +135,5 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
   onMounted(() => init());
   onUnmounted(() => dispose());
 
-  return { terminal, write, clear, dispose };
+  return { terminal, write, clear, dispose, currentSize, emitSizeNow };
 }
