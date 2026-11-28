@@ -37,6 +37,8 @@ function onData(data: string): void {
   if (!inputTimer) inputTimer = setTimeout(flushInput, INPUT_BATCH_MS);
 }
 
+defineExpose({ sendInput: onData });
+
 function sendResize(cols: number, rows: number): void {
   emit('fit', { cols, rows });
   ws.send({ type: 'session:resize', sessionId: props.sessionId, cols, rows });
@@ -45,11 +47,14 @@ function sendResize(cols: number, rows: number): void {
 const { write, clear, currentSize } = useTerminal(containerRef, { onData, onResize: sendResize });
 
 // Re-send the size once the socket (re)connects and re-subscribes.
-watch(() => ws.state.value, (s) => {
-  if (s !== 'connected') return;
-  const size = currentSize();
-  if (size) setTimeout(() => sendResize(size.cols, size.rows), 0);
-});
+watch(
+  () => ws.state.value,
+  (s) => {
+    if (s !== 'connected') return;
+    const size = currentSize();
+    if (size) setTimeout(() => sendResize(size.cols, size.rows), 0);
+  },
+);
 
 let unsubscribeOutput: (() => void) | null = null;
 
@@ -75,13 +80,17 @@ onUnmounted(() => {
   unsubscribeOutput?.();
 });
 
-watch(() => props.sessionId, (newId, oldId) => {
-  if (oldId) ws.unsubscribe('session', oldId);
-  clear();
-  ws.subscribe('session', newId);
-  const size = currentSize();
-  if (size) ws.send({ type: 'session:resize', sessionId: newId, cols: size.cols, rows: size.rows });
-});
+watch(
+  () => props.sessionId,
+  (newId, oldId) => {
+    if (oldId) ws.unsubscribe('session', oldId);
+    clear();
+    ws.subscribe('session', newId);
+    const size = currentSize();
+    if (size)
+      ws.send({ type: 'session:resize', sessionId: newId, cols: size.cols, rows: size.rows });
+  },
+);
 </script>
 
 <template>

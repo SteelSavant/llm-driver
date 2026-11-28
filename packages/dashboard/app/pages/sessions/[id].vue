@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSessionsStore } from '../../stores/sessions';
 import TerminalView from '../../components/terminal/TerminalView.vue';
 import TerminalInput from '../../components/terminal/TerminalInput.vue';
+import TerminalKeyBar from '../../components/terminal/TerminalKeyBar.vue';
 import SessionEventsTab from '../../components/session/SessionEventsTab.vue';
 
 definePageMeta({ layout: 'default' });
@@ -22,7 +23,9 @@ const actionError = ref<string | null>(null);
 // CAP-017: terminal / events tab selector.
 const activeTab = ref<'terminal' | 'events'>('terminal');
 
-const isCompleted = computed(() => session.value?.status === 'completed' || session.value?.status === 'failed');
+const isCompleted = computed(
+  () => session.value?.status === 'completed' || session.value?.status === 'failed',
+);
 
 const isAgentView = computed(() => session.value?.source === 'agent_view');
 const viewOnly = computed(() => isAgentView.value && session.value?.attachable === false);
@@ -31,6 +34,12 @@ const stopping = ref(false);
 let attached = false;
 // Fitted terminal size (from TerminalView); attach waits for it so the PTY gets the real size.
 const termSize = ref<{ cols: number; rows: number } | null>(null);
+
+const terminalRef = ref<InstanceType<typeof TerminalView> | null>(null);
+
+function onKeyBar(sequence: string): void {
+  terminalRef.value?.sendInput(sequence);
+}
 
 function onTerminalFit(size: { cols: number; rows: number }): void {
   termSize.value = size;
@@ -169,7 +178,14 @@ async function resumeSession(): Promise<void> {
       </v-btn>
     </div>
 
-    <v-alert v-if="actionError" type="error" variant="tonal" closable class="mb-4" @click:close="actionError = null">
+    <v-alert
+      v-if="actionError"
+      type="error"
+      variant="tonal"
+      closable
+      class="mb-4"
+      @click:close="actionError = null"
+    >
       {{ actionError }}
     </v-alert>
 
@@ -182,7 +198,8 @@ async function resumeSession(): Promise<void> {
         Interactive sessions started outside claudeHQ are view-only; they cannot be attached.
         <div class="text-caption mt-1">
           {{ session.display_name ?? session.id }} · {{ session.kind ?? 'unknown' }} ·
-          {{ session.agent_status ?? session.status }} · {{ session.machine_id }} · {{ session.cwd }}
+          {{ session.agent_status ?? session.status }} · {{ session.machine_id }} ·
+          {{ session.cwd }}
         </div>
       </v-alert>
 
@@ -222,8 +239,9 @@ async function resumeSession(): Promise<void> {
         <v-window v-model="activeTab">
           <v-window-item value="terminal">
             <div style="height: 500px">
-              <TerminalView :session-id="sessionId" @fit="onTerminalFit" />
+              <TerminalView ref="terminalRef" :session-id="sessionId" @fit="onTerminalFit" />
             </div>
+            <TerminalKeyBar v-if="!viewOnly" @key="onKeyBar" />
           </v-window-item>
           <v-window-item value="events">
             <div style="min-height: 500px; max-height: 500px; overflow-y: auto">
@@ -269,7 +287,8 @@ async function resumeSession(): Promise<void> {
         <v-card-title>Resume Session</v-card-title>
         <v-card-text>
           <p class="text-body-2 text-medium-emphasis mb-3">
-            Continue this conversation with a follow-up prompt. A new session will be created linked to this one.
+            Continue this conversation with a follow-up prompt. A new session will be created linked
+            to this one.
           </p>
           <v-textarea
             v-model="resumePrompt"
@@ -281,7 +300,13 @@ async function resumeSession(): Promise<void> {
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="showResume = false">Cancel</v-btn>
-          <v-btn color="primary" variant="flat" :loading="resuming" :disabled="!resumePrompt" @click="resumeSession">
+          <v-btn
+            color="primary"
+            variant="flat"
+            :loading="resuming"
+            :disabled="!resumePrompt"
+            @click="resumeSession"
+          >
             Resume
           </v-btn>
         </v-card-actions>
