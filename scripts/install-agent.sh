@@ -137,7 +137,9 @@ if ! loginctl enable-linger "$USER"; then
   echo "warning: could not enable linger (needs polkit/sudo). Run: sudo loginctl enable-linger $USER" >&2
 fi
 
-systemctl --user enable --now chq-agent
+systemctl --user enable chq-agent
+# restart (not just start) so a re-install picks up the rebuilt agent
+systemctl --user restart chq-agent
 systemctl --user --no-pager status chq-agent || true
 
 cat <<EOF
