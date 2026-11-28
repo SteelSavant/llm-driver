@@ -1,0 +1,68 @@
+{
+  "$schema": "blitz-check-report/1.0",
+  "result": "FAIL",
+  "ts": "2026-11-28T23:30:42Z",
+  "ref": "477e1c68181213e70fd7a983e9fd6b688f617fa6",
+  "scope": "plan",
+  "plan": "claudehq-devbox-integration",
+  "stacks": [
+    "node"
+  ],
+  "lanes": {
+    "deterministic": {
+      "selected": 41,
+      "ran": 0,
+      "pass": 0,
+      "finding": 0,
+      "error": 0,
+      "note": "registry rows not re-run for this plan; gates and task verify only"
+    },
+    "semantic": {
+      "selected": 0,
+      "ran": 0,
+      "pass": 0,
+      "finding": 0,
+      "error": 0
+    }
+  },
+  "findings": [
+    {
+      "id": "critic",
+      "severity": "P0",
+      "where": "packages/hub/src/auth.ts:97",
+      "what": "raw-URL auth guard bypassed by percent-encoded /api path; fixed after check"
+    },
+    {
+      "id": "critic",
+      "severity": "P1",
+      "where": "packages/hub/src/server.ts:203",
+      "what": "login rate limit bypassed by percent-encoded path; fixed after check"
+    },
+    {
+      "id": "critic",
+      "severity": "P1",
+      "where": "packages/agent/src/agent-view.ts:125",
+      "what": "bg prompt parsed as claude flag; fixed after check"
+    },
+    {
+      "id": "critic",
+      "severity": "P2",
+      "where": "scripts/install-agent.sh:66",
+      "what": "uninstall hook-removal command pointed at a file the build did not emit; fixed after check"
+    }
+  ],
+  "cannot_verify": [
+    "live terminal output over WebSocket"
+  ],
+  "critic": {
+    "mode": "reject",
+    "verdict": "REJECT",
+    "held_out_checked": 19,
+    "held_out_total": 19,
+    "critics": 2
+  },
+  "tasks": {
+    "verified": 19,
+    "failed": 0
+  }
+}
