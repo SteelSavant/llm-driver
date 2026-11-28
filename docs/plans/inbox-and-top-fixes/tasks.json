@@ -1,0 +1,797 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "inbox-and-top-fixes",
+  "updated": "2026-11-28T16:40:11Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Reply box and Yes/No buttons submit with carriage return",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/terminal/TerminalInput.vue"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qF 'y\\r' packages/dashboard/app/components/terminal/TerminalInput.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -qF '\\n' packages/dashboard/app/components/terminal/TerminalInput.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "full-review F-1: Claude prompt treats \\n as newline; \\r submits. Lines 28,48,51."
+    },
+    {
+      "id": "T-002",
+      "title": "Agent socket close only evicts its own socket; add WS ping/pong liveness",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/agent-handler-reconnect.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/agent-handler-reconnect.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE '\\.ping\\(' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'agents\\.get\\(machineId\\) (===|!==) socket' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "code-review H1 (agent-handler.ts:130-149). Test: register socket A, register socket B for same machineId, close A -> agent still connected, no offline timer."
+    },
+    {
+      "id": "T-003",
+      "title": "Agent enforces project root on hub:session:start; isWithinRoot resolves symlinks",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/attach-pool.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/attach-pool.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/agent/src/__tests__/attach-pool.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'realpathSync' packages/agent/src/attach-pool.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "awk '/private handleSessionStart/,/private handleSessionKill/' packages/agent/src/daemon.ts | grep -q 'isWithinRoot'",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "code-review H2. Reject (agent:session:ended / error, no spawn) when cwd outside projectRoot or projectRoot unset. Test a symlink inside root pointing outside is rejected; nonexistent path falls back to resolved parent."
+    },
+    {
+      "id": "T-004",
+      "title": "Hub validates cwd and allowlists claude flags on POST /api/sessions",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/__tests__/sessions-start-validation.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/sessions-start-validation.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'ALLOWED_SESSION_FLAGS' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "code-review H2. Unknown flag -> 400; relative cwd -> 400. Also bound the capacity race only if trivial; otherwise leave."
+    },
+    {
+      "id": "T-005",
+      "title": "Scope remember-as-rule to the approved command; deny sensitive paths in Write/Edit auto-approve; fix safe-bash matcher",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/approvals/engine.ts",
+        "packages/hub/src/routes/approvals.ts",
+        "packages/hub/src/approvals/__tests__/default-rules.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/approvals/__tests__/default-rules.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'SENSITIVE_PATH_PATTERN' packages/hub/src/approvals/engine.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'escapeRegExp' packages/hub/src/routes/approvals.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "code-review H3 + M(safe-bash regex runs against JSON.stringify(tool_input), never matches). Match against tool_input.command; safe list must reject chained commands (; && | ` $( >). Remembered Bash rule = anchored escaped exact command; remembered Write/Edit rule = exact file path. Sensitive: ~/.ssh, ~/.claude/settings*, shell rc files, .env*, ~/.config/chq. Existing DB rows: do not rewrite; only new defaults + new remembered rules."
+    },
+    {
+      "id": "T-006",
+      "title": "Rate limit per real client, exempt static assets, strict limit on login",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/rate-limit.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/rate-limit.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'trustProxy' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'keyGenerator' packages/hub/src/server.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "full-review S-1, S-2, F-12 (server.ts:120). trustProxy from env CHQ_TRUST_PROXY (default loopback+private ranges); only /api, /hooks, /ws counted; hooks keyed separately from dashboard; login registered after the plugin with max 10/min."
+    },
+    {
+      "id": "T-007",
+      "title": "Check Origin on /ws/dashboard and add security headers",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/server.ts",
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/hub/src/__tests__/ws-origin-headers.test.ts"
+      ],
+      "depends_on": [
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/ws-origin-headers.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qi 'x-content-type-options' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qi 'content-security-policy' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'CHQ_ALLOWED_ORIGINS' packages/hub/src/server.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "dev-workspace P0 + full-review S-4 (server.ts:158-164). Origin must equal request Host origin or be in CHQ_ALLOWED_ORIGINS; missing Origin allowed (non-browser). Close 4403. Headers: CSP (self; ws/wss self; inline styles for Vuetify), X-Frame-Options DENY, nosniff, Referrer-Policy."
+    },
+    {
+      "id": "T-008",
+      "title": "Protocol: attention schemas, agent-view state/waitingFor, bg reply and terminal resize messages",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/index.ts",
+        "packages/shared/src/browser.ts",
+        "packages/shared/src/__tests__/protocol-attention.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/shared/src/__tests__/protocol-attention.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'attentionStateSchema' packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"z.literal('attention:upserted')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"z.literal('hub:bg:reply')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"z.literal('hub:session:resize')\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attentionItemSchema' packages/shared/src/browser.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm turbo type-check --continue",
+          "timeout": 900
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "response-monitoring doc Appendix B. States: working|awaiting_reply|awaiting_approval|idle_done|errored|stalled|ended. Add optional state, waitingFor to agentViewSessionSchema (protocol.ts:96). New: attention:upserted, attention:resolved (hub->dashboard); hub:bg:reply {sessionId,text<=64KiB}, agent:bg:replied {sessionId, ok, forkedSessionId?, error?}; hub:session:resize {sessionId,cols,rows}; dashboard->hub session:resize; typed hook payload schemas for Stop, StopFailure, SessionEnd, UserPromptSubmit, Notification. Named re-exports in index.ts AND browser.ts (gap hit in prior plan T-009)."
+    },
+    {
+      "id": "T-009",
+      "title": "Agent forwards agent-view state/waitingFor and installs StopFailure, SessionEnd, UserPromptSubmit hooks",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/hooks-config.ts",
+        "packages/agent/src/__tests__/hooks-config.test.ts"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/agent/src/__tests__/hooks-config.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"'StopFailure'\" packages/agent/src/hooks-config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'UserPromptSubmit'\" packages/agent/src/hooks-config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'waitingFor' packages/agent/src/daemon.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "response-monitoring rec 2+3 (hooks-config.ts:37-48, daemon.ts:540-550). Routes: stop-failure, session-end, user-prompt-submit."
+    },
+    {
+      "id": "T-010",
+      "title": "Hub attention store: migration 020 and typed DAL",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/020_attention.sql",
+        "packages/hub/src/attention/store.ts",
+        "packages/hub/src/__tests__/attention-store.test.ts"
+      ],
+      "depends_on": [
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-store.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'CREATE TABLE IF NOT EXISTS attention_items' packages/hub/src/migrations/020_attention.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attention_state' packages/hub/src/migrations/020_attention.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export (class|function) ' packages/hub/src/attention/store.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '\\$\\{' packages/hub/src/attention/store.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "attention_items(id TEXT pk, session_id, machine_id, kind, state open|resolved, summary, last_message, created_at INTEGER, resolved_at, resolved_by); sessions.attention_state + sessions.last_activity_at (add only if missing). One open item per (session, kind): upsert. Prepared statements only."
+    },
+    {
+      "id": "T-011",
+      "title": "Attention state machine driven by hook events, incl. new hook routes",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/attention/engine.ts",
+        "packages/hub/src/routes/hooks.ts",
+        "packages/hub/src/__tests__/attention-engine.test.ts"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-engine.test.ts packages/hub/src/__tests__/hook-auth.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'export function nextAttentionState' packages/hub/src/attention/engine.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'stop-failure' packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'user-prompt-submit' packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'session-end' packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "response-monitoring rec 2+4, Appendix A (routes/hooks.ts:29-105). Pure transition fn + apply(): Stop->awaiting_reply if last assistant message ends with a question / else idle_done; Notification idle_prompt->awaiting_reply, permission_prompt->awaiting_approval; PreToolUse/PostToolUse/UserPromptSubmit->working (resolves open reply items); StopFailure->errored; SessionEnd->ended (session status completed). Every hook bumps last_activity_at. Parse bodies with the T-008 schemas; bad body -> 400. Do not log message text at info."
+    },
+    {
+      "id": "T-012",
+      "title": "Agent-view sync feeds attention; stall sweeper; attention broadcasts to dashboard",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/attention/sweeper.ts",
+        "packages/hub/src/__tests__/attention-sweeper.test.ts"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-sweeper.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'waitingFor' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'attention:upserted'\" packages/hub/src/attention/engine.ts packages/hub/src/ws/agent-handler.ts packages/hub/src/attention/sweeper.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function startAttentionSweeper' packages/hub/src/attention/sweeper.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Sweeper: working with no activity for 10 min, or machine offline -> stalled. Interval cleared on app close. Fake timers in the test. Also guard markMissingEnded against an empty snapshot flapping sessions (code-review medium) only if it is in the same handler path."
+    },
+    {
+      "id": "T-013",
+      "title": "REST /api/attention: list and resolve",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/attention.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/attention-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-007",
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-routes.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'export async function attentionRoutes' packages/hub/src/routes/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attentionRoutes' packages/hub/src/server.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "GET /api/attention?state=open&limit (bounded 1..200), POST /api/attention/:id/resolve. Cookie auth like other /api routes; 401 test. Start the sweeper from server.ts here."
+    },
+    {
+      "id": "T-014",
+      "title": "Wire NotificationEngine to attention events; accept ntfy in notification config",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/server.ts",
+        "packages/hub/src/routes/notifications.ts",
+        "packages/hub/src/attention/engine.ts",
+        "packages/hub/src/__tests__/attention-notify.test.ts"
+      ],
+      "depends_on": [
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-notify.test.ts packages/hub/src/__tests__/ntfy-payload.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'new NotificationEngine' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"enum\\(\\[.*'ntfy'\" packages/hub/src/routes/notifications.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attention.awaiting_reply' packages/hub/src/attention/engine.ts packages/hub/src/notifications.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "response-monitoring rec 1 (routes/notifications.ts:35). Events attention.awaiting_reply|awaiting_approval|errored|stalled. One notification per item transition (no repeat while open). ntfy click URL -> /inbox. Keep SSRF guard; add CHQ_NOTIFY_ALLOW_HOSTS allowlist for LAN/tailnet ntfy. No action buttons in this plan."
+    },
+    {
+      "id": "T-015",
+      "title": "Agent sendFollowUp for background sessions (claude --resume <id> --bg) and hub:bg:reply handler",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/agent-view.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/agent-view.test.ts"
+      ],
+      "depends_on": [
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/agent/src/__tests__/agent-view.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q 'export async function sendFollowUp' packages/agent/src/agent-view.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'hub:bg:reply'\" packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'NOT .claude --resume' packages/agent/src/agent-view.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "response-monitoring rec 5. execFile, no shell, '--' before text, reject ids starting with '-' (code-review option-injection), text <= 64 KiB. Parse a forked-session note and return forkedSessionId. If session is attached in AttachPool and working, write text+\\r to the PTY instead. Reply agent:bg:replied. Fix the stale comment at agent-view.ts:5-7. RISK: exact CLI behaviour must be confirmed on devbox (claude --version) before coding; record in progress.md."
+    },
+    {
+      "id": "T-016",
+      "title": "POST /api/attention/:id/reply sends the reply to the agent and resolves the item",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/attention.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/attention-reply.test.ts"
+      ],
+      "depends_on": [
+        "T-013",
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-reply.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q '/reply' packages/hub/src/routes/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'agent:bg:replied'\" packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Body {text: 1..65536}. 409 when machine not connected; 422 for sessions that are not agent-view background sessions (interactive terminal sessions are view-only in this plan). Item resolves on agent:bg:replied ok, stays open with error otherwise. Audit row."
+    },
+    {
+      "id": "T-017",
+      "title": "Dashboard: WS re-subscribe and wake reconnect; responsive drawer with bottom nav; approvals ?action= links",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useWebSocket.ts",
+        "packages/dashboard/app/layouts/default.vue",
+        "packages/dashboard/app/pages/approvals/index.vue"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'visibilitychange' packages/dashboard/app/composables/useWebSocket.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'subscriptions|pendingSubs' packages/dashboard/app/composables/useWebSocket.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'useDisplay' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qi 'v-bottom-navigation\\|VBottomNavigation' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'route.query.action' packages/dashboard/app/pages/approvals/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "mobile doc quick fixes (layouts/default.vue:10,117). Track subscriptions in a Set, replay on every onopen; queue subscribes sent before open. Drawer: temporary + closed below md; bottom nav (Inbox, Sessions, Approvals, Machines). REST 401 -> redirect to /login. ?action=approve|deny&id= performs the action after a confirm sheet. No dashboard test harness exists: verify is type-check + grep; manual check listed in spec."
+    },
+    {
+      "id": "T-018",
+      "title": "Dashboard Inbox page with reply box, attention store and nav badge",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/attention.ts",
+        "packages/dashboard/app/pages/inbox/index.vue",
+        "packages/dashboard/app/layouts/default.vue"
+      ],
+      "depends_on": [
+        "T-016",
+        "T-017"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"defineStore('attention'\" packages/dashboard/app/stores/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/api/attention' packages/dashboard/app/stores/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attention:upserted' packages/dashboard/app/stores/attention.ts packages/dashboard/app/layouts/default.vue packages/dashboard/app/pages/inbox/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'VSkeletonLoader\\|v-skeleton-loader' packages/dashboard/app/pages/inbox/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q 'v-html' packages/dashboard/app/pages/inbox/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '/inbox' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Tabs: Needs reply, Approvals (links to existing page), Errors/Stalled, Done. Card per item: session name, cwd, machine, age, last assistant message as plain text, reply textarea + Send, Resolve, Open session. Loading/empty/error states per nuxt-patterns rule. WS wiring through a composable call in the layout, not inside the store. Badge = open count."
+    },
+    {
+      "id": "T-019",
+      "title": "Terminal resize pipeline: dashboard session:resize -> hub -> agent PTY",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/hub/src/__tests__/dashboard-resize.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-015",
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "pnpm vitest run packages/hub/src/__tests__/dashboard-resize.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -q \"'session:resize'\" packages/hub/src/ws/dashboard-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'hub:session:resize'\" packages/agent/src/daemon.ts",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "mobile doc terminal item. Clamp cols 20..400, rows 5..200. Agent routes to AttachPool.resize (attach-pool.ts:100) or pool session.resize (session.ts:122). Last writer wins across viewers."
+    },
+    {
+      "id": "T-020",
+      "title": "Dashboard terminal: send size on attach and resize, forward keystrokes, fit above soft keyboard, no WebGL on touch",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useTerminal.ts",
+        "packages/dashboard/app/components/terminal/TerminalView.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [
+        "T-001",
+        "T-019"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'session:resize' packages/dashboard/app/composables/useTerminal.ts packages/dashboard/app/components/terminal/TerminalView.vue packages/dashboard/app/pages/sessions/\\[id\\].vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'onData' packages/dashboard/app/composables/useTerminal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'visualViewport' packages/dashboard/app/composables/useTerminal.ts packages/dashboard/app/components/terminal/TerminalView.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'pointer: coarse|maxTouchPoints' packages/dashboard/app/composables/useTerminal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "full-review F-2, mobile doc. onData -> existing session input API; debounce resize 150ms; dispose listeners in onUnmounted (xterm rule)."
+    },
+    {
+      "id": "T-021",
+      "title": "Mobile terminal key bar (Esc, Shift+Tab, Tab, arrows, Ctrl+C, Enter)",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/terminal/TerminalKeyBar.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [
+        "T-020"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'defineEmits' packages/dashboard/app/components/terminal/TerminalKeyBar.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qF '\\x1b[Z' packages/dashboard/app/components/terminal/TerminalKeyBar.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'TerminalKeyBar' packages/dashboard/app/pages/sessions/\\[id\\].vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Shown on touch devices / below md only. Buttons >= 44px. Sends escape sequences through the same input path as T-020."
+    }
+  ]
+}

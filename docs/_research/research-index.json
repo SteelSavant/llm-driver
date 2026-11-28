@@ -3,8 +3,20 @@
     "slug": "docs-audit",
     "title": "Docs Audit: Architecture Documents Analysis & Validation",
     "date": "2026-03-15",
-    "tags": ["architecture", "validation", "docs", "libraries", "hooks", "agent-sdk"],
-    "packages": ["agent", "hub", "dashboard", "shared"],
+    "tags": [
+      "architecture",
+      "validation",
+      "docs",
+      "libraries",
+      "hooks",
+      "agent-sdk"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-15_docs-audit.md"
   },
@@ -22,7 +34,12 @@
       "scheduling",
       "templates"
     ],
-    "packages": ["hub", "dashboard", "shared", "agent"],
+    "packages": [
+      "hub",
+      "dashboard",
+      "shared",
+      "agent"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-15_remote-console-patterns.md"
   },
@@ -42,7 +59,12 @@
       "scheduling",
       "repos"
     ],
-    "packages": ["agent", "hub", "dashboard", "shared"],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-15_workforce-management-platform.md"
   },
@@ -60,7 +82,12 @@
       "ux",
       "dashboard"
     ],
-    "packages": ["agent", "hub", "dashboard", "shared"],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-15_approval-request-handling.md"
   },
@@ -68,8 +95,23 @@
     "slug": "github-docker-costs-rivet",
     "title": "Implementation Deep Dives: GitHub App, Docker Spawn, Cost Estimation & Rivet Evaluation",
     "date": "2026-03-15",
-    "tags": ["github", "docker", "costs", "pricing", "tokens", "rivet", "sdk", "spawn", "budget"],
-    "packages": ["hub", "agent", "dashboard", "shared"],
+    "tags": [
+      "github",
+      "docker",
+      "costs",
+      "pricing",
+      "tokens",
+      "rivet",
+      "sdk",
+      "spawn",
+      "budget"
+    ],
+    "packages": [
+      "hub",
+      "agent",
+      "dashboard",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-15_github-docker-costs-rivet.md"
   },
@@ -88,7 +130,12 @@
       "monorepo",
       "dockerfile"
     ],
-    "packages": ["hub", "dashboard", "agent", "shared"],
+    "packages": [
+      "hub",
+      "dashboard",
+      "agent",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-15_self-hosted-docker-deployment.md"
   },
@@ -106,7 +153,11 @@
       "volumes",
       "worktrees"
     ],
-    "packages": ["hub", "agent", "shared"],
+    "packages": [
+      "hub",
+      "agent",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-03-16_container-orchestration-sandboxed-autonomy.md"
   },
@@ -125,8 +176,100 @@
       "readme",
       "improvements"
     ],
-    "packages": ["hub", "agent", "dashboard", "shared"],
+    "packages": [
+      "hub",
+      "agent",
+      "dashboard",
+      "shared"
+    ],
     "status": "complete",
     "path": "docs/_research/2026-04-09_docker-agent-spawning-github-ux-improvements.md"
+  },
+  {
+    "slug": "mobile-friendly-dashboard",
+    "title": "Mobile-Friendly Dashboard: Inbox, Conversation View, Terminal on Touch, PWA & Push",
+    "date": "2026-11-28",
+    "tags": [
+      "mobile",
+      "pwa",
+      "web-push",
+      "xterm",
+      "vuetify",
+      "ux",
+      "inbox"
+    ],
+    "packages": [
+      "dashboard",
+      "hub",
+      "agent",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-28_mobile-friendly-dashboard.md"
+  },
+  {
+    "slug": "response-monitoring-auto-continue",
+    "title": "Response Monitoring & Auto-Continue: Attention Inbox, Reply Paths and Continue Policies",
+    "date": "2026-11-28",
+    "tags": [
+      "hooks",
+      "attention",
+      "notifications",
+      "auto-continue",
+      "blitz-cc",
+      "agent-view",
+      "inbox"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-28_response-monitoring-auto-continue.md"
+  },
+  {
+    "slug": "development-workspace",
+    "title": "Development Workspace: Projects, Worktrees, Diff Review, Git Actions and Previews",
+    "date": "2026-11-28",
+    "tags": [
+      "workspace",
+      "git",
+      "worktrees",
+      "diff",
+      "code-server",
+      "security",
+      "roadmap"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-28_development-workspace.md"
+  },
+  {
+    "slug": "full-review",
+    "title": "Full Review: Live Deployment (claudehq.levz.com, Unraid + devbox) and Codebase",
+    "date": "2026-11-28",
+    "tags": [
+      "review",
+      "security",
+      "deployment",
+      "mobile",
+      "ux",
+      "code-quality"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-28_full-review.md"
   }
 ]
