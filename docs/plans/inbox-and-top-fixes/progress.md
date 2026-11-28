@@ -57,3 +57,6 @@ Ruling: accept; reply now goes through the attach PTY (packages/agent/src/bg-rep
 ## 2026-11-28T17:58:42Z verify T-021 ok=true
 ## 2026-11-28T18:10:08Z verify T-022 ok=true
 Ruling: accept; asyncRewake spike verdict 'viable with limits' on claude 2.1.332; follow-up plan needs a per-session singleton waiter and hub-side claim (T-022)
+## 2026-11-28T19:24:09Z check FAIL check-report.md
+Ruling: spec-defect; reply route keyed on sessions.kind instead of source/attachable, fixtures wrote the wrong column; fixed in 266879a after a live 422 (T-016)
+Ruling: defer; reject critic not spawned because confirmed findings already fail the check; T-023..T-027 added from check

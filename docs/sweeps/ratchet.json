@@ -1,0 +1,78 @@
+{
+  "$schema": "blitz-ratchet/1.0",
+  "ref": "bde36e6e415555f256843e8a04587977464089cb",
+  "plan": "inbox-and-top-fixes",
+  "updated_at": "2026-11-28T19:09:05Z",
+  "metrics": {
+    "test_count": {
+      "baseline": 893,
+      "current": 893,
+      "min_allowed": 893,
+      "direction": "up"
+    },
+    "type_errors": {
+      "baseline": 0,
+      "current": 0,
+      "max_allowed": 0,
+      "direction": "down",
+      "absolute_floor": 0
+    },
+    "as_any_count": {
+      "baseline": 1,
+      "current": 1,
+      "max_allowed": 1,
+      "direction": "down"
+    },
+    "lint_violations": {
+      "baseline": 0,
+      "current": 0,
+      "max_allowed": 0,
+      "direction": "down"
+    },
+    "completeness_score": {
+      "baseline": 100,
+      "current": 100,
+      "min_allowed": 100,
+      "direction": "up"
+    },
+    "mocks_in_src": {
+      "baseline": 0,
+      "current": 0,
+      "max_allowed": 0,
+      "direction": "down"
+    },
+    "todo_count": {
+      "baseline": 2,
+      "current": 2,
+      "max_allowed": 2,
+      "direction": "down"
+    },
+    "stale_worktree_branch_count": {
+      "baseline": 0,
+      "current": 0,
+      "max_allowed": 0,
+      "direction": "down"
+    }
+  },
+  "auto_revert": {
+    "enabled": true,
+    "needs_human_label": "ratchet-regression"
+  },
+  "history": [
+    {
+      "ref": "bde36e6e415555f256843e8a04587977464089cb",
+      "plan": "inbox-and-top-fixes",
+      "ts": "2026-11-28T19:09:05Z",
+      "metrics": {
+        "test_count": 893,
+        "type_errors": 0,
+        "as_any_count": 1,
+        "lint_violations": 0,
+        "completeness_score": 100,
+        "mocks_in_src": 0,
+        "todo_count": 2,
+        "stale_worktree_branch_count": 0
+      }
+    }
+  ]
+}

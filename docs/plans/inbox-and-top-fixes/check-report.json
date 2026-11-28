@@ -1,0 +1,73 @@
+{
+  "$schema": "blitz-check-report/1.0",
+  "result": "FAIL",
+  "ts": "2026-11-28T19:24:09Z",
+  "ref": "266879ad0e21413dd1ecedaa12de14d39c3b759a",
+  "scope": "plan",
+  "plan": "inbox-and-top-fixes",
+  "stacks": [
+    "node"
+  ],
+  "lanes": {
+    "deterministic": {
+      "selected": 41,
+      "ran": 17,
+      "pass": 17,
+      "finding": 0,
+      "error": 0,
+      "skipped": 24
+    },
+    "semantic": {
+      "selected": 4,
+      "ran": 4,
+      "pass": 0,
+      "finding": 4,
+      "error": 0
+    }
+  },
+  "findings": [
+    {
+      "id": "survey-backend",
+      "severity": "P1",
+      "where": "packages/hub/src/dal.ts:90",
+      "what": "inactivity stall never fires; snapshot rewrites last_activity_at (T-023)"
+    },
+    {
+      "id": "live",
+      "severity": "P2",
+      "where": "packages/hub/src/attention/engine.ts",
+      "what": "finished turn opens two items and notifies (T-024)"
+    },
+    {
+      "id": "e2e",
+      "severity": "P2",
+      "where": "packages/dashboard/app/pages/sessions/[id].vue",
+      "what": "579px layout at 390px viewport (T-025)"
+    },
+    {
+      "id": "survey-security",
+      "severity": "P2",
+      "where": "packages/hub/src/routes/approvals.ts:343",
+      "what": "remember-as-rule tool-wide for non Bash/Write/Edit tools (T-026)"
+    },
+    {
+      "id": "survey-backend",
+      "severity": "P2",
+      "where": "packages/hub/src/routes/attention.ts",
+      "what": "reply failure not broadcast (T-027)"
+    }
+  ],
+  "cannot_verify": [
+    "soft keyboard and lock/unlock reconnect on a real phone",
+    "ntfy delivery"
+  ],
+  "critic": {
+    "mode": "reject",
+    "verdict": "skipped"
+  },
+  "tasks": {
+    "verified": 22,
+    "failed": 0,
+    "open": 5
+  }
+}
