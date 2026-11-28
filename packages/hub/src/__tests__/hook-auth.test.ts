@@ -69,3 +69,58 @@ describe('hook token auth', () => {
     }
   });
 });
+
+describe('hook events for sessions the hub has not seen', () => {
+  let app: FastifyInstance;
+  let dal: ReturnType<typeof createDAL>;
+
+  beforeEach(async () => {
+    vi.stubEnv('CHQ_HOOK_TOKEN', TOKEN);
+    const db = initDatabase(':memory:'); // foreign_keys = ON
+    dal = createDAL(db);
+    app = Fastify();
+    await hookRoutes(app, dal);
+    await app.ready();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    vi.unstubAllEnvs();
+  });
+
+  const hookUrls = [
+    '/hooks/pre-tool-use',
+    '/hooks/post-tool-use',
+    '/hooks/stop',
+    '/hooks/session-start',
+    '/hooks/notification',
+    '/hooks/subagent-start',
+    '/hooks/subagent-stop',
+    '/hooks/pre-compact',
+  ];
+
+  for (const url of hookUrls) {
+    it(`${url}: 200 and registers the session (no FOREIGN KEY failure)`, async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url,
+        headers: { 'x-hook-token': TOKEN, 'x-chq-machine': 'devbox' },
+        payload: { session_id: SESSION_ID, cwd: '/home/dev/Projects/demo', tool_name: 'Bash' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(dal.getSession(SESSION_ID)).toMatchObject({ machine_id: 'devbox', cwd: '/home/dev/Projects/demo', source: 'agent_view' });
+      expect(dal.listSessionEvents(SESSION_ID)).toHaveLength(1);
+    });
+  }
+
+  it('falls back to machine "unknown" for a missing or unsafe x-chq-machine header', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/hooks/stop',
+      headers: { 'x-hook-token': TOKEN, 'x-chq-machine': 'bad id;' },
+      payload: { session_id: SESSION_ID },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(dal.getSession(SESSION_ID)).toMatchObject({ machine_id: 'unknown' });
+  });
+});

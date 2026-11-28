@@ -21,15 +21,31 @@ function checkHookToken(req: { headers: Record<string, string | string[] | undef
   return false;
 }
 
+const MACHINE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
 export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> {
   // Claude Code HTTP hooks POST JSON payloads to these endpoints
+
+  /** Store a hook event, registering the session first so session_events' FK holds. */
+  const recordEvent = (
+    req: { headers: Record<string, string | string[] | undefined> },
+    sessionId: string,
+    eventType: string,
+    payload: z.infer<typeof hookBodySchema>,
+  ): void => {
+    const header = req.headers['x-chq-machine'];
+    const machineId = typeof header === 'string' && MACHINE_ID_RE.test(header) ? header : 'unknown';
+    const cwd = typeof payload.cwd === 'string' ? payload.cwd : '';
+    dal.ensureHookSession(sessionId, machineId, cwd);
+    dal.insertSessionEvent(sessionId, eventType, JSON.stringify(payload));
+  };
 
   app.post('/hooks/stop', async (req, reply) => {
     if (!checkHookToken(req, reply)) return;
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'stop', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'stop', payload);
     app.log.info({ sessionId }, 'Stop hook received');
 
     return { status: 'ok' };
@@ -40,7 +56,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'pre_tool_use', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'pre_tool_use', payload);
 
     // For now, always allow — approval system comes in EPIC-016
     return { status: 'ok' };
@@ -51,7 +67,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'post_tool_use', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'post_tool_use', payload);
 
     return { status: 'ok' };
   });
@@ -61,7 +77,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'subagent_stop', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'subagent_stop', payload);
 
     return { status: 'ok' };
   });
@@ -71,7 +87,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'session_start', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'session_start', payload);
     app.log.info({ sessionId }, 'SessionStart hook received');
 
     return { status: 'ok' };
@@ -82,7 +98,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'notification', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'notification', payload);
     app.log.info({ sessionId, payload }, 'Notification hook received');
 
     return { status: 'ok' };
@@ -93,7 +109,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'subagent_start', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'subagent_start', payload);
 
     return { status: 'ok' };
   });
@@ -103,7 +119,7 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     const payload = hookBodySchema.parse(req.body);
     const { session_id: sessionId } = payload;
 
-    dal.insertSessionEvent(sessionId, 'pre_compact', JSON.stringify(payload));
+    recordEvent(req, sessionId, 'pre_compact', payload);
     app.log.info({ sessionId }, 'PreCompact hook received — session context nearing limit');
 
     return { status: 'ok' };

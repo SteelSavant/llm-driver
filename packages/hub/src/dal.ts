@@ -176,6 +176,19 @@ export function createDAL(db: Database.Database) {
 
   // ── Session Events ──────────────────────────────────────────
 
+  const insertHookMachineStmt = db.prepare(
+    "INSERT OR IGNORE INTO machines (id, last_seen, status) VALUES (?, unixepoch(), 'offline')",
+  );
+  const insertHookSessionStmt = db.prepare(`
+    INSERT OR IGNORE INTO sessions
+    (id, machine_id, prompt, cwd, status, claude_session_id, source, started_at, last_activity_at)
+    VALUES (?, ?, '', ?, 'running', ?, 'agent_view', unixepoch(), unixepoch())
+  `);
+  const ensureHookSessionTx = db.transaction((sessionId: string, machineId: string, cwd: string): void => {
+    insertHookMachineStmt.run(machineId);
+    insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
+  });
+
   const insertSessionEventStmt = db.prepare(`
     INSERT INTO session_events (session_id, event_type, payload)
     VALUES (?, ?, ?)
@@ -434,6 +447,14 @@ export function createDAL(db: Database.Database) {
     },
 
     // Session Events
+    /**
+     * Register a session first seen through a hook (started outside the hub, e.g. `ssh host claude --bg`,
+     * before the agent's next agent-view sync). No-op when the session already exists.
+     */
+    ensureHookSession(sessionId: string, machineId: string, cwd: string): void {
+      ensureHookSessionTx(sessionId, machineId, cwd);
+    },
+
     insertSessionEvent(sessionId: string, eventType: string, payload: string): void {
       insertSessionEventStmt.run(sessionId, eventType, payload);
     },
