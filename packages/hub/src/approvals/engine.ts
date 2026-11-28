@@ -141,11 +141,40 @@ function matchesRule(
   return true;
 }
 
-/** Safe-bash patterns previously shipped (original, and the first fix); upgraded in place when untouched. */
+/** Safe-bash patterns previously shipped; upgraded in place when untouched. */
 export const LEGACY_SAFE_BASH_PATTERN =
   '^(ls|cat|head|tail|wc|find|grep|rg|git\\s+(status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node\\s|tsc|eslint|prettier|jest|vitest)';
 const LEGACY_SAFE_BASH_PATTERN_V2 =
   '^(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node|tsc|eslint|prettier|jest|vitest)(?:\\s[^;&|`$<>\\n\\r]*)?$';
+
+/** Third shipped pattern: blocked find actions only as bare tokens, so `find . '-delete'` was approved. */
+const LEGACY_SAFE_BASH_PATTERN_V3 =
+  '^(?!.*[ \\t](?:-exec|-execdir|-ok|-okdir|-delete|-fprint\\w*|-fls)(?:[ \\t]|$))(?!.*--(?:output|pre)\\b)(?:(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>\\n\\r]*)?|git\\s+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$';
+
+/**
+ * Quote and backslash characters the shell removes, so `-'-output'` and `-\\-output` both reach the
+ * program as `--output`. The option checks below allow these between every character.
+ */
+const Q = '[\\\\\'"]*';
+
+/**
+ * Commands approved without asking. Every one only reads.
+ * - `find` is not listed: its actions (-delete, -exec) cannot be told apart from quoted arguments.
+ * - Any option starting `--ou` is refused (git accepts `--outpu=FILE` as `--output`).
+ * - Any option starting `--pr` other than `--pretty`, and any starting `--ho`, is refused
+ *   (rg `--pre` and `--hostname-bin` run a program).
+ * - rg and git arguments may not contain `{`, so brace expansion cannot assemble an option.
+ */
+const SAFE_BASH_PATTERN =
+  '^' +
+  `(?!.*-${Q}-${Q}o${Q}u)` +
+  `(?!.*-${Q}-${Q}p${Q}r(?!${Q}e${Q}t${Q}t${Q}y))` +
+  `(?!.*-${Q}-${Q}h${Q}o)` +
+  '(?:' +
+  '(?:ls|cat|head|tail|wc|grep)(?:[ \\t][^;&|`$<>\\n\\r]*)?' +
+  '|(?:rg|git[ \\t]+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>{\\n\\r]*)?' +
+  '|git[ \\t]+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*' +
+  ')$';
 
 // Default rules to seed on first run
 export const DEFAULT_RULES: Omit<ApprovalPolicyRule, 'created_at'>[] = [
@@ -173,8 +202,7 @@ export const DEFAULT_RULES: Omit<ApprovalPolicyRule, 'created_at'>[] = [
     priority: 30,
     enabled: true,
     match_tool_name: ['Bash'],
-    match_bash_command_pattern:
-      '^(?!.*[ \\t](?:-exec|-execdir|-ok|-okdir|-delete|-fprint\\w*|-fls)(?:[ \\t]|$))(?!.*--(?:output|pre)\\b)(?:(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>\\n\\r]*)?|git\\s+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$',
+    match_bash_command_pattern: SAFE_BASH_PATTERN,
     action: 'auto_approve',
   },
   {
@@ -245,11 +273,12 @@ function upgradeDefaultRules(db: Database.Database): void {
     if (safeBash?.match_bash_command_pattern) {
       db.prepare(
         `UPDATE approval_policy_rules SET match_bash_command_pattern = ?
-         WHERE id = 'default-safe-bash-approve' AND match_bash_command_pattern IN (?, ?)`,
+         WHERE id = 'default-safe-bash-approve' AND match_bash_command_pattern IN (?, ?, ?)`,
       ).run(
         safeBash.match_bash_command_pattern,
         LEGACY_SAFE_BASH_PATTERN,
         LEGACY_SAFE_BASH_PATTERN_V2,
+        LEGACY_SAFE_BASH_PATTERN_V3,
       );
     }
     if (sensitive) insertRule(db.prepare(INSERT_RULE_SQL), sensitive);

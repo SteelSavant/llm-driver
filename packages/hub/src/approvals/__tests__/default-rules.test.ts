@@ -7,6 +7,10 @@ import { createAuditLogger } from '../../audit-log.js';
 import { approvalRoutes } from '../../routes/approvals.js';
 import { evaluatePolicy, seedDefaultRules, LEGACY_SAFE_BASH_PATTERN } from '../engine.js';
 
+// The pattern deployed before the quoted-find fix, copied verbatim so the upgrade is tested against real stored data.
+const V3 =
+  '^(?!.*[ \\t](?:-exec|-execdir|-ok|-okdir|-delete|-fprint\\w*|-fls)(?:[ \\t]|$))(?!.*--(?:output|pre)\\b)(?:(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|show))(?:[ \\t][^;&|`$<>\\n\\r]*)?|git\\s+branch(?:[ \\t]+(?:-a|-r|-v|-vv|--all|--remotes|--list|--show-current))*)$';
+
 describe('default approval rules', () => {
   let db: Database.Database;
   let app: FastifyInstance;
@@ -41,7 +45,13 @@ describe('default approval rules', () => {
   it('auto-approves safe bash commands', () => {
     expect(bash('ls -la')).toBe('auto_approve');
     expect(bash('git status')).toBe('auto_approve');
-    expect(bash('find . -name "*.ts"')).toBe('auto_approve');
+    expect(bash('cat src/a.ts')).toBe('auto_approve');
+    expect(bash("grep -rn 'foo bar' src")).toBe('auto_approve');
+    expect(bash('grep -n "a\\.b" src/a.ts')).toBe('auto_approve');
+    expect(bash('rg "foo bar" packages')).toBe('auto_approve');
+    expect(bash('git log --oneline -5')).toBe('auto_approve');
+    expect(bash("git log --pretty='%h %s' -3")).toBe('auto_approve');
+    expect(bash('git diff HEAD~1 -- src/a.ts')).toBe('auto_approve');
     expect(bash('git branch -a')).toBe('auto_approve');
   });
 
@@ -83,6 +93,27 @@ describe('default approval rules', () => {
     'git branch newbranch',
     'git branch -D main',
   ])('does not auto-approve runner or unsafe form %j', (cmd) => {
+    expect(bash(cmd)).toBe('require_approval');
+  });
+
+  it.each([
+    "find . '-delete'",
+    'find . \\-delete',
+    "find . -name '*.ts' '-exec' rm -rf '{}' +",
+    'find . -name "*.ts"',
+    'git diff --outpu=/tmp/x',
+    'git diff --ou=/tmp/x',
+    "git diff -'-output=/tmp/x'",
+    'git diff -\\-output=/tmp/x',
+    'git show "--out"put=/tmp/x',
+    'git log -{-output=/tmp/x,q}',
+    'git\nstatus',
+    "rg '--pre' ./evil.sh foo",
+    'rg -\\-pre=./evil.sh foo',
+    'rg --pr\\e ./evil.sh foo',
+    'rg --pre-glob "*.x" --pre ./evil.sh foo',
+    'rg --hostname-bin ./evil.sh foo',
+  ])('does not auto-approve quoted or escaped unsafe form %j', (cmd) => {
     expect(bash(cmd)).toBe('require_approval');
   });
 
@@ -178,6 +209,21 @@ describe('default approval rules', () => {
       seedDefaultRules(db);
       expect(patternOf()).toBe(current);
       expect(bash('node evil.js')).toBe('require_approval');
+    });
+
+    it('upgrades an untouched third-generation row that approved quoted or escaped find actions', () => {
+      const current = patternOf();
+      setPattern(V3);
+      expect(bash("find . '-delete'")).toBe('auto_approve');
+      seedDefaultRules(db);
+      expect(patternOf()).toBe(current);
+      expect(bash("find . '-delete'")).toBe('require_approval');
+    });
+
+    it('leaves an edited third-generation row untouched', () => {
+      setPattern(V3 + '|^echo$');
+      seedDefaultRules(db);
+      expect(patternOf()).toBe(V3 + '|^echo$');
     });
 
     it('leaves a user-edited safe-bash row untouched', () => {
