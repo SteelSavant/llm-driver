@@ -51,7 +51,9 @@ function toHttpUrl(hubUrl: string): string {
   return hubUrl
     .replace(/^ws:\/\//, 'http://')
     .replace(/^wss:\/\//, 'https://')
-    .replace(/\/+$/, '');
+    .replace(/\/+$/, '')
+    // Tolerate a hubUrl configured with the agent WS path.
+    .replace(/\/ws\/agent$/, '');
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

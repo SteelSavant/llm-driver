@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./dist/index.js",
   "scripts": {
-    "build": "tsup && cp -r src/migrations dist/migrations",
+    "build": "tsup && rm -rf dist/migrations && cp -r src/migrations dist/migrations",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "dev": "tsup --watch",

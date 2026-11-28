@@ -41,7 +41,7 @@ export class WsClient extends EventEmitter {
     if (this.destroyed) return;
     this.setState('connecting');
 
-    const connectUrl = this.options.url;
+    const connectUrl = resolveAgentWsUrl(this.options.url);
     const wsOptions: WebSocket.ClientOptions = {};
     if (this.options.agentToken) {
       wsOptions.headers = { 'x-agent-token': this.options.agentToken };
@@ -152,4 +152,15 @@ export class WsClient extends EventEmitter {
       this.heartbeatTimer = null;
     }
   }
+}
+
+/**
+ * The hub serves agents on `/ws/agent`. Config usually holds the bare hub
+ * origin (`ws://host:7700`), which hooks-config also derives HTTP hook URLs
+ * from, so append the agent path when none is given.
+ */
+export function resolveAgentWsUrl(hubUrl: string): string {
+  const url = new URL(hubUrl);
+  if (url.pathname === '' || url.pathname === '/') url.pathname = '/ws/agent';
+  return url.toString();
 }
