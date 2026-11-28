@@ -3,6 +3,18 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { attentionItemSchema, type AttentionItem } from '@chq/shared';
 import type { AttentionEngine } from '../attention/engine.js';
+import type { AuditLogger } from '../audit-log.js';
+import type { AgentHandler } from '../ws/agent-handler.js';
+
+const REPLY_TIMEOUT_MS = 60_000;
+
+const replyBodySchema = z.object({ text: z.string().min(1).max(65536) });
+
+/** Dependencies for POST /api/attention/:id/reply; the route is not registered without them. */
+export interface AttentionReplyDeps {
+  agentHandler: AgentHandler;
+  audit: AuditLogger;
+}
 
 const listQuerySchema = z.object({
   state: z.enum(['open', 'resolved']).default('open'),
@@ -48,11 +60,15 @@ export type AttentionListEntry = AttentionItem & { session: AttentionSessionCont
  * Attention inbox REST routes (cookie auth applied globally to /api/*).
  * GET /api/attention?state=open|resolved&limit=1..200 -> { items: AttentionListEntry[] }
  * POST /api/attention/:id/resolve -> { item: AttentionItem } (404 unknown, 409 already resolved)
+ * POST /api/attention/:id/reply {text} -> 202 {sent:true} once forwarded to the agent
+ *   (404 unknown, 409 resolved/machine offline/reply pending, 422 not a background session).
+ *   The item resolves ('replied') when agent:bg:replied ok arrives; otherwise it stays open with `error`.
  */
 export async function attentionRoutes(
   app: FastifyInstance,
   db: Database.Database,
   engine: AttentionEngine,
+  replyDeps?: AttentionReplyDeps,
 ): Promise<void> {
   const openStmt = db.prepare(
     `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind,
@@ -115,5 +131,94 @@ export async function attentionRoutes(
     const item = engine.resolve(id, 'dismissed');
     if (!item) return reply.code(409).send({ error: 'Attention item already resolved' });
     return { item };
+  });
+
+  if (!replyDeps) return;
+  const { agentHandler, audit } = replyDeps;
+  const replyItemStmt = db.prepare(
+    `SELECT a.session_id, a.machine_id, a.resolved_at, s.kind AS s_kind
+     FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id WHERE a.id = ?`,
+  );
+  const setErrorStmt = db.prepare(
+    'UPDATE attention_items SET error = ? WHERE id = ? AND resolved_at IS NULL',
+  );
+  /** Pending reply per sessionId (the protocol carries no requestId). */
+  const pending = new Map<string, { itemId: string; machineId: string; timer: ReturnType<typeof setTimeout> }>();
+
+  const onBg = (msg: { type: string; sessionId?: string; ok?: boolean; forkedSessionId?: string; error?: string }): void => {
+    if (msg.type !== 'agent:bg:replied' || !msg.sessionId) return;
+    const entry = pending.get(msg.sessionId);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    pending.delete(msg.sessionId);
+    if (msg.ok) {
+      engine.resolve(entry.itemId, 'replied');
+      if (msg.forkedSessionId) {
+        app.log.info({ sessionId: msg.sessionId, forkedSessionId: msg.forkedSessionId }, 'Reply forked session');
+      }
+    } else {
+      setErrorStmt.run(msg.error ?? 'Agent failed to deliver reply', entry.itemId);
+    }
+    audit.append({
+      action: 'attention.reply_result',
+      entityType: 'attention',
+      entityId: entry.itemId,
+      actor: 'dashboard',
+      details: {
+        sessionId: msg.sessionId,
+        ok: msg.ok === true,
+        ...(msg.forkedSessionId ? { forkedSessionId: msg.forkedSessionId } : {}),
+        ...(msg.error ? { error: msg.error } : {}),
+      },
+    });
+  };
+  agentHandler.bgEvents.on('bg', onBg);
+  app.addHook('onClose', async () => {
+    agentHandler.bgEvents.off('bg', onBg);
+    for (const e of pending.values()) clearTimeout(e.timer);
+    pending.clear();
+  });
+
+  app.post('/api/attention/:id/reply', async (request, reply) => {
+    const { id } = z.object({ id: z.string().min(1).max(100) }).parse(request.params);
+    const body = replyBodySchema.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: 'Invalid body', details: body.error.flatten() });
+    }
+    const row = replyItemStmt.get(id) as
+      | { session_id: string; machine_id: string; resolved_at: number | null; s_kind: string | null }
+      | undefined;
+    if (!row) return reply.code(404).send({ error: 'Attention item not found' });
+    if (row.resolved_at !== null) return reply.code(409).send({ error: 'Attention item already resolved' });
+    if (row.s_kind !== 'agent_view') {
+      return reply.code(422).send({ error: 'Reply is only supported for background sessions' });
+    }
+    if (pending.has(row.session_id)) {
+      return reply.code(409).send({ error: 'A reply is already pending for this session' });
+    }
+    const sent = agentHandler.sendToAgent(row.machine_id, {
+      type: 'hub:bg:reply',
+      sessionId: row.session_id,
+      text: body.data.text,
+    });
+    if (!sent) return reply.code(409).send({ error: 'Machine not connected' });
+
+    const timer = setTimeout(() => {
+      if (pending.get(row.session_id)?.itemId !== id) return;
+      pending.delete(row.session_id);
+      setErrorStmt.run('Agent did not confirm the reply in time', id);
+      app.log.warn({ sessionId: row.session_id, itemId: id }, 'Reply timed out');
+    }, REPLY_TIMEOUT_MS);
+    timer.unref();
+    pending.set(row.session_id, { itemId: id, machineId: row.machine_id, timer });
+
+    audit.append({
+      action: 'attention.reply',
+      entityType: 'attention',
+      entityId: id,
+      actor: 'dashboard',
+      details: { sessionId: row.session_id, machineId: row.machine_id, length: body.data.text.length },
+    });
+    return reply.code(202).send({ sent: true });
   });
 }

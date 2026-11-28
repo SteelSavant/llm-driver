@@ -132,6 +132,7 @@ export class AgentHandler {
           case 'agent:bg:attached':
           case 'agent:bg:detached':
           case 'agent:bg:error':
+          case 'agent:bg:replied':
             this.app.log.info({ ...msg }, 'Agent-view event');
             this.bgEvents.emit('bg', msg);
             break;
