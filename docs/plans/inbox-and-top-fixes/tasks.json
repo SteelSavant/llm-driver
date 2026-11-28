@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "inbox-and-top-fixes",
-  "updated": "2026-11-28T16:40:11Z",
+  "updated": "2026-11-28T18:10:08Z",
   "tasks": [
     {
       "id": "T-001",
@@ -25,11 +25,39 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:34:26Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qF 'y\\r' packages/dashboard/app/components/terminal/TerminalInput.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:34:20Z"
+          },
+          {
+            "cmd": "! grep -qF '\\n' packages/dashboard/app/components/terminal/TerminalInput.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:34:20Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5438,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-28T17:34:26Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "full-review F-1: Claude prompt treats \\n as newline; \\r submits. Lines 28,48,51."
     },
@@ -56,11 +84,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:35:05Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/agent-handler-reconnect.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 674,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:35:04\n\u001b[2m   Duration \u001b[22m 292ms\u001b[2m (transform 59ms, setup 0ms, import 146ms, tests 67ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:35:05Z"
+          },
+          {
+            "cmd": "grep -qE '\\.ping\\(' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:35:05Z"
+          },
+          {
+            "cmd": "grep -qE 'agents\\.get\\(machineId\\) (===|!==) socket' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:35:05Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "code-review H1 (agent-handler.ts:130-149). Test: register socket A, register socket B for same machineId, close A -> agent still connected, no offline timer."
     },
@@ -88,11 +144,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:35:40Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/agent/src/__tests__/attach-pool.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 543,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:35:40\n\u001b[2m   Duration \u001b[22m 154ms\u001b[2m (transform 50ms, setup 0ms, import 69ms, tests 11ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:35:40Z"
+          },
+          {
+            "cmd": "grep -q 'realpathSync' packages/agent/src/attach-pool.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:35:40Z"
+          },
+          {
+            "cmd": "awk '/private handleSessionStart/,/private handleSessionKill/' packages/agent/src/daemon.ts | grep -q 'isWithinRoot'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:35:40Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "code-review H2. Reject (agent:session:ended / error, no spawn) when cwd outside projectRoot or projectRoot unset. Test a symlink inside root pointing outside is rejected; nonexistent path falls back to resolved parent."
     },
@@ -115,11 +199,32 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:36:20Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/sessions-start-validation.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 661,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:36:20\n\u001b[2m   Duration \u001b[22m 289ms\u001b[2m (transform 56ms, setup 0ms, import 124ms, tests 88ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:36:20Z"
+          },
+          {
+            "cmd": "grep -q 'ALLOWED_SESSION_FLAGS' packages/hub/src/routes/sessions.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:36:20Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "code-review H2. Unknown flag -> 400; relative cwd -> 400. Also bound the capacity race only if trivial; otherwise leave."
     },
@@ -147,11 +252,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:38:56Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/approvals/__tests__/default-rules.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1028,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m49 passed\u001b[39m\u001b[22m\u001b[90m (49)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:38:55\n\u001b[2m   Duration \u001b[22m 645ms\u001b[2m (transform 70ms, setup 0ms, import 139ms, tests 430ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:38:56Z"
+          },
+          {
+            "cmd": "grep -q 'SENSITIVE_PATH_PATTERN' packages/hub/src/approvals/engine.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:38:56Z"
+          },
+          {
+            "cmd": "grep -q 'escapeRegExp' packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:38:56Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "code-review H3 + M(safe-bash regex runs against JSON.stringify(tool_input), never matches). Match against tool_input.command; safe list must reject chained commands (; && | ` $( >). Remembered Bash rule = anchored escaped exact command; remembered Write/Edit rule = exact file path. Sensitive: ~/.ssh, ~/.claude/settings*, shell rc files, .env*, ~/.config/chq. Existing DB rows: do not rewrite; only new defaults + new remembered rules."
     },
@@ -178,11 +311,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:40:14Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/rate-limit.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1125,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:40:13\n\u001b[2m   Duration \u001b[22m 722ms\u001b[2m (transform 214ms, setup 0ms, import 430ms, tests 215ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:40:14Z"
+          },
+          {
+            "cmd": "grep -q 'trustProxy' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:40:14Z"
+          },
+          {
+            "cmd": "grep -q 'keyGenerator' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:40:14Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "full-review S-1, S-2, F-12 (server.ts:120). trustProxy from env CHQ_TRUST_PROXY (default loopback+private ranges); only /api, /hooks, /ws counted; hooks keyed separately from dashboard; login registered after the plugin with max 10/min."
     },
@@ -216,11 +377,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:41:49Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/ws-origin-headers.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1393,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:41:48\n\u001b[2m   Duration \u001b[22m 985ms\u001b[2m (transform 212ms, setup 0ms, import 425ms, tests 482ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:41:49Z"
+          },
+          {
+            "cmd": "grep -qi 'x-content-type-options' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:41:49Z"
+          },
+          {
+            "cmd": "grep -qi 'content-security-policy' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:41:49Z"
+          },
+          {
+            "cmd": "grep -q 'CHQ_ALLOWED_ORIGINS' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:41:49Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "dev-workspace P0 + full-review S-4 (server.ts:158-164). Origin must equal request Host origin or be in CHQ_ALLOWED_ORIGINS; missing Origin allowed (non-browser). Close 4403. Headers: CSP (self; ws/wss self; inline styles for Vuetify), X-Frame-Options DENY, nosniff, Referrer-Policy."
     },
@@ -265,11 +461,67 @@
           "timeout": 900
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:43:02Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/shared/src/__tests__/protocol-attention.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 614,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:43:02\n\u001b[2m   Duration \u001b[22m 209ms\u001b[2m (transform 69ms, setup 0ms, import 123ms, tests 11ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          },
+          {
+            "cmd": "grep -q 'attentionStateSchema' packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          },
+          {
+            "cmd": "grep -q \"z.literal('attention:upserted')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          },
+          {
+            "cmd": "grep -q \"z.literal('hub:bg:reply')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          },
+          {
+            "cmd": "grep -q \"z.literal('hub:session:resize')\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          },
+          {
+            "cmd": "grep -q 'attentionItemSchema' packages/shared/src/browser.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          },
+          {
+            "cmd": "pnpm turbo type-check --continue",
+            "exit": 0,
+            "duration_ms": 251,
+            "tail": "-noEmit\n@chq/shared:build: > tsup\n@chq/shared:type-check: \n@chq/shared:build: \n@chq/shared:build: CLI Building entry: src/browser.ts, src/index.ts\n@chq/shared:build: CLI Using tsconfig: tsconfig.json\n@chq/shared:build: CLI tsup v8.5.1\n@chq/shared:build: CLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\n@chq/shared:build: CLI Target: es2022\n@chq/shared:build: CLI Cleaning output folder\n@chq/shared:build: ESM Build start\n@chq/shared:build: ESM dist/browser.js            2.70 KB\n@chq/shared:build: ESM dist/index.js              7.30 KB\n@chq/shared:build: ESM dist/chunk-TR4QPC7Q.js     24.28 KB\n@chq/shared:build: ESM dist/browser.js.map        71.00 B\n@chq/shared:build: ESM dist/index.js.map          5.90 KB\n@chq/shared:build: ESM dist/chunk-TR4QPC7Q.js.map 49.51 KB\n@chq/shared:build: ESM ⚡️ Build success in 14ms\n@chq/shared:build: DTS Build start\n@chq/shared:build: DTS ⚡️ Build success in 1162ms\n@chq/shared:build: DTS dist/index.d.ts            5.89 KB\n@chq/shared:build: DTS dist/browser.d.ts          2.57 KB\n@chq/shared:build: DTS dist/browser-ZNvGnFRK.d.ts 61.21 KB\n@chq/dashboard:type-check: cache hit, replaying logs c3c1ec2dddbd9564\n@chq/agent:type-check: cache hit, replaying logs a0ca0e41ea272524\n@chq/dashboard:type-check: \n@chq/dashboard:type-check: > @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n@chq/agent:type-check: \n@chq/dashboard:type-check: > nuxt typecheck\n@chq/agent:type-check: > @chq/agent@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/agent\n@chq/dashboard:type-check: \n@chq/agent:type-check: > tsc --noEmit\n@chq/agent:type-check: \n@chq/hub:type-check: cache hit, replaying logs f767f1a6e6e805cb\n@chq/hub:type-check: \n@chq/hub:type-check: > @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n@chq/hub:type-check: > tsc --noEmit\n@chq/hub:type-check: \n\n Tasks:    5 successful, 5 total\nCached:    5 cached, 5 total\n  Time:    40ms >>> FULL TURBO",
+            "recorded_at": "2026-11-28T17:43:02Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "response-monitoring doc Appendix B. States: working|awaiting_reply|awaiting_approval|idle_done|errored|stalled|ended. Add optional state, waitingFor to agentViewSessionSchema (protocol.ts:96). New: attention:upserted, attention:resolved (hub->dashboard); hub:bg:reply {sessionId,text<=64KiB}, agent:bg:replied {sessionId, ok, forkedSessionId?, error?}; hub:session:resize {sessionId,cols,rows}; dashboard->hub session:resize; typed hook payload schemas for Stop, StopFailure, SessionEnd, UserPromptSubmit, Notification. Named re-exports in index.ts AND browser.ts (gap hit in prior plan T-009)."
     },
@@ -304,11 +556,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:43:48Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/agent/src/__tests__/hooks-config.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 559,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:43:47\n\u001b[2m   Duration \u001b[22m 126ms\u001b[2m (transform 26ms, setup 0ms, import 35ms, tests 11ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:43:47Z"
+          },
+          {
+            "cmd": "grep -q \"'StopFailure'\" packages/agent/src/hooks-config.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:47Z"
+          },
+          {
+            "cmd": "grep -q \"'UserPromptSubmit'\" packages/agent/src/hooks-config.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:47Z"
+          },
+          {
+            "cmd": "grep -q 'waitingFor' packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:43:47Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "response-monitoring rec 2+3 (hooks-config.ts:37-48, daemon.ts:540-550). Routes: stop-failure, session-end, user-prompt-submit."
     },
@@ -346,11 +633,53 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:44:47Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-store.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 669,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:44:47\n\u001b[2m   Duration \u001b[22m 263ms\u001b[2m (transform 60ms, setup 0ms, import 125ms, tests 60ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:44:47Z"
+          },
+          {
+            "cmd": "grep -q 'CREATE TABLE IF NOT EXISTS attention_items' packages/hub/src/migrations/020_attention.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:44:47Z"
+          },
+          {
+            "cmd": "grep -q 'attention_state' packages/hub/src/migrations/020_attention.sql",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:44:47Z"
+          },
+          {
+            "cmd": "grep -qE 'export (class|function) ' packages/hub/src/attention/store.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:44:47Z"
+          },
+          {
+            "cmd": "! grep -nE '\\$\\{' packages/hub/src/attention/store.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:44:47Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "attention_items(id TEXT pk, session_id, machine_id, kind, state open|resolved, summary, last_message, created_at INTEGER, resolved_at, resolved_by); sessions.attention_state + sessions.last_activity_at (add only if missing). One open item per (session, kind): upsert. Prepared statements only."
     },
@@ -388,11 +717,53 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:46:51Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-engine.test.ts packages/hub/src/__tests__/hook-auth.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1064,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m35 passed\u001b[39m\u001b[22m\u001b[90m (35)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:46:50\n\u001b[2m   Duration \u001b[22m 664ms\u001b[2m (transform 181ms, setup 0ms, import 394ms, tests 522ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:46:51Z"
+          },
+          {
+            "cmd": "grep -q 'export function nextAttentionState' packages/hub/src/attention/engine.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:46:51Z"
+          },
+          {
+            "cmd": "grep -q 'stop-failure' packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:46:51Z"
+          },
+          {
+            "cmd": "grep -q 'user-prompt-submit' packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 6,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:46:51Z"
+          },
+          {
+            "cmd": "grep -q 'session-end' packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:46:51Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "response-monitoring rec 2+4, Appendix A (routes/hooks.ts:29-105). Pure transition fn + apply(): Stop->awaiting_reply if last assistant message ends with a question / else idle_done; Notification idle_prompt->awaiting_reply, permission_prompt->awaiting_approval; PreToolUse/PostToolUse/UserPromptSubmit->working (resolves open reply items); StopFailure->errored; SessionEnd->ended (session status completed). Every hook bumps last_activity_at. Parse bodies with the T-008 schemas; bad body -> 400. Do not log message text at info."
     },
@@ -427,11 +798,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:49:23Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-sweeper.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 752,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m11 passed\u001b[39m\u001b[22m\u001b[90m (11)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:49:23\n\u001b[2m   Duration \u001b[22m 366ms\u001b[2m (transform 82ms, setup 0ms, import 167ms, tests 122ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:49:23Z"
+          },
+          {
+            "cmd": "grep -q 'waitingFor' packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:49:23Z"
+          },
+          {
+            "cmd": "grep -q \"'attention:upserted'\" packages/hub/src/attention/engine.ts packages/hub/src/ws/agent-handler.ts packages/hub/src/attention/sweeper.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:49:23Z"
+          },
+          {
+            "cmd": "grep -q 'export function startAttentionSweeper' packages/hub/src/attention/sweeper.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:49:23Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Sweeper: working with no activity for 10 min, or machine offline -> stalled. Interval cleared on app close. Fake timers in the test. Also guard markMissingEnded against an empty snapshot flapping sessions (code-review medium) only if it is in the same handler path."
     },
@@ -462,11 +868,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:50:36Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-routes.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 735,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:50:36\n\u001b[2m   Duration \u001b[22m 332ms\u001b[2m (transform 78ms, setup 0ms, import 175ms, tests 81ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:50:36Z"
+          },
+          {
+            "cmd": "grep -q 'export async function attentionRoutes' packages/hub/src/routes/attention.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:50:36Z"
+          },
+          {
+            "cmd": "grep -q 'attentionRoutes' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:50:36Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "GET /api/attention?state=open&limit (bounded 1..200), POST /api/attention/:id/resolve. Cookie auth like other /api routes; 401 test. Start the sweeper from server.ts here."
     },
@@ -501,11 +935,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:52:34Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-notify.test.ts packages/hub/src/__tests__/ntfy-payload.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1770,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m16 passed\u001b[39m\u001b[22m\u001b[90m (16)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:52:33\n\u001b[2m   Duration \u001b[22m 1.36s\u001b[2m (transform 126ms, setup 0ms, import 249ms, tests 1.07s, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:52:34Z"
+          },
+          {
+            "cmd": "grep -q 'new NotificationEngine' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:52:34Z"
+          },
+          {
+            "cmd": "grep -qE \"enum\\(\\[.*'ntfy'\" packages/hub/src/routes/notifications.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:52:34Z"
+          },
+          {
+            "cmd": "grep -q 'attention.awaiting_reply' packages/hub/src/attention/engine.ts packages/hub/src/notifications.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:52:34Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "response-monitoring rec 1 (routes/notifications.ts:35). Events attention.awaiting_reply|awaiting_approval|errored|stalled. One notification per item transition (no repeat while open). ntfy click URL -> /inbox. Keep SSRF guard; add CHQ_NOTIFY_ALLOW_HOSTS allowlist for LAN/tailnet ntfy. No action buttons in this plan."
     },
@@ -539,11 +1008,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:55:21Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/agent/src/__tests__/agent-view.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1035,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m17 passed\u001b[39m\u001b[22m\u001b[90m (17)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:55:21\n\u001b[2m   Duration \u001b[22m 261ms\u001b[2m (transform 78ms, setup 0ms, import 103ms, tests 21ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:55:21Z"
+          },
+          {
+            "cmd": "grep -q 'export async function sendFollowUp' packages/agent/src/agent-view.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:21Z"
+          },
+          {
+            "cmd": "grep -q \"'hub:bg:reply'\" packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:21Z"
+          },
+          {
+            "cmd": "! grep -q 'NOT .claude --resume' packages/agent/src/agent-view.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:21Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "response-monitoring rec 5. execFile, no shell, '--' before text, reject ids starting with '-' (code-review option-injection), text <= 64 KiB. Parse a forked-session note and return forkedSessionId. If session is attached in AttachPool and working, write text+\\r to the PTY instead. Reply agent:bg:replied. Fix the stale comment at agent-view.ts:5-7. RISK: exact CLI behaviour must be confirmed on devbox (claude --version) before coding; record in progress.md."
     },
@@ -574,11 +1078,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:54:04Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/attention-reply.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 845,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:54:03\n\u001b[2m   Duration \u001b[22m 428ms\u001b[2m (transform 109ms, setup 0ms, import 219ms, tests 111ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:54:04Z"
+          },
+          {
+            "cmd": "grep -q '/reply' packages/hub/src/routes/attention.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:54:04Z"
+          },
+          {
+            "cmd": "grep -q \"'agent:bg:replied'\" packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:54:04Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Body {text: 1..65536}. 409 when machine not connected; 422 for sessions that are not agent-view background sessions (interactive terminal sessions are view-only in this plan). Item resolves on agent:bg:replied ok, stays open with error otherwise. Audit row."
     },
@@ -618,11 +1150,60 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:55:06Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'visibilitychange' packages/dashboard/app/composables/useWebSocket.ts",
+            "exit": 0,
+            "duration_ms": 3,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:00Z"
+          },
+          {
+            "cmd": "grep -qE 'subscriptions|pendingSubs' packages/dashboard/app/composables/useWebSocket.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:00Z"
+          },
+          {
+            "cmd": "grep -q 'useDisplay' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:00Z"
+          },
+          {
+            "cmd": "grep -qi 'v-bottom-navigation\\|VBottomNavigation' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:00Z"
+          },
+          {
+            "cmd": "grep -q 'route.query.action' packages/dashboard/app/pages/approvals/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:55:00Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5961,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-28T17:55:06Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "mobile doc quick fixes (layouts/default.vue:10,117). Track subscriptions in a Set, replay on every onopen; queue subscribes sent before open. Drawer: temporary + closed below md; bottom nav (Inbox, Sessions, Approvals, Machines). REST 401 -> redirect to /login. ?action=approve|deny&id= performs the action after a confirm sheet. No dashboard test harness exists: verify is type-check + grep; manual check listed in spec."
     },
@@ -669,11 +1250,67 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:56:35Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"defineStore('attention'\" packages/dashboard/app/stores/attention.ts",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:28Z"
+          },
+          {
+            "cmd": "grep -q '/api/attention' packages/dashboard/app/stores/attention.ts",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:28Z"
+          },
+          {
+            "cmd": "grep -q 'attention:upserted' packages/dashboard/app/stores/attention.ts packages/dashboard/app/layouts/default.vue packages/dashboard/app/pages/inbox/index.vue",
+            "exit": 0,
+            "duration_ms": 7,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:28Z"
+          },
+          {
+            "cmd": "grep -q 'VSkeletonLoader\\|v-skeleton-loader' packages/dashboard/app/pages/inbox/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:28Z"
+          },
+          {
+            "cmd": "! grep -q 'v-html' packages/dashboard/app/pages/inbox/index.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:28Z"
+          },
+          {
+            "cmd": "grep -q '/inbox' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 9,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:28Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6954,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-28T17:56:35Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Tabs: Needs reply, Approvals (links to existing page), Errors/Stalled, Done. Card per item: session name, cwd, machine, age, last assistant message as plain text, reply textarea + Send, Resolve, Open session. Loading/empty/error states per nuxt-patterns rule. WS wiring through a composable call in the layout, not inside the store. Badge = open count."
     },
@@ -705,11 +1342,39 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:56:24Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "pnpm vitest run packages/hub/src/__tests__/dashboard-resize.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1282,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 12:56:23\n\u001b[2m   Duration \u001b[22m 478ms\u001b[2m (transform 102ms, setup 0ms, import 250ms, tests 91ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-28T17:56:24Z"
+          },
+          {
+            "cmd": "grep -q \"'session:resize'\" packages/hub/src/ws/dashboard-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:24Z"
+          },
+          {
+            "cmd": "grep -q \"'hub:session:resize'\" packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:56:24Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "mobile doc terminal item. Clamp cols 20..400, rows 5..200. Agent routes to AttachPool.resize (attach-pool.ts:100) or pool session.resize (session.ts:122). Last writer wins across viewers."
     },
@@ -748,11 +1413,53 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:57:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'session:resize' packages/dashboard/app/composables/useTerminal.ts packages/dashboard/app/components/terminal/TerminalView.vue packages/dashboard/app/pages/sessions/\\[id\\].vue",
+            "exit": 0,
+            "duration_ms": 25,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:57:42Z"
+          },
+          {
+            "cmd": "grep -q 'onData' packages/dashboard/app/composables/useTerminal.ts",
+            "exit": 0,
+            "duration_ms": 12,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:57:42Z"
+          },
+          {
+            "cmd": "grep -q 'visualViewport' packages/dashboard/app/composables/useTerminal.ts packages/dashboard/app/components/terminal/TerminalView.vue",
+            "exit": 0,
+            "duration_ms": 12,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:57:43Z"
+          },
+          {
+            "cmd": "grep -qE 'pointer: coarse|maxTouchPoints' packages/dashboard/app/composables/useTerminal.ts",
+            "exit": 0,
+            "duration_ms": 12,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:57:43Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 7865,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-28T17:57:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "full-review F-2, mobile doc. onData -> existing session input API; debounce resize 150ms; dispose listeners in onUnmounted (xterm rule)."
     },
@@ -785,13 +1492,121 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-28T17:58:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'defineEmits' packages/dashboard/app/components/terminal/TerminalKeyBar.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:58:36Z"
+          },
+          {
+            "cmd": "grep -qF '\\x1b[Z' packages/dashboard/app/components/terminal/TerminalKeyBar.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:58:36Z"
+          },
+          {
+            "cmd": "grep -q 'TerminalKeyBar' packages/dashboard/app/pages/sessions/\\[id\\].vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T17:58:36Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5992,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-28T17:58:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Shown on touch devices / below md only. Buttons >= 44px. Sends escape sequences through the same input path as T-020."
+    },
+    {
+      "id": "T-022",
+      "title": "Spike: asyncRewake hook as a reply path into terminal-started sessions",
+      "role": "infra",
+      "files": [
+        "docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+        "scripts/spikes/asyncrewake/await-reply.sh",
+        "scripts/spikes/asyncrewake/README.md"
+      ],
+      "depends_on": [
+        "T-021"
+      ],
+      "verify": [
+        {
+          "cmd": "test -s docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '^Verdict: (viable|not viable|viable with limits)' docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'claude --version' docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash -n scripts/spikes/asyncrewake/await-reply.sh",
+          "timeout": 10
+        }
+      ],
+      "passes": true,
+      "status": "done",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": {
+        "ts": "2026-11-28T18:10:08Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "test -s docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T18:10:08Z"
+          },
+          {
+            "cmd": "grep -qE '^Verdict: (viable|not viable|viable with limits)' docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T18:10:08Z"
+          },
+          {
+            "cmd": "grep -q 'claude --version' docs/_research/2026-11-28_asyncrewake-reply-spike.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-28T18:10:08Z"
+          },
+          {
+            "cmd": "bash -n scripts/spikes/asyncrewake/await-reply.sh",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-28T18:10:08Z"
+          }
+        ]
+      },
+      "origin": "plan",
+      "notes": "User-requested trial (response-monitoring rec 6). Knowledge task, no product code. On devbox (ssh devbox), in a throwaway dir under ~/Projects/chq-spike with a PROJECT-LOCAL .claude/settings.json (never touch ~/.claude/settings.json or the chq-agent service): register a command hook with asyncRewake on Stop/Notification that blocks on a local fifo or file and exits with reply text. Drive an interactive claude in tmux. Record with evidence: installed claude --version; does an idle session wake; what the model sees (user message vs system reminder) and whether it acts on it; maximum hook timeout observed; behaviour when the user types first (cancellation); stacking of multiple waiters; behaviour across /clear and compaction. Doc: frontmatter like the other research docs, sections Setup, Results (table), Limits, a line 'Verdict: viable|not viable|viable with limits', and a Recommendation for a follow-up plan. Clean up tmux session and spike dir afterwards. If asyncRewake does not exist on the installed version, that is a valid result: Verdict: not viable, with the evidence."
     }
   ]
 }

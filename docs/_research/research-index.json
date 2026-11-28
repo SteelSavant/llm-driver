@@ -271,5 +271,23 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-11-28_full-review.md"
+  },
+  {
+    "slug": "asyncrewake-reply-spike",
+    "title": "Spike: asyncRewake hook as a reply path into terminal-started sessions",
+    "date": "2026-11-28",
+    "tags": [
+      "hooks",
+      "asyncRewake",
+      "spike",
+      "reply",
+      "attention"
+    ],
+    "packages": [
+      "agent",
+      "hub"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-28_asyncrewake-reply-spike.md"
   }
 ]
