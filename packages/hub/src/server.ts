@@ -12,12 +12,13 @@ import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { hookRoutes } from './routes/hooks.js';
-import { createAttentionEngine } from './attention/engine.js';
+import { createAttentionEngine, createAttentionNotifier } from './attention/engine.js';
 import { createAttentionStore } from './attention/store.js';
 import { startAttentionSweeper } from './attention/sweeper.js';
 import { attentionRoutes } from './routes/attention.js';
 import { queueRoutes } from './routes/queues.js';
 import { approvalRoutes } from './routes/approvals.js';
+import { NotificationEngine } from './notifications.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { templateRoutes } from './routes/templates.js';
 import { healthHistoryRoutes } from './routes/health.js';
@@ -273,10 +274,16 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   // REST routes
   await machineRoutes(app, dal);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
+  const attentionNotifications = new NotificationEngine(db, app.log);
   const attentionEngine = createAttentionEngine({
     store: createAttentionStore(db),
     dal,
     broadcast: broadcastToDashboard,
+    notify: createAttentionNotifier({
+      dal,
+      dispatch: (e) => attentionNotifications.dispatch(e),
+      onError: (err) => app.log.error({ err }, 'attention notification failed'),
+    }),
   });
   agentHandler.setAttentionEngine(attentionEngine);
   await hookRoutes(app, dal, attentionEngine);

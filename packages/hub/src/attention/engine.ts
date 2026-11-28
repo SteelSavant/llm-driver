@@ -6,7 +6,9 @@ import type {
   AttentionState,
   AttentionUpsertedMessage,
 } from '@chq/shared';
+import { basename } from 'node:path';
 import type { DAL } from '../dal.js';
+import type { NotificationEvent } from '../notifications.js';
 import type { AttentionStore } from './store.js';
 
 /** A hook-derived event fed to the attention state machine. */
@@ -336,5 +338,65 @@ export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngin
 
       return { transition, upserted, created, resolved };
     },
+  };
+}
+
+const NOTIFY_BODY_MAX = 200;
+
+/**
+ * Notification event type for an attention item, or null when the item
+ * (session simply finished) should not notify.
+ * @param item - the newly created attention item
+ * @returns one of attention.awaiting_reply | awaiting_approval | errored | stalled, or null
+ */
+export function attentionNotificationType(item: AttentionItem): string | null {
+  switch (item.state) {
+    case 'awaiting_reply':
+      return 'attention.awaiting_reply';
+    case 'awaiting_approval':
+      return 'attention.awaiting_approval';
+    case 'errored':
+      return 'attention.errored';
+    case 'stalled':
+      return 'attention.stalled';
+    default:
+      return null;
+  }
+}
+
+export interface AttentionNotifierDeps {
+  dal: Pick<DAL, 'getSession'>;
+  dispatch: (event: NotificationEvent) => Promise<void>;
+  onError?: (err: unknown) => void;
+}
+
+/**
+ * Build the engine's `notify` callback: maps a new item to a notification event
+ * (short summary only, never the full assistant message) and dispatches it.
+ * @param deps - session lookup, dispatcher, optional error sink
+ * @returns callback for `createAttentionEngine({ notify })`
+ */
+export function createAttentionNotifier(
+  deps: AttentionNotifierDeps,
+): (event: AttentionNotifyEvent) => void {
+  return ({ item }: AttentionNotifyEvent): void => {
+    const type = attentionNotificationType(item);
+    if (!type) return;
+    const session = deps.dal.getSession(item.sessionId);
+    const name = session?.display_name || (session?.cwd ? basename(session.cwd) : '') || item.sessionId.slice(0, 8);
+    deps
+      .dispatch({
+        type,
+        sessionId: item.sessionId,
+        machineId: item.machineId,
+        data: {
+          message: truncate(`${name}: ${item.summary}`, NOTIFY_BODY_MAX),
+          sessionName: name,
+          reason: item.reason,
+          attentionId: item.id,
+          clickPath: '/inbox',
+        },
+      })
+      .catch((err: unknown) => deps.onError?.(err));
   };
 }

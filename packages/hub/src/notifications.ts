@@ -15,9 +15,23 @@ export class NotificationEngine {
   private readonly getConfigStmt: Database.Statement<[]>;
   private readonly insertNotificationStmt: Database.Statement<[string, string | null, string, string, string]>;
 
-  constructor(db: Database.Database, logger: FastifyBaseLogger) {
+  /** Hostnames exempt from the SSRF guard (LAN / tailnet ntfy). */
+  private readonly allowHosts: ReadonlySet<string>;
+
+  /**
+   * @param db - hub database
+   * @param logger - pino logger
+   * @param options - `allowHosts` overrides the CHQ_NOTIFY_ALLOW_HOSTS env (comma-separated hostnames)
+   */
+  constructor(
+    db: Database.Database,
+    logger: FastifyBaseLogger,
+    options: { allowHosts?: string[] } = {},
+  ) {
     this.db = db;
     this.logger = logger;
+    const raw = options.allowHosts ?? (process.env.CHQ_NOTIFY_ALLOW_HOSTS ?? '').split(',');
+    this.allowHosts = new Set(raw.map((h) => h.trim().toLowerCase()).filter(Boolean));
     this.getConfigStmt = db.prepare("SELECT * FROM notification_config WHERE id = 'default'");
     this.insertNotificationStmt = db.prepare(
       'INSERT INTO notifications (id, session_id, type, channel, payload, sent_at, delivered) VALUES (?, ?, ?, ?, ?, unixepoch(), 1)',
@@ -57,6 +71,11 @@ export class NotificationEngine {
     try {
       const parsed = new URL(url);
       const host = parsed.hostname.toLowerCase();
+
+      // Operator-allowlisted host (exact match): skips private-range and https checks.
+      if (this.allowHosts.has(host) && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+        return true;
+      }
 
       // Block internal/private IPv4 hostnames and loopback
       const forbiddenHosts = ['localhost', '127.0.0.1', '0.0.0.0', '169.254.169.254'];
@@ -144,6 +163,9 @@ export class NotificationEngine {
     };
     if (tags.length > 0) headers.Tags = tags.join(',');
     if (clickUrl) headers.Click = clickUrl;
+    else if (webhook.clickBaseUrl && typeof event.data.clickPath === 'string') {
+      headers.Click = `${webhook.clickBaseUrl.replace(/\/+$/, '')}${event.data.clickPath}`;
+    }
 
     try {
       const res = await fetch(webhook.url, {
