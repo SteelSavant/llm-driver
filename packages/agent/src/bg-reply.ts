@@ -28,7 +28,11 @@ const PASTE_END = '\x1b[201~';
  * paste so embedded newlines do not submit early; a paste terminator inside the text is stripped.
  */
 export function buildSubmitInput(text: string): string {
-  const body = text.replace(/\r\n?/g, '\n').split(PASTE_END).join('').split(PASTE_START).join('');
+  let body = text.replace(/\r\n?/g, '\n');
+  for (let prev = ''; prev !== body; ) {
+    prev = body;
+    body = body.split(PASTE_END).join('').split(PASTE_START).join('');
+  }
   return body.includes('\n') ? `${PASTE_START}${body}${PASTE_END}\r` : `${body}\r`;
 }
 

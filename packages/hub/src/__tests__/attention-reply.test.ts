@@ -65,7 +65,7 @@ describe('POST /api/attention/:id/reply', () => {
     app = Fastify();
     handler = new AgentHandler(app, dal, db, '/tmp/rec');
     await registerAuth(app, { dashboardToken: 'tok', sessionSecret: SECRET });
-    await attentionRoutes(app, db, engine, { agentHandler: handler, audit });
+    await attentionRoutes(app, db, engine, { agentHandler: handler, audit, broadcast: (m) => sent.push(m) });
     await app.ready();
     cookie = `chq_session=${signSession(SECRET, Date.now() + 100000)}`;
   });
@@ -117,6 +117,23 @@ describe('POST /api/attention/:id/reply', () => {
     };
     expect(row.resolved_at).toBeNull();
     expect(row.error).toMatch(/in time/);
+  });
+
+  it('broadcasts the item with its error on agent failure and on timeout', async () => {
+    connect('m1');
+    const id = openItem(SID);
+    sent.length = 0;
+    await post(id, { text: 'hi' });
+    agentSays({ type: 'agent:bg:replied', sessionId: SID, ok: false, error: 'session gone' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ type: 'attention:upserted', item: { id, error: 'session gone' } });
+
+    sent.length = 0;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await post(id, { text: 'again' });
+    vi.advanceTimersByTime(60_001);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ type: 'attention:upserted', item: { id, error: expect.stringMatching(/in time/) } });
   });
 
   it('409 when machine not connected', async () => {

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
-import { attentionItemSchema, type AttentionItem } from '@chq/shared';
+import { attentionItemSchema, type AttentionItem, type AttentionUpsertedMessage } from '@chq/shared';
 import type { AttentionEngine } from '../attention/engine.js';
 import type { AuditLogger } from '../audit-log.js';
 import type { AgentHandler } from '../ws/agent-handler.js';
@@ -14,6 +14,8 @@ const replyBodySchema = z.object({ text: z.string().min(1).max(65536) });
 export interface AttentionReplyDeps {
   agentHandler: AgentHandler;
   audit: AuditLogger;
+  /** Sends a message to every open dashboard (the engine exposes no re-broadcast of an existing item). */
+  broadcast: (msg: AttentionUpsertedMessage) => void;
 }
 
 const listQuerySchema = z.object({
@@ -147,7 +149,7 @@ export async function attentionRoutes(
   });
 
   if (!replyDeps) return;
-  const { agentHandler, audit } = replyDeps;
+  const { agentHandler, audit, broadcast } = replyDeps;
   const replyItemStmt = db.prepare(
     `SELECT a.session_id, a.machine_id, a.resolved_at, s.source AS s_source, s.attachable AS s_attachable
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id WHERE a.id = ?`,
@@ -155,6 +157,32 @@ export async function attentionRoutes(
   const setErrorStmt = db.prepare(
     'UPDATE attention_items SET error = ? WHERE id = ? AND resolved_at IS NULL',
   );
+  const itemRowStmt = db.prepare('SELECT * FROM attention_items WHERE id = ?');
+  /** Records a failed reply on the open item and tells open dashboards. */
+  const failReply = (itemId: string, error: string): void => {
+    if (setErrorStmt.run(error, itemId).changes === 0) return;
+    const row = itemRowStmt.get(itemId) as AttentionJoinRow | undefined;
+    if (!row) return;
+    broadcast({
+      type: 'attention:upserted',
+      item: attentionItemSchema.parse({
+        id: row.id,
+        sessionId: row.session_id,
+        machineId: row.machine_id,
+        state: row.state,
+        reason: row.reason,
+        summary: row.summary,
+        lastAssistantMessage: row.last_assistant_message ?? undefined,
+        notificationType: row.notification_type ?? undefined,
+        waitingFor: row.waiting_for,
+        error: row.error ?? undefined,
+        autoContinueCount: row.auto_continue_count,
+        createdAt: row.created_at,
+        resolvedAt: row.resolved_at ?? undefined,
+        resolution: row.resolution ?? undefined,
+      }),
+    });
+  };
   /** Pending reply per sessionId (the protocol carries no requestId). */
   const pending = new Map<string, { itemId: string; machineId: string; timer: ReturnType<typeof setTimeout> }>();
 
@@ -170,7 +198,7 @@ export async function attentionRoutes(
         app.log.info({ sessionId: msg.sessionId, forkedSessionId: msg.forkedSessionId }, 'Reply forked session');
       }
     } else {
-      setErrorStmt.run(msg.error ?? 'Agent failed to deliver reply', entry.itemId);
+      failReply(entry.itemId, msg.error ?? 'Agent failed to deliver reply');
     }
     audit.append({
       action: 'attention.reply_result',
@@ -219,7 +247,7 @@ export async function attentionRoutes(
     const timer = setTimeout(() => {
       if (pending.get(row.session_id)?.itemId !== id) return;
       pending.delete(row.session_id);
-      setErrorStmt.run('Agent did not confirm the reply in time', id);
+      failReply(id, 'Agent did not confirm the reply in time');
       app.log.warn({ sessionId: row.session_id, itemId: id }, 'Reply timed out');
     }, REPLY_TIMEOUT_MS);
     timer.unref();

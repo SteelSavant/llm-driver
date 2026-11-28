@@ -58,6 +58,10 @@ describe('buildSubmitInput', () => {
     expect(buildSubmitInput('a\r\nb')).toBe('\x1b[200~a\nb\x1b[201~\r');
     expect(buildSubmitInput('a\nb\x1b[201~c')).toBe('\x1b[200~a\nbc\x1b[201~\r');
   });
+  it('strips nested paste markers until none survive', () => {
+    expect(buildSubmitInput('a\nb\x1b[2\x1b[201~01~c')).toBe('\x1b[200~a\nbc\x1b[201~\r');
+    expect(buildSubmitInput('a\nb\x1b[20\x1b[200~0~c')).toBe('\x1b[200~a\nbc\x1b[201~\r');
+  });
 });
 
 describe('BgReplier', () => {
