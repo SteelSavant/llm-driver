@@ -43,7 +43,7 @@ describe('attention sweeper and agent-view sync', () => {
   };
   const view = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
     sessionId: SID,
-    kind: 'bg',
+    kind: 'background',
     status: 'running',
     cwd: '/tmp',
     startedAt: Date.now(),
@@ -179,6 +179,18 @@ describe('attention sweeper and agent-view sync', () => {
     expect(open[0]).toMatchObject({ reason: 'stall', state: 'stalled' });
     expect(broadcasts.some((m) => m.type === 'attention:upserted' && m.item.reason === 'stall')).toBe(true);
     expect(sweepAttention({ db, engine }, t0 + 1200)).toEqual([]);
+  });
+
+  it('stalls a working session after repeated unchanged snapshots', () => {
+    snapshot([view({ state: 'working' })]);
+    const t0 = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < 125; i++) {
+      vi.advanceTimersByTime(5000);
+      snapshot([view({ state: 'working' })]);
+    }
+    const now = Math.floor(Date.now() / 1000);
+    expect(now - t0).toBeGreaterThanOrEqual(600);
+    expect(sweepAttention({ db, engine }, now)).toEqual([SID]);
   });
 
   it('sweeper stalls working sessions on an offline machine', () => {

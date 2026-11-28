@@ -87,7 +87,16 @@ export function createDAL(db: Database.Database) {
       display_name = excluded.display_name,
       agent_status = excluded.agent_status,
       attachable = excluded.attachable,
-      last_activity_at = excluded.last_activity_at
+      last_activity_at = CASE
+        WHEN sessions.status IS NOT 'running'
+          OR sessions.agent_status IS NOT excluded.agent_status
+          OR sessions.display_name IS NOT excluded.display_name
+          OR sessions.attachable IS NOT excluded.attachable
+          OR sessions.cwd IS NOT excluded.cwd
+          OR sessions.kind IS NOT excluded.kind
+        THEN excluded.last_activity_at
+        ELSE sessions.last_activity_at
+      END
     WHERE sessions.source = 'agent_view'
   `);
   const listRunningAgentViewStmt = db.prepare(

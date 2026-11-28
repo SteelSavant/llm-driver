@@ -1,3 +1,4 @@
+import type { FastifyBaseLogger } from 'fastify';
 import type Database from 'better-sqlite3';
 import type { AttentionEngine } from './engine.js';
 
@@ -11,6 +12,8 @@ export interface AttentionSweeperDeps {
   intervalMs?: number;
   /** Inactivity threshold in seconds; defaults to 600 (10 min). */
   stallAfterSeconds?: number;
+  /** pino-compatible logger for sweep errors. */
+  logger?: Pick<FastifyBaseLogger, 'error'>;
 }
 
 interface WorkingRow {
@@ -59,7 +62,11 @@ export function sweepAttention(
  */
 export function startAttentionSweeper(deps: AttentionSweeperDeps): () => void {
   const timer = setInterval(() => {
-    sweepAttention(deps);
+    try {
+      sweepAttention(deps);
+    } catch (err) {
+      deps.logger?.error({ err }, 'attention sweep failed');
+    }
   }, deps.intervalMs ?? SWEEP_INTERVAL_MS);
   timer.unref();
   return () => clearInterval(timer);
