@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type Database from 'better-sqlite3';
+import { ATTENTION_EVENT_TYPES } from '../notifications.js';
 
 export async function notificationRoutes(app: FastifyInstance, db: Database.Database): Promise<void> {
   const getNotificationConfigStmt = db.prepare("SELECT * FROM notification_config WHERE id = 'default'");
@@ -20,7 +21,7 @@ export async function notificationRoutes(app: FastifyInstance, db: Database.Data
   app.get('/api/notifications/config', async () => {
     const config = getNotificationConfigStmt.get();
     if (!config) {
-      return { id: 'default', webhooks: '[]', events: '["session_completed","session_failed"]', enabled: 1 };
+      return { id: 'default', webhooks: '[]', events: JSON.stringify(['session_completed', 'session_failed', ...ATTENTION_EVENT_TYPES]), enabled: 1 };
     }
     return config;
   });

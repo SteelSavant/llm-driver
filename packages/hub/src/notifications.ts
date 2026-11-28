@@ -9,6 +9,25 @@ export interface NotificationEvent {
   data: Record<string, unknown>;
 }
 
+export const ATTENTION_EVENT_TYPES = [
+  'attention.awaiting_reply',
+  'attention.awaiting_approval',
+  'attention.errored',
+  'attention.stalled',
+] as const;
+
+/** Saving `attention.off` in the events list opts out of the attention defaults. */
+export const ATTENTION_OPT_OUT = 'attention.off';
+
+/**
+ * Events actually enabled for a saved list: configs that predate attention types
+ * (no `attention.*` entry) get the four attention types; `attention.off` opts out.
+ */
+export function effectiveEvents(saved: string[]): string[] {
+  if (saved.some((e) => e.startsWith('attention.'))) return saved;
+  return [...saved, ...ATTENTION_EVENT_TYPES];
+}
+
 export class NotificationEngine {
   private readonly db: Database.Database;
   private readonly logger: FastifyBaseLogger;
@@ -45,7 +64,7 @@ export class NotificationEngine {
 
     let enabledEvents: string[] = [];
     try { enabledEvents = JSON.parse((config.events as string) || '[]') as string[]; } catch { return; }
-    if (!enabledEvents.includes(event.type)) return;
+    if (!effectiveEvents(enabledEvents).includes(event.type)) return;
 
     let webhooks: WebhookConfig[] = [];
     try { webhooks = config.webhooks ? (JSON.parse(config.webhooks as string) as WebhookConfig[]) : []; } catch { return; }
@@ -162,9 +181,10 @@ export class NotificationEngine {
       Priority: String(priority),
     };
     if (tags.length > 0) headers.Tags = tags.join(',');
+    const clickBase = webhook.clickBaseUrl || process.env.CHQ_PUBLIC_URL;
     if (clickUrl) headers.Click = clickUrl;
-    else if (webhook.clickBaseUrl && typeof event.data.clickPath === 'string') {
-      headers.Click = `${webhook.clickBaseUrl.replace(/\/+$/, '')}${event.data.clickPath}`;
+    else if (clickBase && typeof event.data.clickPath === 'string') {
+      headers.Click = `${clickBase.replace(/\/+$/, '')}${event.data.clickPath}`;
     }
 
     try {

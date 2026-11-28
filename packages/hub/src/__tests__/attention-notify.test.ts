@@ -132,4 +132,44 @@ describe('attention -> ntfy notifications', () => {
     await settle();
     expect(received).toHaveLength(0);
   });
+
+  it('default config GET lists the attention events', async () => {
+    await build(['127.0.0.1']);
+    const res = await app.inject({ method: 'GET', url: '/api/notifications/config' });
+    const events = JSON.parse((res.json() as { events: string }).events) as string[];
+    expect(events).toEqual(expect.arrayContaining(['attention.awaiting_reply', 'attention.stalled']));
+  });
+
+  it('legacy saved config without attention types still notifies', async () => {
+    await build(['127.0.0.1']);
+    await put(['session_completed', 'session_failed']);
+    await post('stop', { last_assistant_message: 'Proceed?' });
+    await settle();
+    expect(received).toHaveLength(1);
+  });
+
+  it('attention.off opts out; explicit attention list is honoured exactly', async () => {
+    await build(['127.0.0.1']);
+    await put(['session_failed', 'attention.off']);
+    await post('stop', { last_assistant_message: 'Proceed?' });
+    await settle();
+    expect(received).toHaveLength(0);
+    await put(['attention.errored']);
+    await post('stop', { last_assistant_message: 'Another question?' });
+    await settle();
+    expect(received).toHaveLength(0);
+  });
+
+  it('falls back to CHQ_PUBLIC_URL for the Click header', async () => {
+    vi.stubEnv('CHQ_PUBLIC_URL', 'https://public.example/');
+    await build(['127.0.0.1']);
+    await app.inject({
+      method: 'PUT',
+      url: '/api/notifications/config',
+      payload: { webhooks: [{ url: ntfyUrl, format: 'ntfy' }], events: ['attention.awaiting_reply'], enabled: true },
+    });
+    await post('stop', { last_assistant_message: 'Proceed?' });
+    await settle();
+    expect(received[0]!.headers.click).toBe('https://public.example/inbox');
+  });
 });
