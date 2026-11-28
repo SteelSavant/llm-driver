@@ -15,6 +15,9 @@ const EVENTS = [
   'SubagentStop',
   'PreCompact',
   'PermissionRequest',
+  'StopFailure',
+  'SessionEnd',
+  'UserPromptSubmit',
 ];
 
 interface Entry {
@@ -54,7 +57,7 @@ afterEach(() => {
 });
 
 describe('writeHooksConfig', () => {
-  it('creates a fresh file with all 9 events and env-reference headers', () => {
+  it('creates a fresh file with all 12 events and env-reference headers', () => {
     process.env.CHQ_HOOK_TOKEN = 'super-secret-literal';
     try {
       writeHooksConfig(HUB, opts());
@@ -91,7 +94,8 @@ describe('writeHooksConfig', () => {
     expect(s.hooks?.PreToolUse).toHaveLength(2);
     expect(s.hooks?.Stop?.[0]).toEqual(otherHttp);
     expect(s.hooks?.Stop).toHaveLength(2);
-    expect(s.hooks?.UserPromptSubmit).toEqual([userHook]);
+    expect(s.hooks?.UserPromptSubmit?.[0]).toEqual(userHook);
+    expect(s.hooks?.UserPromptSubmit).toHaveLength(2);
   });
 
   it('is idempotent', () => {

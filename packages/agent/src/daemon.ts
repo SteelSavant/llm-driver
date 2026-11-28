@@ -56,7 +56,6 @@ export class Daemon {
   private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
   private bgSyncInFlight = false;
   private lastListErrorAt = 0;
-  private warnedNoProjectRoot = false;
   private running = false;
 
   constructor(config: AgentConfig) {
@@ -560,6 +559,8 @@ export class Daemon {
         pid: s.pid,
         // Best guess: agent view attaches background sessions; interactive ones may not be attachable.
         attachable: s.kind !== 'interactive',
+        state: s.state ?? undefined,
+        waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
       }));
       this.wsClient.send({
         type: 'agent:bgsessions',
@@ -589,14 +590,10 @@ export class Daemon {
 
   private async handleBgStart(msg: { requestId: string; prompt: string; cwd: string }): Promise<void> {
     const root = this.config.defaultCwd;
-    if (root) {
-      if (!isWithinRoot(root, msg.cwd)) {
-        this.sendBgError('start', 'cwd is outside the allowed project root', { requestId: msg.requestId });
-        return;
-      }
-    } else if (!this.warnedNoProjectRoot) {
-      this.warnedNoProjectRoot = true;
-      log.warn('defaultCwd not set: hub:bg:start accepts any absolute cwd');
+    if (!root || !isWithinRoot(root, msg.cwd)) {
+      log.warn({ requestId: msg.requestId, hasRoot: Boolean(root) }, 'Background start rejected: cwd outside project root');
+      this.sendBgError('start', 'cwd is outside the allowed project root', { requestId: msg.requestId });
+      return;
     }
     try {
       const res = await startBackgroundSession({

@@ -200,7 +200,8 @@ export const agentViewSessionSchema = z.object({
   startedAt: z.number(),
   pid: z.number().int().optional(),
   attachable: z.boolean().optional(),
-  state: attentionStateSchema.optional(),
+  // Claude's own agent-view state string (done/blocked/failed/working/...); unknown values must not fail parsing.
+  state: z.string().optional(),
   waitingFor: z.string().nullable().optional(),
 });
 export type AgentViewSessionInfo = z.infer<typeof agentViewSessionSchema>;

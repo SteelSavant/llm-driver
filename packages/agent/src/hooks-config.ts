@@ -43,6 +43,9 @@ const EVENTS: ReadonlyArray<readonly [string, string, number]> = [
   ['SubagentStart', 'subagent-start', 10],
   ['SubagentStop', 'subagent-stop', 10],
   ['PreCompact', 'pre-compact', 10],
+  ['StopFailure', 'stop-failure', 10],
+  ['SessionEnd', 'session-end', 10],
+  ['UserPromptSubmit', 'user-prompt-submit', 10],
   // Must exceed the hub's max permission wait (290s).
   ['PermissionRequest', 'permission-request', 300],
 ];

@@ -45,7 +45,8 @@ describe('attention protocol', () => {
     const base = { sessionId: uuid, kind: 'bg', status: 'running', cwd: '/x', startedAt: 1 };
     expect(agentViewSessionSchema.safeParse(base).success).toBe(true);
     expect(agentViewSessionSchema.safeParse({ ...base, state: 'working', waitingFor: null }).success).toBe(true);
-    expect(agentViewSessionSchema.safeParse({ ...base, state: 'nope' }).success).toBe(false);
+    expect(agentViewSessionSchema.safeParse({ ...base, state: 'blocked' }).success).toBe(true);
+    expect(agentViewSessionSchema.safeParse({ ...base, state: 5 }).success).toBe(false);
   });
 
   it('hub:bg:reply enforces 64KiB limit', () => {
