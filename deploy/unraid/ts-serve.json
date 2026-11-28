@@ -1,0 +1,20 @@
+{
+  "$comment": "Tailscale Serve config for the Unraid stack. Terminates HTTPS at :443 with an auto-provisioned cert and proxies to the hub on 127.0.0.1:7700 (shared network namespace). Funnel stays disabled. Mounted by docker-compose.yml to /config/serve.json.",
+  "TCP": {
+    "443": {
+      "HTTPS": true
+    }
+  },
+  "Web": {
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:7700"
+        }
+      }
+    }
+  },
+  "AllowFunnel": {
+    "${TS_CERT_DOMAIN}:443": false
+  }
+}

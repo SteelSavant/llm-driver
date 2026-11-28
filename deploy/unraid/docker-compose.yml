@@ -1,0 +1,97 @@
+# claudeHQ hub on Unraid (Compose Manager plugin, Docker Compose v5).
+#
+# Deploy:
+#   1. git clone the claudeHQ repo to CHQ_SRC_DIR (default /mnt/user/appdata/claudehq/src).
+#   2. cp .env.example .env  (next to this file), then fill in every secret
+#      (`openssl rand -hex 32`) and TS_AUTHKEY.
+#   3. docker compose up -d --build
+#
+# Access: https://claudehq.<tailnet>.ts.net (Tailscale Serve, tailnet-only) and
+# via the SWAG reverse proxy at claudehq.levz.com. Tailscale Funnel stays
+# DISABLED (see ts-serve.json); do not expose the hub to the internet.
+#
+# Hub only: no Docker socket mount, no privileged, container/GitHub/jobs/scheduler
+# features off. Backups: no Litestream; the nightly appdata backup (ZFS
+# snapshot + rsync of /mnt/user/appdata) covers /mnt/user/appdata/claudehq.
+#
+# read_only root fs is NOT enabled: Dockerfile.hub does not prove the hub
+# writes only under /app/data (it runs as root with a writable image layer).
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: claudehq-tailscale
+    hostname: claudehq
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_EXTRA_ARGS=--advertise-tags=tag:claudehq
+      - TS_USERSPACE=false
+    # The hub shares this container's network namespace, so its listener is
+    # published here. Two LAN clients need plain HTTP to the hub on :7700:
+    # the SWAG proxy (claudehq.levz.com) and the devbox agent
+    # (ws://10.10.50.220:7700/ws/agent).
+    ports:
+      - "7700:7700"
+    volumes:
+      - /mnt/user/appdata/claudehq/tailscale:/var/lib/tailscale
+      - ./ts-serve.json:/config/serve.json:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "tailscale", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  hub:
+    # No registry image exists; build from the checkout on the host.
+    build:
+      context: ${CHQ_SRC_DIR}
+      dockerfile: Dockerfile.hub
+    image: chq-hub:local
+    container_name: claudehq-hub
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_healthy
+    environment:
+      - CHQ_HUB_PORT=7700
+      - CHQ_HUB_HOST=0.0.0.0
+      - CHQ_HUB_DATABASE_PATH=/app/data/db/chq.db
+      - CHQ_HUB_RECORDINGS_PATH=/app/data/recordings
+      - CHQ_HUB_DASHBOARD_STATIC_PATH=/app/dashboard-static
+      - CHQ_HUB_FEATURES_CONTAINERS=false
+      - CHQ_HUB_FEATURES_GITHUB=false
+      - CHQ_HUB_FEATURES_JOBS=false
+      - CHQ_HUB_FEATURES_SCHEDULER=false
+      # Compose refuses to start if any secret is unset.
+      - CHQ_DASHBOARD_TOKEN=${CHQ_DASHBOARD_TOKEN:?set in .env}
+      - CHQ_AGENT_TOKEN=${CHQ_AGENT_TOKEN:?set in .env}
+      - CHQ_HOOK_TOKEN=${CHQ_HOOK_TOKEN:?set in .env}
+      - CHQ_SESSION_SECRET=${CHQ_SESSION_SECRET:?set in .env}
+      - CHQ_APPROVAL_WAIT_SECONDS=${CHQ_APPROVAL_WAIT_SECONDS:-240}
+    volumes:
+      - /mnt/user/appdata/claudehq/data:/app/data
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
