@@ -89,6 +89,13 @@ const AGENT_VIEW_WAIT_REASONS: readonly AttentionReason[] = [
   'permission_prompt',
   'stall',
 ];
+/** Reasons that mean "Claude is waiting for a reply"; hook and agent-view reports of one wait share one item. */
+const REPLY_REASONS: readonly AttentionReason[] = [
+  'stop_question',
+  'idle_prompt',
+  'waiting_for',
+  'agent_needs_input',
+];
 const SUMMARY_MAX = 300;
 const MESSAGE_MAX = 8000;
 
@@ -281,12 +288,29 @@ export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngin
       let upserted: AttentionItem | null = null;
       let created = false;
       if (transition.item && session) {
+        let spec = transition.item;
+        // One wait, one item: fold a reply-type report into an already-open item of the same group.
+        const twin = REPLY_REASONS.includes(spec.reason)
+          ? store
+              .listOpenBySession(sessionId)
+              .find((o) => o.reason !== spec.reason && REPLY_REASONS.includes(o.reason))
+          : undefined;
+        if (twin) {
+          spec = {
+            reason: twin.reason,
+            summary: event.kind === 'agent_view' ? twin.summary : spec.summary,
+            lastAssistantMessage: spec.lastAssistantMessage ?? twin.lastAssistantMessage,
+            notificationType: spec.notificationType ?? twin.notificationType,
+            error: spec.error ?? twin.error,
+            waitingFor: spec.waitingFor ?? twin.waitingFor ?? undefined,
+          };
+        }
         const result = store.upsert({
           sessionId,
           machineId: session.machine_id,
           state: transition.state ?? 'working',
           now: at,
-          ...transition.item,
+          ...spec,
         });
         upserted = result.item;
         created = result.created;

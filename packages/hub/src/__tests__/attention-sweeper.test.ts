@@ -121,6 +121,47 @@ describe('attention sweeper and agent-view sync', () => {
     expect(store.listOpenBySession(SID)).toHaveLength(0);
   });
 
+  it('hook idle_prompt then agent-view wait: one item (filled with waitingFor), one notification', () => {
+    seedSession();
+    engine.apply({ sessionId: SID, event: { kind: 'notification', notificationType: 'idle_prompt', message: 'Need input' } });
+    snapshot([view({ state: 'blocked', waitingFor: 'your answer' })]);
+
+    const open = store.listOpenBySession(SID);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ reason: 'idle_prompt', waitingFor: 'your answer', notificationType: 'idle_prompt' });
+    expect(notified).toHaveLength(1);
+  });
+
+  it('agent-view wait then hook stop_question: one item updated by the hook, one notification', () => {
+    snapshot([view({ state: 'blocked', waitingFor: 'your answer' })]);
+    engine.apply({ sessionId: SID, event: { kind: 'stop', lastAssistantMessage: 'Which one?' } });
+
+    const open = store.listOpenBySession(SID);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({
+      reason: 'waiting_for',
+      summary: 'Which one?',
+      waitingFor: 'your answer',
+      lastAssistantMessage: 'Which one?',
+    });
+    expect(notified).toHaveLength(1);
+  });
+
+  it('approval group: hook permission_prompt then agent-view approval wait, and the reverse, stay one item', () => {
+    seedSession();
+    engine.apply({ sessionId: SID, event: { kind: 'notification', notificationType: 'permission_prompt' } });
+    snapshot([view({ state: 'blocked', waitingFor: 'approval of Bash' })]);
+    expect(store.listOpenBySession(SID)).toHaveLength(1);
+    expect(notified).toHaveLength(1);
+
+    store.resolveAllForSession(SID, 'dismissed');
+    notified.length = 0;
+    snapshot([view({ state: 'blocked', waitingFor: 'approval of Edit' })]);
+    engine.apply({ sessionId: SID, event: { kind: 'notification', notificationType: 'permission_prompt' } });
+    expect(store.listOpenBySession(SID)).toHaveLength(1);
+    expect(notified).toHaveLength(1);
+  });
+
   function seedSession(): string {
     snapshot([view({ state: 'working' })]);
     return SID;
