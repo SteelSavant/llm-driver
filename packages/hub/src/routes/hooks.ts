@@ -2,6 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { DAL } from '../dal.js';
 import { verifyToken } from '../auth.js';
+import {
+  notificationHookSchema,
+  sessionEndHookSchema,
+  stopFailureHookSchema,
+  stopHookSchema,
+  userPromptSubmitHookSchema,
+} from '@chq/shared';
+import type { AttentionEngine, AttentionEvent } from '../attention/engine.js';
 
 const hookBodySchema = z.object({
   session_id: z.string().uuid(),
@@ -23,7 +31,11 @@ function checkHookToken(req: { headers: Record<string, string | string[] | undef
 
 const MACHINE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
-export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> {
+export async function hookRoutes(
+  app: FastifyInstance,
+  dal: DAL,
+  attention?: AttentionEngine,
+): Promise<void> {
   // Claude Code HTTP hooks POST JSON payloads to these endpoints
 
   /** Store a hook event, registering the session first so session_events' FK holds. */
@@ -40,23 +52,82 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
     dal.insertSessionEvent(sessionId, eventType, JSON.stringify(payload));
   };
 
+  /** Validate the body with `schema`; replies 400 and returns undefined when it does not match. */
+  const parseBody = <S extends z.ZodTypeAny>(
+    schema: S,
+    req: { body: unknown },
+    reply: { code: (n: number) => { send: (o: unknown) => unknown } },
+  ): z.infer<S> | undefined => {
+    const parsed = schema.safeParse(req.body);
+    if (parsed.success) return parsed.data as z.infer<S>;
+    reply.code(400).send({ error: 'Invalid hook payload' });
+    return undefined;
+  };
+
+  /** Record the event, then drive the attention state machine when an engine is wired. */
+  const handle = (
+    req: { headers: Record<string, string | string[] | undefined> },
+    payload: z.infer<typeof hookBodySchema>,
+    eventType: string,
+    event: AttentionEvent | null,
+  ): void => {
+    recordEvent(req, payload.session_id, eventType, payload);
+    if (event && attention) attention.apply({ sessionId: payload.session_id, event });
+  };
+
   app.post('/hooks/stop', async (req, reply) => {
     if (!checkHookToken(req, reply)) return;
-    const payload = hookBodySchema.parse(req.body);
-    const { session_id: sessionId } = payload;
+    const payload = parseBody(stopHookSchema, req, reply);
+    if (!payload) return;
 
-    recordEvent(req, sessionId, 'stop', payload);
-    app.log.info({ sessionId }, 'Stop hook received');
+    handle(req, payload, 'stop', { kind: 'stop', lastAssistantMessage: payload.last_assistant_message });
+    app.log.info({ sessionId: payload.session_id }, 'Stop hook received');
+
+    return { status: 'ok' };
+  });
+
+  app.post('/hooks/stop-failure', async (req, reply) => {
+    if (!checkHookToken(req, reply)) return;
+    const payload = parseBody(stopFailureHookSchema, req, reply);
+    if (!payload) return;
+
+    handle(req, payload, 'stop_failure', {
+      kind: 'stop_failure',
+      error: payload.error,
+      lastAssistantMessage: payload.last_assistant_message,
+    });
+    app.log.info({ sessionId: payload.session_id }, 'StopFailure hook received');
+
+    return { status: 'ok' };
+  });
+
+  app.post('/hooks/user-prompt-submit', async (req, reply) => {
+    if (!checkHookToken(req, reply)) return;
+    const payload = parseBody(userPromptSubmitHookSchema, req, reply);
+    if (!payload) return;
+
+    handle(req, payload, 'user_prompt_submit', { kind: 'user_prompt' });
+
+    return { status: 'ok' };
+  });
+
+  app.post('/hooks/session-end', async (req, reply) => {
+    if (!checkHookToken(req, reply)) return;
+    const payload = parseBody(sessionEndHookSchema, req, reply);
+    if (!payload) return;
+
+    handle(req, payload, 'session_end', { kind: 'session_end' });
+    app.log.info({ sessionId: payload.session_id, reason: payload.reason }, 'SessionEnd hook received');
 
     return { status: 'ok' };
   });
 
   app.post('/hooks/pre-tool-use', async (req, reply) => {
     if (!checkHookToken(req, reply)) return;
-    const payload = hookBodySchema.parse(req.body);
-    const { session_id: sessionId } = payload;
+    const payload = parseBody(hookBodySchema, req, reply);
+    if (!payload) return;
 
-    recordEvent(req, sessionId, 'pre_tool_use', payload);
+    handle(req, payload, 'pre_tool_use', { kind: 'pre_tool' });
 
     // For now, always allow — approval system comes in EPIC-016
     return { status: 'ok' };
@@ -64,10 +135,10 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
 
   app.post('/hooks/post-tool-use', async (req, reply) => {
     if (!checkHookToken(req, reply)) return;
-    const payload = hookBodySchema.parse(req.body);
-    const { session_id: sessionId } = payload;
+    const payload = parseBody(hookBodySchema, req, reply);
+    if (!payload) return;
 
-    recordEvent(req, sessionId, 'post_tool_use', payload);
+    handle(req, payload, 'post_tool_use', { kind: 'post_tool' });
 
     return { status: 'ok' };
   });
@@ -95,11 +166,23 @@ export async function hookRoutes(app: FastifyInstance, dal: DAL): Promise<void> 
 
   app.post('/hooks/notification', async (req, reply) => {
     if (!checkHookToken(req, reply)) return;
-    const payload = hookBodySchema.parse(req.body);
-    const { session_id: sessionId } = payload;
+    const payload = parseBody(hookBodySchema, req, reply);
+    if (!payload) return;
 
-    recordEvent(req, sessionId, 'notification', payload);
-    app.log.info({ sessionId, payload }, 'Notification hook received');
+    // A payload without notification_type is recorded but drives no transition.
+    const typed = notificationHookSchema.safeParse(payload);
+    handle(
+      req,
+      payload,
+      'notification',
+      typed.success
+        ? { kind: 'notification', notificationType: typed.data.notification_type, message: typed.data.message }
+        : null,
+    );
+    app.log.info(
+      { sessionId: payload.session_id, notificationType: typed.success ? typed.data.notification_type : undefined },
+      'Notification hook received',
+    );
 
     return { status: 'ok' };
   });

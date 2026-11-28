@@ -1,0 +1,252 @@
+import type {
+  AttentionItem,
+  AttentionReason,
+  AttentionResolution,
+  AttentionResolvedMessage,
+  AttentionState,
+  AttentionUpsertedMessage,
+} from '@chq/shared';
+import type { DAL } from '../dal.js';
+import type { AttentionStore } from './store.js';
+
+/** A hook-derived event fed to the attention state machine. */
+export type AttentionEvent =
+  | { kind: 'stop'; lastAssistantMessage?: string }
+  | { kind: 'notification'; notificationType: string; message?: string }
+  | { kind: 'pre_tool' }
+  | { kind: 'post_tool' }
+  | { kind: 'user_prompt' }
+  | { kind: 'stop_failure'; error: string; lastAssistantMessage?: string }
+  | { kind: 'session_end' };
+
+/** The item an event wants open for its session, if any. */
+export interface AttentionItemSpec {
+  reason: AttentionReason;
+  summary: string;
+  lastAssistantMessage?: string;
+  notificationType?: string;
+  error?: string;
+}
+
+/** Pure result of a transition; `apply()` turns it into store writes. */
+export interface AttentionTransition {
+  /** New session attention state; null leaves it unchanged. */
+  state: AttentionState | null;
+  /** Item to upsert, if the event opens one. */
+  item: AttentionItemSpec | null;
+  /** Resolution for the session's open items (see `resolveReasons`); null resolves nothing. */
+  resolution: AttentionResolution | null;
+  /** Restrict `resolution` to items whose reason is in this list; undefined = all open items. */
+  resolveReasons?: readonly AttentionReason[];
+  /** Reasons to keep open even when `resolveReasons` is undefined. */
+  keepReasons?: readonly AttentionReason[];
+  /** True when the underlying session should be marked completed. */
+  completeSession: boolean;
+}
+
+export type AttentionMessage = AttentionUpsertedMessage | AttentionResolvedMessage;
+
+/** Emitted once when an item is newly created (not on repeat upserts). */
+export interface AttentionNotifyEvent {
+  item: AttentionItem;
+}
+
+export interface AttentionEngineDeps {
+  store: AttentionStore;
+  dal: Pick<DAL, 'getSession' | 'updateSessionStatus'>;
+  /** Sends `attention:upserted` / `attention:resolved` to dashboards. */
+  broadcast: (msg: AttentionMessage) => void;
+  /** Optional hook for notifications; defaults to a no-op. */
+  notify?: (event: AttentionNotifyEvent) => void;
+}
+
+export interface AttentionApplyInput {
+  sessionId: string;
+  event: AttentionEvent;
+  /** Epoch seconds; defaults to now. */
+  now?: number;
+}
+
+export interface AttentionApplyResult {
+  transition: AttentionTransition;
+  upserted: AttentionItem | null;
+  created: boolean;
+  resolved: AttentionItem[];
+}
+
+export interface AttentionEngine {
+  apply(input: AttentionApplyInput): AttentionApplyResult;
+}
+
+const SUMMARY_MAX = 300;
+const MESSAGE_MAX = 8000;
+
+function truncate(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/** True when the message's final sentence is a question (ignores trailing quotes, brackets, markdown). */
+export function endsWithQuestion(message: string | undefined): boolean {
+  if (!message) return false;
+  return /\?[\s"'`)\]}*_>.]*$/.test(message.trimEnd());
+}
+
+function summarize(message: string | undefined, fallback: string, fromEnd: boolean): string {
+  const paragraphs = (message ?? '')
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (paragraphs.length === 0) return fallback;
+  const para = fromEnd ? paragraphs[paragraphs.length - 1]! : paragraphs[0]!;
+  return truncate(para.replace(/\s+/g, ' '), SUMMARY_MAX);
+}
+
+/**
+ * Pure state-machine transition for one hook event.
+ * @param event - the hook event
+ * @returns the state to set, the item to open, and which open items to resolve
+ */
+export function nextAttentionState(event: AttentionEvent): AttentionTransition {
+  switch (event.kind) {
+    case 'stop': {
+      const message = event.lastAssistantMessage;
+      const lastAssistantMessage = message ? truncate(message, MESSAGE_MAX) : undefined;
+      if (endsWithQuestion(message)) {
+        return {
+          state: 'awaiting_reply',
+          item: {
+            reason: 'stop_question',
+            summary: summarize(message, 'Claude asked a question', true),
+            lastAssistantMessage,
+          },
+          resolution: 'superseded',
+          resolveReasons: ['stop_done'],
+          completeSession: false,
+        };
+      }
+      return {
+        state: 'idle_done',
+        item: {
+          reason: 'stop_done',
+          summary: summarize(message, 'Claude finished', false),
+          lastAssistantMessage,
+        },
+        resolution: 'superseded',
+        resolveReasons: ['stop_question'],
+        completeSession: false,
+      };
+    }
+    case 'notification':
+      if (event.notificationType === 'idle_prompt') {
+        return {
+          state: 'awaiting_reply',
+          item: {
+            reason: 'idle_prompt',
+            summary: summarize(event.message, 'Claude is waiting for input', false),
+            notificationType: event.notificationType,
+          },
+          resolution: null,
+          completeSession: false,
+        };
+      }
+      if (event.notificationType === 'permission_prompt') {
+        return {
+          state: 'awaiting_approval',
+          item: {
+            reason: 'permission_prompt',
+            summary: summarize(event.message, 'Claude needs permission', false),
+            notificationType: event.notificationType,
+          },
+          resolution: null,
+          completeSession: false,
+        };
+      }
+      return { state: null, item: null, resolution: null, completeSession: false };
+    case 'pre_tool':
+      // A permission prompt arrives after PreToolUse, so a pending approval survives it.
+      return {
+        state: 'working',
+        item: null,
+        resolution: 'superseded',
+        keepReasons: ['permission_prompt'],
+        completeSession: false,
+      };
+    case 'post_tool':
+      return { state: 'working', item: null, resolution: 'superseded', completeSession: false };
+    case 'user_prompt':
+      return { state: 'working', item: null, resolution: 'user_typed', completeSession: false };
+    case 'stop_failure':
+      return {
+        state: 'errored',
+        item: {
+          reason: 'stop_failure',
+          summary: truncate(`Stopped on error: ${event.error}`, SUMMARY_MAX),
+          lastAssistantMessage: event.lastAssistantMessage
+            ? truncate(event.lastAssistantMessage, MESSAGE_MAX)
+            : undefined,
+          error: truncate(event.error, SUMMARY_MAX),
+        },
+        resolution: null,
+        completeSession: false,
+      };
+    case 'session_end':
+      return { state: 'ended', item: null, resolution: 'ended', completeSession: true };
+  }
+}
+
+/**
+ * Create the engine that applies hook events to the attention store.
+ * Callers: hook routes now; agent-view sync, stall sweeper, REST resolve/reply later.
+ */
+export function createAttentionEngine(deps: AttentionEngineDeps): AttentionEngine {
+  const { store, dal, broadcast } = deps;
+  const notify = deps.notify ?? ((): void => {});
+
+  return {
+    apply({ sessionId, event, now }: AttentionApplyInput): AttentionApplyResult {
+      const transition = nextAttentionState(event);
+      const at = now ?? Math.floor(Date.now() / 1000);
+      const session = dal.getSession(sessionId);
+      const resolved: AttentionItem[] = [];
+
+      store.touchSessionActivity(sessionId, at);
+
+      if (transition.resolution) {
+        const { resolution, resolveReasons, keepReasons } = transition;
+        for (const open of store.listOpenBySession(sessionId)) {
+          if (resolveReasons && !resolveReasons.includes(open.reason)) continue;
+          if (keepReasons?.includes(open.reason)) continue;
+          const r = store.resolve(open.id, resolution, at);
+          if (r) resolved.push(r);
+        }
+      }
+
+      let upserted: AttentionItem | null = null;
+      let created = false;
+      if (transition.item && session) {
+        const result = store.upsert({
+          sessionId,
+          machineId: session.machine_id,
+          state: transition.state ?? 'working',
+          now: at,
+          ...transition.item,
+        });
+        upserted = result.item;
+        created = result.created;
+      }
+
+      if (transition.state) store.setSessionAttentionState(sessionId, transition.state);
+      if (transition.completeSession) dal.updateSessionStatus(sessionId, 'completed');
+
+      for (const r of resolved) {
+        broadcast({ type: 'attention:resolved', id: r.id, resolution: r.resolution });
+      }
+      if (upserted) {
+        broadcast({ type: 'attention:upserted', item: upserted });
+        if (created) notify({ item: upserted });
+      }
+
+      return { transition, upserted, created, resolved };
+    },
+  };
+}

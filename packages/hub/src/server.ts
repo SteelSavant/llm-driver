@@ -12,6 +12,8 @@ import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { hookRoutes } from './routes/hooks.js';
+import { createAttentionEngine } from './attention/engine.js';
+import { createAttentionStore } from './attention/store.js';
 import { queueRoutes } from './routes/queues.js';
 import { approvalRoutes } from './routes/approvals.js';
 import { notificationRoutes } from './routes/notifications.js';
@@ -269,7 +271,11 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   // REST routes
   await machineRoutes(app, dal);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
-  await hookRoutes(app, dal);
+  await hookRoutes(
+    app,
+    dal,
+    createAttentionEngine({ store: createAttentionStore(db), dal, broadcast: broadcastToDashboard }),
+  );
   await queueRoutes(app, dal, auditLogger);
   await approvalRoutes(app, db, auditLogger, broadcastToDashboard);
   await notificationRoutes(app, db);
