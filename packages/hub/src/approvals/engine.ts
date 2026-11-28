@@ -141,6 +141,12 @@ function matchesRule(
   return true;
 }
 
+/** Safe-bash patterns previously shipped (original, and the first fix); upgraded in place when untouched. */
+export const LEGACY_SAFE_BASH_PATTERN =
+  '^(ls|cat|head|tail|wc|find|grep|rg|git\\s+(status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node\\s|tsc|eslint|prettier|jest|vitest)';
+const LEGACY_SAFE_BASH_PATTERN_V2 =
+  '^(?:ls|cat|head|tail|wc|find|grep|rg|git\\s+(?:status|log|diff|branch|show)|npm\\s+test|pnpm\\s+test|node|tsc|eslint|prettier|jest|vitest)(?:\\s[^;&|`$<>\\n\\r]*)?$';
+
 // Default rules to seed on first run
 export const DEFAULT_RULES: Omit<ApprovalPolicyRule, 'created_at'>[] = [
   {
@@ -205,36 +211,62 @@ export const DEFAULT_RULES: Omit<ApprovalPolicyRule, 'created_at'>[] = [
   },
 ];
 
-export function seedDefaultRules(db: Database.Database): void {
-  const count = getCountRulesStmt(db).get() as { c: number };
-  if (count.c > 0) return; // Already seeded
-
-  const stmt = db.prepare(`
-    INSERT INTO approval_policy_rules
+const INSERT_RULE_SQL = `
+    INSERT OR IGNORE INTO approval_policy_rules
     (id, name, description, enabled, priority, match_request_type, match_tool_name,
      match_bash_command_pattern, match_file_path_pattern, match_session_tags, match_risk_level,
      action, timeout_override_seconds)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  `;
 
-  const seed = db.transaction(() => {
-    for (const rule of DEFAULT_RULES) {
-      stmt.run(
-        rule.id,
-        rule.name,
-        rule.description ?? null,
-        rule.enabled ? 1 : 0,
-        rule.priority,
-        rule.match_request_type ? JSON.stringify(rule.match_request_type) : null,
-        rule.match_tool_name ? JSON.stringify(rule.match_tool_name) : null,
-        rule.match_bash_command_pattern ?? null,
-        rule.match_file_path_pattern ?? null,
-        rule.match_session_tags ? JSON.stringify(rule.match_session_tags) : null,
-        rule.match_risk_level ? JSON.stringify(rule.match_risk_level) : null,
-        rule.action,
-        rule.timeout_override_seconds ?? null,
+function insertRule(stmt: Database.Statement, rule: Omit<ApprovalPolicyRule, 'created_at'>): void {
+  stmt.run(
+    rule.id,
+    rule.name,
+    rule.description ?? null,
+    rule.enabled ? 1 : 0,
+    rule.priority,
+    rule.match_request_type ? JSON.stringify(rule.match_request_type) : null,
+    rule.match_tool_name ? JSON.stringify(rule.match_tool_name) : null,
+    rule.match_bash_command_pattern ?? null,
+    rule.match_file_path_pattern ?? null,
+    rule.match_session_tags ? JSON.stringify(rule.match_session_tags) : null,
+    rule.match_risk_level ? JSON.stringify(rule.match_risk_level) : null,
+    rule.action,
+    rule.timeout_override_seconds ?? null,
+  );
+}
+
+/** Upgrades untouched legacy default rows on an already-seeded DB. User-edited rows are left alone. */
+function upgradeDefaultRules(db: Database.Database): void {
+  const safeBash = DEFAULT_RULES.find((r) => r.id === 'default-safe-bash-approve');
+  const sensitive = DEFAULT_RULES.find((r) => r.id === 'default-sensitive-path-require');
+  const upgrade = db.transaction(() => {
+    if (safeBash?.match_bash_command_pattern) {
+      db.prepare(
+        `UPDATE approval_policy_rules SET match_bash_command_pattern = ?
+         WHERE id = 'default-safe-bash-approve' AND match_bash_command_pattern IN (?, ?)`,
+      ).run(
+        safeBash.match_bash_command_pattern,
+        LEGACY_SAFE_BASH_PATTERN,
+        LEGACY_SAFE_BASH_PATTERN_V2,
       );
     }
+    if (sensitive) insertRule(db.prepare(INSERT_RULE_SQL), sensitive);
+  });
+  upgrade();
+}
+
+export function seedDefaultRules(db: Database.Database): void {
+  const count = getCountRulesStmt(db).get() as { c: number };
+  if (count.c > 0) {
+    upgradeDefaultRules(db);
+    return;
+  }
+
+  const stmt = db.prepare(INSERT_RULE_SQL);
+  const seed = db.transaction(() => {
+    for (const rule of DEFAULT_RULES) insertRule(stmt, rule);
   });
   seed();
 }

@@ -5,7 +5,7 @@ import type Database from 'better-sqlite3';
 import { initDatabase } from '../../db.js';
 import { createAuditLogger } from '../../audit-log.js';
 import { approvalRoutes } from '../../routes/approvals.js';
-import { evaluatePolicy } from '../engine.js';
+import { evaluatePolicy, seedDefaultRules, LEGACY_SAFE_BASH_PATTERN } from '../engine.js';
 
 describe('default approval rules', () => {
   let db: Database.Database;
@@ -155,6 +155,47 @@ describe('default approval rules', () => {
         .prepare('SELECT COUNT(*) AS c FROM approval_policy_rules WHERE created_from_approval_id = ?')
         .get('a1') as { c: number };
       expect(n.c).toBe(0);
+    });
+  });
+
+  describe('upgrade of existing deployments', () => {
+    const patternOf = (): string =>
+      (
+        db
+          .prepare("SELECT match_bash_command_pattern AS p FROM approval_policy_rules WHERE id = 'default-safe-bash-approve'")
+          .get() as { p: string }
+      ).p;
+    const setPattern = (p: string): void => {
+      db.prepare(
+        "UPDATE approval_policy_rules SET match_bash_command_pattern = ? WHERE id = 'default-safe-bash-approve'",
+      ).run(p);
+    };
+
+    it('upgrades an untouched legacy safe-bash row', () => {
+      const current = patternOf();
+      setPattern(LEGACY_SAFE_BASH_PATTERN);
+      expect(bash('node evil.js')).toBe('auto_approve');
+      seedDefaultRules(db);
+      expect(patternOf()).toBe(current);
+      expect(bash('node evil.js')).toBe('require_approval');
+    });
+
+    it('leaves a user-edited safe-bash row untouched', () => {
+      setPattern('^echo');
+      seedDefaultRules(db);
+      expect(patternOf()).toBe('^echo');
+    });
+
+    it('adds the sensitive-path rule to a non-empty DB without duplicating', () => {
+      db.prepare("DELETE FROM approval_policy_rules WHERE id = 'default-sensitive-path-require'").run();
+      expect(write('Write', '/home/u/.ssh/config')).toBe('auto_approve');
+      seedDefaultRules(db);
+      seedDefaultRules(db);
+      expect(write('Write', '/home/u/.ssh/config')).toBe('require_approval');
+      const n = db
+        .prepare("SELECT COUNT(*) AS c FROM approval_policy_rules WHERE id = 'default-sensitive-path-require'")
+        .get() as { c: number };
+      expect(n.c).toBe(1);
     });
   });
 });
