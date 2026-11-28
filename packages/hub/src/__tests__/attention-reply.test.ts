@@ -58,7 +58,7 @@ describe('POST /api/attention/:id/reply', () => {
     dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 2 });
     dal.insertSession({ id: SID, machineId: 'm1', prompt: 'p', cwd: '/w' });
     dal.insertSession({ id: SID2, machineId: 'm1', prompt: 'q', cwd: '/w' });
-    db.prepare("UPDATE sessions SET kind = 'agent_view' WHERE id = ?").run(SID);
+    db.prepare("UPDATE sessions SET source = 'agent_view', kind = 'background', attachable = 1 WHERE id = ?").run(SID);
     sent = [];
     engine = createAttentionEngine({ store: createAttentionStore(db), dal, broadcast: (m) => sent.push(m) });
     audit = createAuditLogger(db);
@@ -126,6 +126,16 @@ describe('POST /api/attention/:id/reply', () => {
 
   it('422 for non-background sessions', async () => {
     connect('m1');
+    const id = openItem(SID2);
+    expect((await post(id, { text: 'hi' })).statusCode).toBe(422);
+    expect(socket.sent).toHaveLength(0);
+  });
+
+  it('422 for an interactive (terminal) session reported by the agent view', async () => {
+    connect('m1');
+    db.prepare(
+      "UPDATE sessions SET source = 'agent_view', kind = 'interactive', attachable = 0 WHERE id = ?",
+    ).run(SID2);
     const id = openItem(SID2);
     expect((await post(id, { text: 'hi' })).statusCode).toBe(422);
     expect(socket.sent).toHaveLength(0);

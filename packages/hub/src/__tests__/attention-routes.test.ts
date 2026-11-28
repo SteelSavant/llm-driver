@@ -24,7 +24,7 @@ describe('attention routes', () => {
     const dal = createDAL(db);
     dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 2 });
     dal.insertSession({ id: SID, machineId: 'm1', prompt: 'fix the bug', cwd: '/work/x' });
-    db.prepare("UPDATE sessions SET kind = 'agent_view', display_name = 'bg one' WHERE id = ?").run(SID);
+    db.prepare("UPDATE sessions SET source = 'agent_view', kind = 'background', attachable = 1, display_name = 'bg one' WHERE id = ?").run(SID);
     sent = [];
     engine = createAttentionEngine({
       store: createAttentionStore(db),
@@ -61,7 +61,7 @@ describe('attention routes', () => {
     expect(items[0]).toMatchObject({
       sessionId: SID,
       reason: 'stop_question',
-      session: { name: 'bg one', prompt: 'fix the bug', cwd: '/work/x', machineId: 'm1', kind: 'agent_view', isBackground: true },
+      session: { name: 'bg one', prompt: 'fix the bug', cwd: '/work/x', machineId: 'm1', kind: 'background', isBackground: true },
     });
   });
 

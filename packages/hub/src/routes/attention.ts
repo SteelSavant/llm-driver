@@ -39,6 +39,8 @@ interface AttentionJoinRow {
   s_prompt: string | null;
   s_cwd: string | null;
   s_kind: string | null;
+  s_source: string | null;
+  s_attachable: number | null;
   s_display_name: string | null;
   s_status: string | null;
 }
@@ -64,6 +66,17 @@ export type AttentionListEntry = AttentionItem & { session: AttentionSessionCont
  *   (404 unknown, 409 resolved/machine offline/reply pending, 422 not a background session).
  *   The item resolves ('replied') when agent:bg:replied ok arrives; otherwise it stays open with `error`.
  */
+
+/**
+ * A reply is typed into the session through `claude attach`, so it needs a
+ * session the agent reports as attachable (background, not one running in the
+ * user's own terminal). `sessions.kind` holds the agent-view kind
+ * ("background" | "interactive"), never "agent_view" (that is `source`).
+ */
+function isReplyableSession(source: string | null, attachable: number | null): boolean {
+  return source === 'agent_view' && attachable === 1;
+}
+
 export async function attentionRoutes(
   app: FastifyInstance,
   db: Database.Database,
@@ -71,13 +84,13 @@ export async function attentionRoutes(
   replyDeps?: AttentionReplyDeps,
 ): Promise<void> {
   const openStmt = db.prepare(
-    `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind,
+    `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind, s.source AS s_source, s.attachable AS s_attachable,
             s.display_name AS s_display_name, s.status AS s_status
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id
      WHERE a.resolved_at IS NULL ORDER BY a.created_at DESC, a.id LIMIT ?`,
   );
   const resolvedStmt = db.prepare(
-    `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind,
+    `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind, s.source AS s_source, s.attachable AS s_attachable,
             s.display_name AS s_display_name, s.status AS s_status
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id
      WHERE a.resolved_at IS NOT NULL ORDER BY a.resolved_at DESC, a.id LIMIT ?`,
@@ -116,7 +129,7 @@ export async function attentionRoutes(
           cwd: row.s_cwd,
           machineId: row.machine_id,
           kind: row.s_kind,
-          isBackground: row.s_kind === 'agent_view',
+          isBackground: isReplyableSession(row.s_source, row.s_attachable),
           status: row.s_status,
         },
       };
@@ -136,7 +149,7 @@ export async function attentionRoutes(
   if (!replyDeps) return;
   const { agentHandler, audit } = replyDeps;
   const replyItemStmt = db.prepare(
-    `SELECT a.session_id, a.machine_id, a.resolved_at, s.kind AS s_kind
+    `SELECT a.session_id, a.machine_id, a.resolved_at, s.source AS s_source, s.attachable AS s_attachable
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id WHERE a.id = ?`,
   );
   const setErrorStmt = db.prepare(
@@ -186,11 +199,11 @@ export async function attentionRoutes(
       return reply.code(400).send({ error: 'Invalid body', details: body.error.flatten() });
     }
     const row = replyItemStmt.get(id) as
-      | { session_id: string; machine_id: string; resolved_at: number | null; s_kind: string | null }
+      | { session_id: string; machine_id: string; resolved_at: number | null; s_source: string | null; s_attachable: number | null }
       | undefined;
     if (!row) return reply.code(404).send({ error: 'Attention item not found' });
     if (row.resolved_at !== null) return reply.code(409).send({ error: 'Attention item already resolved' });
-    if (row.s_kind !== 'agent_view') {
+    if (!isReplyableSession(row.s_source, row.s_attachable)) {
       return reply.code(422).send({ error: 'Reply is only supported for background sessions' });
     }
     if (pending.has(row.session_id)) {
