@@ -59,3 +59,7 @@ Ruling: defer; inbox-and-top-fixes and claudehq-devbox-integration are CONDITION
 ## 2026-11-29T05:21:08Z verify T-026 ok=true
 ## 2026-11-29T05:21:08Z build T-027 start (attempt 1)
 ## 2026-11-29T05:22:05Z verify T-027 ok=true
+## 2026-11-29T05:29:38Z check CONDITIONAL check-report.md
+Ruling: cannot-verify; rebuilt pages have never been rendered in a browser (needs a person at 390px and desktop width)
+Ruling: spec-defect; spec assumed the retention job covered approval_requests, it only sweeps recordings; T-026 and T-027 added (T-014)
+Ruling: spec-defect; console parts used --v-border-color as a colour but Vuetify stores an r, g, b triplet, so no border drew; fixed in 15ff9b9 with a scanning test (T-010)

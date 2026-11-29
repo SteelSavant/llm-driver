@@ -1,0 +1,48 @@
+{
+  "$schema": "blitz-check-report/1.0",
+  "result": "CONDITIONAL",
+  "ts": "2026-11-29T05:29:38Z",
+  "ref": "15ff9b9e51373c1792c68b8da8105399c49008a1",
+  "scope": "plan",
+  "plan": "console-redesign",
+  "stacks": [
+    "node"
+  ],
+  "lanes": {
+    "deterministic": {
+      "selected": 20,
+      "ran": 20,
+      "pass": 20,
+      "finding": 0,
+      "error": 0
+    },
+    "semantic": {
+      "selected": 2,
+      "ran": 2,
+      "pass": 0,
+      "finding": 2,
+      "error": 0
+    }
+  },
+  "findings": [
+    {
+      "id": "design-vuetify-important-override",
+      "severity": "P3",
+      "where": "packages/dashboard/app/layouts/default.vue:240",
+      "what": "one !important on content padding above the fixed nav"
+    }
+  ],
+  "cannot_verify": [
+    "no page rendered in a browser (390px layout, action bar, focus, terminal font)",
+    "Held because wording against a real approval",
+    "Nudge on non-attached agent-view sessions"
+  ],
+  "critic": {
+    "mode": "reject",
+    "verdict": "LGTM"
+  },
+  "tasks": {
+    "verified": 27,
+    "failed": 0
+  }
+}
