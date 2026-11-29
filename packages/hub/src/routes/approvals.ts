@@ -14,6 +14,11 @@ import type { AuditLogger } from '../audit-log.js';
 import { verifyToken } from '../auth.js';
 import { ApprovalWaiter, type ApprovalWaitResult } from '../approvals/waiter.js';
 
+/** held_reason is capped at 500 chars by approvalRequestSchema. */
+function clampReason(reason: string): string {
+  return reason.length > 500 ? reason.slice(0, 500) : reason;
+}
+
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -60,8 +65,18 @@ export async function approvalRoutes(
   const insertApprovalStmt = db.prepare(`
     INSERT INTO approval_requests
     (id, session_id, machine_id, request_type, source, tool_name, tool_input,
-     prompt_text, terminal_context, risk_level, status, timeout_seconds, timeout_action, timeout_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     prompt_text, terminal_context, risk_level, status, timeout_seconds, timeout_action, timeout_at,
+     held_reason)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  // History row for a hook-path auto decision (already resolved by policy).
+  const insertPolicyHistoryStmt = db.prepare(`
+    INSERT INTO approval_requests
+    (id, session_id, machine_id, request_type, source, tool_name, tool_input,
+     risk_level, status, resolved_by, policy_rule_id, held_reason, timeout_seconds,
+     timeout_action, timeout_at, created_at, resolved_at)
+    VALUES (?, ?, ?, 'permission', 'hook', ?, ?, ?, ?, 'policy', ?, ?, 0, 'deny', ?, ?, ?)
   `);
 
   const getApprovalStmt = db.prepare('SELECT * FROM approval_requests WHERE id = ?');
@@ -136,8 +151,33 @@ export async function approvalRoutes(
       riskLevel,
     });
 
+    // Record an auto decision as history. A database failure is logged and
+    // never affects the hook response.
+    const recordPolicyDecision = (status: 'approved' | 'denied'): void => {
+      try {
+        const nowSec = Math.floor(Date.now() / 1000);
+        insertPolicyHistoryStmt.run(
+          randomUUID(),
+          sessionId,
+          session.machine_id,
+          toolName ?? null,
+          toolInput ?? null,
+          riskLevel,
+          status,
+          policyResult.ruleId ?? null,
+          clampReason(policyResult.reason),
+          nowSec,
+          nowSec,
+          nowSec,
+        );
+      } catch (err) {
+        app.log.error({ err, sessionId, toolName }, 'Failed to record policy decision history');
+      }
+    };
+
     // Auto-resolve if policy says so
     if (policyResult.action === 'auto_approve') {
+      recordPolicyDecision('approved');
       return {
         hookSpecificOutput: {
           hookEventName: 'PermissionRequest',
@@ -147,6 +187,7 @@ export async function approvalRoutes(
     }
 
     if (policyResult.action === 'auto_deny') {
+      recordPolicyDecision('denied');
       return {
         hookSpecificOutput: {
           hookEventName: 'PermissionRequest',
@@ -176,6 +217,7 @@ export async function approvalRoutes(
       timeoutSeconds,
       'deny',
       now + timeoutSeconds,
+      clampReason(policyResult.reason),
     );
 
     broadcastToDashboard({
@@ -441,8 +483,8 @@ export async function approvalRoutes(
   const insertSdkApprovalStmt = db.prepare(`
     INSERT INTO approval_requests
     (id, session_id, machine_id, request_type, source, tool_name, tool_input,
-     risk_level, status, timeout_seconds, timeout_action, timeout_at, tool_use_id)
-    VALUES (?, ?, ?, 'permission', 'sdk_callback', ?, ?, ?, 'pending', ?, 'deny', ?, ?)
+     risk_level, status, timeout_seconds, timeout_action, timeout_at, tool_use_id, held_reason)
+    VALUES (?, ?, ?, 'permission', 'sdk_callback', ?, ?, ?, 'pending', ?, 'deny', ?, ?, ?)
   `);
 
   const sdkRequestBody = z.object({
@@ -512,6 +554,7 @@ export async function approvalRoutes(
           timeoutSeconds,
           Math.floor(Date.now() / 1000) + timeoutSeconds,
           body.toolUseId,
+          clampReason(policyResult.reason),
         );
         resolveApprovalStmt.run(
           'approved',
@@ -544,6 +587,7 @@ export async function approvalRoutes(
           timeoutSeconds,
           Math.floor(Date.now() / 1000) + timeoutSeconds,
           body.toolUseId,
+          clampReason(policyResult.reason),
         );
         resolveApprovalStmt.run(
           'denied',
@@ -577,6 +621,7 @@ export async function approvalRoutes(
         timeoutSeconds,
         Math.floor(Date.now() / 1000) + timeoutSeconds,
         body.toolUseId,
+        clampReason(policyResult.reason),
       );
       const fresh = getApprovalStmt.get(approvalId);
       broadcastToDashboard({ type: 'approval:requested', approval: fresh });

@@ -121,6 +121,12 @@ describe('PermissionRequest long-poll', () => {
     const res = await hook('Read', { file_path: '/x' });
     expect(res.statusCode).toBe(200);
     expect(res.json().hookSpecificOutput.decision.behavior).toBe('allow');
-    expect(db.prepare('SELECT COUNT(*) AS n FROM approval_requests').get()).toEqual({ n: 0 });
+    const rows = db
+      .prepare('SELECT status, resolved_by, resolved_at FROM approval_requests')
+      .all() as { status: string; resolved_by: string; resolved_at: number | null }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.status).toBe('approved');
+    expect(rows[0]!.resolved_by).toBe('policy');
+    expect(rows[0]!.resolved_at).not.toBeNull();
   });
 });
