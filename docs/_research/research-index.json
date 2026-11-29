@@ -289,5 +289,32 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-11-28_asyncrewake-reply-spike.md"
+  },
+  {
+    "slug": "console-redesign-implementation",
+    "title": "Console Redesign: Implementing the Intel One Mono Console in the Dashboard",
+    "date": "2026-11-28",
+    "tags": [
+      "dashboard",
+      "design",
+      "theming",
+      "vuetify",
+      "xterm",
+      "fonts",
+      "inbox",
+      "approvals",
+      "review",
+      "replay",
+      "costs",
+      "mobile"
+    ],
+    "packages": [
+      "dashboard",
+      "hub",
+      "shared",
+      "agent"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-28_console-redesign-implementation.md"
   }
 ]

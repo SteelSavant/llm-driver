@@ -1,0 +1,1028 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "console-redesign",
+  "updated": "2026-11-29T04:47:49Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Dashboard gets a Vitest project with Vue test utils",
+      "role": "infra",
+      "files": [
+        "packages/dashboard/package.json",
+        "packages/dashboard/vitest.config.ts",
+        "packages/dashboard/app/components/console/__tests__/harness.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q '@vue/test-utils' packages/dashboard/package.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '@vitejs/plugin-vue' packages/dashboard/vitest.config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/harness.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: dashboard has no tests. vitest.config.ts: name 'dashboard', include app/**/*.test.ts, environment happy-dom, @vitejs/plugin-vue, alias ~ and @ to app/. Add a test script. Root vitest.config.ts already globs packages/*. Nuxt auto-imports do not exist under Vitest: tested files import from 'vue' and 'pinia' explicitly. harness.test.ts mounts a render-function component and asserts its text."
+    },
+    {
+      "id": "T-002",
+      "title": "Console palette and square, flat defaults replace the purple theme; light theme removed",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/theme/tokens.ts",
+        "packages/dashboard/app/theme/__tests__/tokens.test.ts",
+        "packages/dashboard/app/plugins/vuetify.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export const CONSOLE_COLORS' packages/dashboard/app/theme/tokens.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function terminalTheme' packages/dashboard/app/theme/tokens.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'rounded: 0' packages/dashboard/app/plugins/vuetify.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'light:|#7C4DFF|TODO' packages/dashboard/app/plugins/vuetify.ts packages/dashboard/app/theme/tokens.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/theme/__tests__/tokens.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §2 gives the exact theme and defaults object. tokens.ts is the single source: CONSOLE_COLORS (ground #08090A, panel #101314, inset #050607, lines #23292C/#3A444A/#1A1F22, ink #ECEFEC, mid #AAB3AD, accent #C8FF2E, on-accent #0A0F00, amber #FFB020, ice #7FE3FF, fault #FF6A4D, add #9BE86A, del #FF8E78) and terminalTheme(accent) returning an xterm ITheme per research §4, with blue #6FA8FF and magenta #D59BFF (spec assumption). Test asserts WCAG AA (>=4.5) for each text colour on ground and panel and that terminalTheme sets cursor to the accent."
+    },
+    {
+      "id": "T-003",
+      "title": "Intel One Mono is self-hosted and set as the UI font",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/package.json",
+        "packages/dashboard/nuxt.config.ts",
+        "packages/dashboard/app/assets/console.css"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q '@fontsource-variable/intel-one-mono' packages/dashboard/package.json",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '@fontsource-variable/intel-one-mono' packages/dashboard/nuxt.config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'assets/console.css' packages/dashboard/nuxt.config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q -- '--v-font-body' packages/dashboard/app/assets/console.css",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -rn 'fonts.googleapis' packages/dashboard/nuxt.config.ts packages/dashboard/app/assets",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard build",
+          "timeout": 600
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §3: import the full package CSS (not the latin-only file) so the symbols2 subset with box-drawing glyphs is bundled. Family name is 'Intel One Mono Variable'. console.css is unlayered so it wins over Vuetify 4 layers: set --v-font-body and --v-font-heading, .v-btn letter-spacing 0. Depends on T-001 only because both edit package.json."
+    },
+    {
+      "id": "T-004",
+      "title": "App chrome drops the theme toggle and icon bottom nav for text labels",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/layouts/default.vue"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "! grep -nE 'toggleTheme|mdi-weather' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'aria-current' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "User decision: light theme dropped. Mockups Inbox.dc.html and PhoneSessions.dc.html (artifact J8LRhwVRMTnBKPHXEa2v5W) show the phone chrome: 4-item text bottom nav with a 2px accent top border on the active item, 44px targets, no icons. Keep the feature gating and the notification-permission control. Wide layout keeps the drawer (Deck is a later plan)."
+    },
+    {
+      "id": "T-005",
+      "title": "Terminal waits for the font, then opens with the console theme",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useTerminal.ts",
+        "packages/dashboard/app/components/terminal/TerminalView.vue",
+        "packages/dashboard/app/composables/__tests__/useTerminal.test.ts"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export async function loadTerminalFonts' packages/dashboard/app/composables/useTerminal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'terminalTheme' packages/dashboard/app/composables/useTerminal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '#1E1E1E|Menlo, Monaco' packages/dashboard/app/composables/useTerminal.ts packages/dashboard/app/components/terminal/TerminalView.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/composables/__tests__/useTerminal.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §4: await document.fonts.load for weights 400 and 700 and once with the text '─█' (forces symbols2) before terminal.open; a rejected load must still open the terminal with the fallback stack. loadTerminalFonts(fonts: FontFaceSet) is exported so the test passes a fake FontFaceSet and asserts the three requests and that a rejection resolves. @xterm/* may be mocked in the test (true external needing a canvas). TerminalView.vue: remove hardcoded background and the 8px radius."
+    },
+    {
+      "id": "T-006",
+      "title": "Sessions, machines and approvals lists update from WebSocket messages",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/layouts/default.vue",
+        "packages/dashboard/app/stores/approvals.ts",
+        "packages/dashboard/app/stores/__tests__/approvals.test.ts"
+      ],
+      "depends_on": [
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"onMessage('session:updated'\" packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"onMessage('machine:updated'\" packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"onMessage('approval:requested'\" packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'function handle(Requested|WsMessage)' packages/dashboard/app/stores/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/approvals.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Analysis, inherited bugs: handleWsMessage in stores/sessions.ts:66 and stores/machines.ts:36 has no caller; approval:requested is consumed only by browser notifications. Follow the existing attention wiring at layouts/default.vue:78-79 and unsubscribe on unmount. Approvals store gains handlers for approval:requested (insert if absent) and approval:resolved (update status). Test drives the store handlers with message objects built from the shared schemas."
+    },
+    {
+      "id": "T-007",
+      "title": "Machine health accepts a fractional hours window",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/health.ts",
+        "packages/hub/src/__tests__/machine-health.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "! grep -n 'parseInt(req.query.hours' packages/hub/src/routes/health.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hours=0.5' packages/hub/src/__tests__/machine-health.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub type-check",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/machine-health.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research: MachineCard.vue:67 requests hours=0.5 but health.ts:45 uses parseInt, giving a zero-hour window and empty sparklines. Parse as a number, reject NaN or <=0 with 400, cap at 168. Test: a row 10 minutes old is returned for hours=0.5 and a row 40 minutes old is not."
+    },
+    {
+      "id": "T-008",
+      "title": "Rules files describe Nuxt 4, Vuetify 4 and scoped xterm packages",
+      "role": "infra",
+      "files": [
+        ".claude/rules/nuxt-patterns.md",
+        ".claude/rules/xterm-integration.md"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'Nuxt 4' .claude/rules/nuxt-patterns.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'Vuetify 4' .claude/rules/nuxt-patterns.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '@xterm/xterm' .claude/rules/xterm-integration.md",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"from 'xterm(-addon-[a-z]+)?'\" .claude/rules/xterm-integration.md",
+          "timeout": 10
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §1: installed versions are Vuetify 4.0.2, Nuxt 4.4.2, @xterm/xterm 6.0.0. Also record: square corners and no elevation come from plugin defaults; colours come from app/theme/tokens.ts; shared console parts live in components/console; await the font before terminal.open."
+    },
+    {
+      "id": "T-009",
+      "title": "Status word and readout components",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/StatusWord.vue",
+        "packages/dashboard/app/components/console/Readout.vue",
+        "packages/dashboard/app/components/console/__tests__/status-readout.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'defineProps' packages/dashboard/app/components/console/StatusWord.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q '<dl' packages/dashboard/app/components/console/Readout.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|<v-|mdi-' packages/dashboard/app/components/console/StatusWord.vue packages/dashboard/app/components/console/Readout.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/status-readout.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Analysis: shared parts let each page be rewritten against the same pieces. Plain HTML and scoped CSS using Vuetify theme CSS variables (rgb(var(--v-theme-*))); no Vuetify components, so they mount without a Vuetify harness. StatusWord: 8px square plus a coloured word, prop tone = accent|amber|ice|fault|mid; the word carries the meaning, colour is never the only signal. Readout: label/value pairs as a dl, large light value over a small label (see PhoneReview.dc.html totals)."
+    },
+    {
+      "id": "T-010",
+      "title": "Confirm strip and bottom action bar components",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/ConfirmStrip.vue",
+        "packages/dashboard/app/components/console/ActionBar.vue",
+        "packages/dashboard/app/components/console/__tests__/confirm-action.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'defineEmits' packages/dashboard/app/components/console/ConfirmStrip.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'role=\"(alertdialog|group)\"' packages/dashboard/app/components/console/ConfirmStrip.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|<v-|mdi-' packages/dashboard/app/components/console/ConfirmStrip.vue packages/dashboard/app/components/console/ActionBar.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/confirm-action.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §8: confirm only serious, irreversible actions and label the button with the outcome. ConfirmStrip: message, cancel label, confirm label, emits cancel and confirm, moves focus to Cancel when shown, Escape cancels. ActionBar: secondary and primary buttons 52px high, primary filled with the accent, disabled and busy states. Test: confirm is not emitted on first render, Escape emits cancel, busy disables both buttons."
+    },
+    {
+      "id": "T-011",
+      "title": "Underline tabs and row list components",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/UnderlineTabs.vue",
+        "packages/dashboard/app/components/console/RowList.vue",
+        "packages/dashboard/app/components/console/__tests__/tabs-rows.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'role=\"tablist\"' packages/dashboard/app/components/console/UnderlineTabs.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'aria-selected' packages/dashboard/app/components/console/UnderlineTabs.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|<v-|mdi-' packages/dashboard/app/components/console/UnderlineTabs.vue packages/dashboard/app/components/console/RowList.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/tabs-rows.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "UnderlineTabs: v-model of the active key, items {key,label,count?}, arrow keys move between tabs, 44px targets, active tab has a 2px accent underline. RowList: slot-driven list with hairline separators, each row a link or button at least 56px high, plus loading, empty and error slots (nuxt-patterns rule: every data view handles three states)."
+    },
+    {
+      "id": "T-012",
+      "title": "Policy engine and risk classifier explain their result in a sentence",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/approvals/engine.ts",
+        "packages/hub/src/approvals/risk-classifier.ts",
+        "packages/hub/src/approvals/__tests__/held-reason.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'export function explainRisk' packages/hub/src/approvals/risk-classifier.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'reason: string' packages/hub/src/approvals/engine.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub type-check",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub exec vitest run src/approvals/__tests__/held-reason.test.ts src/approvals/__tests__/default-rules.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §6-7: 'Held because' is absent; PolicyResult is action and ruleId only (engine.ts:51-55) and Claude Code supplies no such field, so the hub writes the sentence, including the no-rule-matched case. Add reason to PolicyResult (for example 'No rule matched; medium risk: writes outside the working directory' or 'Rule \"<name>\" requires approval'). docs/solutions/inbox-and-top-fixes.md: do not change matching semantics or any stored pattern literal; this task only adds explanation. default-rules.test.ts must stay green."
+    },
+    {
+      "id": "T-013",
+      "title": "Approval records carry a held reason in the schema and the database",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/021_approval_held_reason.sql",
+        "packages/shared/src/approvals.ts",
+        "packages/shared/src/__tests__/approvals.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'held_reason' packages/hub/src/migrations/021_approval_held_reason.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'held_reason' packages/shared/src/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'held_reason' packages/shared/src/__tests__/approvals.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/shared exec vitest run src/__tests__/approvals.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/shared build",
+          "timeout": 180
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "ALTER TABLE approval_requests ADD COLUMN held_reason TEXT. approvalRequestSchema gains held_reason: z.string().max(500).optional(). Hub and dashboard read @chq/shared from dist, so the build is part of verify."
+    },
+    {
+      "id": "T-014",
+      "title": "Hub stores the held reason and records policy decisions as history",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/approvals.ts",
+        "packages/hub/src/__tests__/approval-held-reason.test.ts"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'held_reason' packages/hub/src/routes/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'records an auto-approved request' packages/hub/src/__tests__/approval-held-reason.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub type-check",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/approval-held-reason.test.ts src/__tests__/approval-longpoll.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §6: hook-path auto decisions return before any insert (routes/approvals.ts:139-156), so History cannot show 'by policy'. Insert a resolved row (status approved or denied, resolved_by 'policy', policy_rule_id, resolved_at) for auto decisions, and write held_reason on pending rows on both the hook and the SDK path. The insert must not delay or change the hook response. Solution pitfall: build fixtures from the columns real rows use (read one production-shaped row first)."
+    },
+    {
+      "id": "T-015",
+      "title": "A policy rule can be switched on and off through the API",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/approvals.ts",
+        "packages/hub/src/__tests__/approval-policy-toggle.test.ts"
+      ],
+      "depends_on": [
+        "T-014"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"app\\.patch.*'/api/approval-policies/:id'\" packages/hub/src/routes/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub type-check",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/approval-policy-toggle.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §6: the enabled column exists and the engine filters on it, but there is no update route. PATCH body validated with Zod: { enabled: boolean }; 404 for an unknown id; returns the updated rule. Test: a disabled auto-approve rule no longer auto-approves a matching hook request, and re-enabling restores it. Depends on T-014 only because both edit routes/approvals.ts."
+    },
+    {
+      "id": "T-016",
+      "title": "Inbox entries include the pending approval and session activity",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/attention.ts",
+        "packages/hub/src/__tests__/attention-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'lastActivityAt' packages/hub/src/routes/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'heldReason' packages/hub/src/routes/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'heldReason' packages/hub/src/__tests__/attention-routes.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub type-check",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/attention-routes.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5: attention items carry no approval id or tool input, so the inbox cannot approve in place. GET /api/attention: for awaiting_approval entries add approval { id, toolName, toolInput, riskLevel, heldReason } from the newest pending approval_requests row of that session (null when none); add source and lastActivityAt to the session context (for the Kill route choice and 'no output for 9m'). Prepared statements only."
+    },
+    {
+      "id": "T-017",
+      "title": "Session records expose their attention state",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/types.ts",
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/__tests__/dal.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'attention_state' packages/shared/src/types.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attention_state' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'attention_state' packages/hub/src/__tests__/dal.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/shared build",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub type-check",
+          "timeout": 180
+        },
+        {
+          "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/dal.test.ts --reporter=dot",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5: the Waiting tab needs attention state on the session record. sessions.attention_state exists (migration 020) and is written by attention/store.ts:108; add attention_state: z.string().optional() to sessionRecordSchema and map it in parseSessionRow (dal.ts:492)."
+    },
+    {
+      "id": "T-018",
+      "title": "Inbox store keeps one focused item, an up-next queue, and kill and nudge actions",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/attention.ts",
+        "packages/dashboard/app/stores/__tests__/attention.test.ts"
+      ],
+      "depends_on": [
+        "T-001",
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'const focused = computed' packages/dashboard/app/stores/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'upNext' packages/dashboard/app/stores/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'async function (nudge|kill)' packages/dashboard/app/stores/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/attention.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Mockup Inbox.dc.html: filter All|Questions|Approvals|Faults with counts, one focused item, the rest in upNext, bringToFront(id). When the focused item resolves, the next becomes focused. kill(sessionId, source): DELETE /api/sessions/:id for hub sessions, POST /api/sessions/:id/stop for agent_view (research §6, Kill and Stop are split by source). nudge: POST /api/sessions/:id/input with a carriage return. Extend AttentionEntry with the approval and session fields from T-016. Test with a stubbed global fetch (true external)."
+    },
+    {
+      "id": "T-019",
+      "title": "Phone Inbox: decide the focused item in place",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/inbox/index.vue",
+        "packages/dashboard/app/components/console/InboxFocusCard.vue",
+        "packages/dashboard/app/components/console/__tests__/inbox-focus-card.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-010",
+        "T-011",
+        "T-018"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'Held because' packages/dashboard/app/components/console/InboxFocusCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ConsoleActionBar' packages/dashboard/app/pages/inbox/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ConsoleConfirmStrip' packages/dashboard/app/pages/inbox/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '<v-chip|<v-dialog|mdi-|TODO' packages/dashboard/app/pages/inbox/index.vue packages/dashboard/app/components/console/InboxFocusCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/inbox-focus-card.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Mockup Inbox.dc.html. Card: kind, risk, age, title, machine and directory, payload (command or question), 'Held because' line only when a reason exists, 'Remember for similar requests' checkbox for approvals, text input for questions. Action bar by kind: Deny/Approve, Skip/Send, Kill/Nudge. Kill shows the confirm strip ('Kill this session on <machine>? It ends now and cannot be resumed.') before calling the store. Approve and deny call the approvals store respond() with approval.id, passing rememberAsRule. Quick-reply chips are out of scope (no data source). Loading, empty and error states required."
+    },
+    {
+      "id": "T-020",
+      "title": "Sessions store groups sessions into waiting, running and finished",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/sessions.ts",
+        "packages/dashboard/app/utils/elapsed.ts",
+        "packages/dashboard/app/stores/__tests__/sessions.test.ts"
+      ],
+      "depends_on": [
+        "T-001",
+        "T-017"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'waitingSessions' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'finishedSessions' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'export function formatElapsed' packages/dashboard/app/utils/elapsed.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/sessions.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Waiting = attention_state in awaiting_reply|awaiting_approval|errored|stalled; running = status running and not waiting; finished = completed|failed|cancelled. formatElapsed(startedAt, endedAt|now) returns '9m', '1h 04m'. Test covers each group, the boundary where a running session is also waiting, and formatElapsed."
+    },
+    {
+      "id": "T-021",
+      "title": "Phone Sessions: tabbed row list replaces the data table",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/index.vue",
+        "packages/dashboard/app/components/console/SessionRow.vue",
+        "packages/dashboard/app/components/console/__tests__/session-row.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-011",
+        "T-020"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'ConsoleUnderlineTabs' packages/dashboard/app/pages/sessions/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ConsoleSessionRow' packages/dashboard/app/pages/sessions/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '<v-data-table|<v-chip|TODO' packages/dashboard/app/pages/sessions/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/session-row.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Mockup PhoneSessions.dc.html: tabs All/Waiting/Running/Finished with counts; row = status square, title (display_name or prompt), machine and directory (the mockup shows branch, which the backend does not have: spec assumption), state word, elapsed. Keep New session and every action the current page offers. Loading, empty and error states."
+    },
+    {
+      "id": "T-022",
+      "title": "Stop confirms only when the session cannot be resumed",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/utils/stopMode.ts",
+        "packages/dashboard/app/utils/__tests__/stopMode.test.ts",
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [
+        "T-010"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'export function stopMode' packages/dashboard/app/utils/stopMode.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ConsoleConfirmStrip' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -n '<v-dialog' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/utils/__tests__/stopMode.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "User decision: hub-launched sessions (DELETE /api/sessions/:id, process is killed) show the confirm strip ('Keep running' / 'Stop session'); agent_view sessions (POST /stop, may be resumed) stop on one tap. stopMode(session) returns { route, method, confirm }. The page has three dialogs today ([id].vue:264,277,290): the Stop and Kill confirms become ConsoleConfirmStrip (Kill always confirms), and the Resume form becomes an inline panel, so no v-dialog remains. Research risk: one Stop verb maps to two routes; word the confirm for the kill case only."
+    },
+    {
+      "id": "T-023",
+      "title": "Live session shows the pending approval inline with a readout row",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/components/approval/ApprovalBanner.vue",
+        "packages/dashboard/app/components/approval/__tests__/approval-banner.test.ts"
+      ],
+      "depends_on": [
+        "T-006",
+        "T-009",
+        "T-022"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'ApprovalBanner' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ConsoleReadout' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'Held because' packages/dashboard/app/components/approval/ApprovalBanner.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '<v-chip|mdi-|TODO' packages/dashboard/app/components/approval/ApprovalBanner.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/approval/__tests__/approval-banner.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5: ApprovalBanner exists but is imported nowhere. Rebuild it on the console parts (no Vuetify inside, so it is testable): risk word, command, 'Held because' when present, Deny and Approve at 44px. The page shows it for the session's pending approval from the approvals store (live via T-006) and a readout of State, Elapsed and Machine. Mockup PhoneSession.dc.html."
+    },
+    {
+      "id": "T-024",
+      "title": "Approvals store loads rules and history, toggles rules, and selects low-risk requests",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/approvals.ts",
+        "packages/dashboard/app/stores/__tests__/approvals.test.ts"
+      ],
+      "depends_on": [
+        "T-006",
+        "T-015"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'async function toggleRule' packages/dashboard/app/stores/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'lowRiskPending' packages/dashboard/app/stores/approvals.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'toggleRule' packages/dashboard/app/stores/__tests__/approvals.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/approvals.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "fetchRules (GET /api/approval-policies), toggleRule(id, enabled) (PATCH from T-015, optimistic with rollback on failure), history = resolved approvals newest first with actor derived from resolved_by (user -> 'you', policy -> 'rule', timeout -> 'timeout'), lowRiskPending = pending with risk_level low only. Research §5: today's 'Approve All Safe' includes medium risk (approvals/index.vue:121-123)."
+    },
+    {
+      "id": "T-025",
+      "title": "Phone Approvals: pending cards, rule switches and decision history",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/approvals/index.vue",
+        "packages/dashboard/app/components/console/ApprovalCard.vue",
+        "packages/dashboard/app/components/console/__tests__/approval-card.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-010",
+        "T-011",
+        "T-014",
+        "T-024"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'ConsoleUnderlineTabs' packages/dashboard/app/pages/approvals/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'lowRiskPending' packages/dashboard/app/pages/approvals/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'role=\"switch\"' packages/dashboard/app/pages/approvals/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE \"risk_level === 'medium'|<v-data-table|<v-chip|TODO\" packages/dashboard/app/pages/approvals/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/approval-card.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Mockup PhoneApprovals.dc.html: tabs Pending/Rules/History. Pending: cards with risk word, command, session and machine, 'Held because', Deny and Approve, plus 'Approve N low-risk' (hidden when N is 0). Rules: name, pattern shown in Tool(specifier) form where derivable (research §7), On/Off switch calling toggleRule. History: decision, command, actor, time. Keep the detail drawer reachable from a card. Loading, empty and error states per tab."
+    }
+  ]
+}
