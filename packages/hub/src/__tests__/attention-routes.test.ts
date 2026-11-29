@@ -90,4 +90,48 @@ describe('attention routes', () => {
     const missing = await app.inject({ method: 'POST', url: '/api/attention/nope/resolve', headers: { cookie } });
     expect(missing.statusCode).toBe(404);
   });
+
+  describe('approval and activity context', () => {
+    const insertApproval = (id: string, status: string, createdAt: number, heldReason: string | null): void => {
+      db.prepare(
+        `INSERT INTO approval_requests
+         (id, session_id, machine_id, request_type, source, tool_name, tool_input, risk_level, status,
+          timeout_seconds, timeout_action, timeout_at, held_reason, created_at)
+         VALUES (?, ?, 'm1', 'permission', 'hook', 'Bash', ?, 'high', ?, 300, 'deny', 9999999999, ?, ?)`,
+      ).run(id, SID, `{"command":"rm ${id}"}`, status, heldReason, createdAt);
+    };
+
+    it('attaches the newest pending approval and session activity to awaiting_approval items', async () => {
+      insertApproval('ap-old', 'pending', 100, null);
+      insertApproval('ap-new', 'pending', 200, 'Matches rule: destructive');
+      insertApproval('ap-done', 'approved', 300, 'ignored');
+      engine.apply({ sessionId: SID, event: { kind: 'notification', notificationType: 'permission_prompt' } });
+      db.prepare('UPDATE sessions SET last_activity_at = 1234 WHERE id = ?').run(SID);
+
+      const { items } = (await get('/api/attention?state=open')).json();
+      expect(items).toHaveLength(1);
+      expect(items[0].state).toBe('awaiting_approval');
+      expect(items[0].approval).toEqual({
+        id: 'ap-new',
+        toolName: 'Bash',
+        toolInput: '{"command":"rm ap-new"}',
+        riskLevel: 'high',
+        heldReason: 'Matches rule: destructive',
+      });
+      expect(items[0].session).toMatchObject({ source: 'agent_view', lastActivityAt: 1234 });
+    });
+
+    it('approval is null without a pending row and for other states', async () => {
+      insertApproval('ap-done', 'approved', 300, null);
+      engine.apply({ sessionId: SID, event: { kind: 'notification', notificationType: 'permission_prompt' } });
+      let { items } = (await get('/api/attention?state=open')).json();
+      expect(items[0].approval).toBeNull();
+
+      insertApproval('ap-pend', 'pending', 400, null);
+      engine.apply({ sessionId: SID, event: { kind: 'stop', lastAssistantMessage: 'Which one?' } });
+      items = (await get('/api/attention?state=open')).json().items;
+      expect(items[0].state).not.toBe('awaiting_approval');
+      expect(items[0].approval).toBeNull();
+    });
+  });
 });

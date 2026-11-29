@@ -45,6 +45,12 @@ interface AttentionJoinRow {
   s_attachable: number | null;
   s_display_name: string | null;
   s_status: string | null;
+  s_last_activity_at: number | null;
+  p_id: string | null;
+  p_tool_name: string | null;
+  p_tool_input: string | null;
+  p_risk_level: string | null;
+  p_held_reason: string | null;
 }
 
 /** Session context attached to each inbox card. */
@@ -56,9 +62,23 @@ export interface AttentionSessionContext {
   kind: string | null;
   isBackground: boolean;
   status: string | null;
+  source: string | null;
+  lastActivityAt: number | null;
 }
 
-export type AttentionListEntry = AttentionItem & { session: AttentionSessionContext };
+/** Newest pending approval of an awaiting_approval item's session. */
+export interface AttentionApproval {
+  id: string;
+  toolName: string | null;
+  toolInput: string | null;
+  riskLevel: string;
+  heldReason: string | null;
+}
+
+export type AttentionListEntry = AttentionItem & {
+  session: AttentionSessionContext;
+  approval: AttentionApproval | null;
+};
 
 /**
  * Attention inbox REST routes (cookie auth applied globally to /api/*).
@@ -87,14 +107,24 @@ export async function attentionRoutes(
 ): Promise<void> {
   const openStmt = db.prepare(
     `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind, s.source AS s_source, s.attachable AS s_attachable,
-            s.display_name AS s_display_name, s.status AS s_status
+            s.display_name AS s_display_name, s.status AS s_status, s.last_activity_at AS s_last_activity_at,
+            p.id AS p_id, p.tool_name AS p_tool_name, p.tool_input AS p_tool_input,
+            p.risk_level AS p_risk_level, p.held_reason AS p_held_reason
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id
+     LEFT JOIN approval_requests p ON a.state = 'awaiting_approval' AND p.id = (
+       SELECT r.id FROM approval_requests r WHERE r.session_id = a.session_id AND r.status = 'pending'
+       ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1)
      WHERE a.resolved_at IS NULL ORDER BY a.created_at DESC, a.id LIMIT ?`,
   );
   const resolvedStmt = db.prepare(
     `SELECT a.*, s.prompt AS s_prompt, s.cwd AS s_cwd, s.kind AS s_kind, s.source AS s_source, s.attachable AS s_attachable,
-            s.display_name AS s_display_name, s.status AS s_status
+            s.display_name AS s_display_name, s.status AS s_status, s.last_activity_at AS s_last_activity_at,
+            p.id AS p_id, p.tool_name AS p_tool_name, p.tool_input AS p_tool_input,
+            p.risk_level AS p_risk_level, p.held_reason AS p_held_reason
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id
+     LEFT JOIN approval_requests p ON a.state = 'awaiting_approval' AND p.id = (
+       SELECT r.id FROM approval_requests r WHERE r.session_id = a.session_id AND r.status = 'pending'
+       ORDER BY r.created_at DESC, r.rowid DESC LIMIT 1)
      WHERE a.resolved_at IS NOT NULL ORDER BY a.resolved_at DESC, a.id LIMIT ?`,
   );
   const existsStmt = db.prepare('SELECT resolved_at FROM attention_items WHERE id = ?');
@@ -133,7 +163,19 @@ export async function attentionRoutes(
           kind: row.s_kind,
           isBackground: isReplyableSession(row.s_source, row.s_attachable),
           status: row.s_status,
+          source: row.s_source,
+          lastActivityAt: row.s_last_activity_at,
         },
+        approval:
+          row.p_id !== null && row.p_risk_level !== null
+            ? {
+                id: row.p_id,
+                toolName: row.p_tool_name,
+                toolInput: row.p_tool_input,
+                riskLevel: row.p_risk_level,
+                heldReason: row.p_held_reason,
+              }
+            : null,
       };
     });
     return { items };
