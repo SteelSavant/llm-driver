@@ -93,6 +93,7 @@ services:
       - CHQ_ALLOWED_ORIGINS=${CHQ_ALLOWED_ORIGINS:-}
       - CHQ_TRUST_PROXY=${CHQ_TRUST_PROXY:-}
       - CHQ_NOTIFY_ALLOW_HOSTS=${CHQ_NOTIFY_ALLOW_HOSTS:-}
+      - CHQ_HOOK_RATE_LIMIT=${CHQ_HOOK_RATE_LIMIT:-}
     volumes:
       - /mnt/user/appdata/claudehq/data:/app/data
     mem_limit: 512m

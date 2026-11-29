@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { hubConfigSchema } from '@chq/shared';
-import { createServer, parseTrustProxy } from '../server.js';
+import { createServer, parseHookRateLimit, parseTrustProxy } from '../server.js';
 
 describe('parseTrustProxy', () => {
   it('defaults to loopback + private ranges', () => {
@@ -14,6 +14,16 @@ describe('parseTrustProxy', () => {
     expect(parseTrustProxy('false')).toBe(false);
     expect(parseTrustProxy('2')).toBe(2);
     expect(parseTrustProxy('10.0.0.0/8')).toBe('10.0.0.0/8');
+  });
+});
+
+describe('parseHookRateLimit', () => {
+  it('defaults to 6000 and accepts a positive integer override', () => {
+    expect(parseHookRateLimit(undefined)).toBe(6000);
+    expect(parseHookRateLimit('250')).toBe(250);
+  });
+  it('ignores invalid overrides', () => {
+    for (const raw of ['', '0', '-5', '1.5', 'lots']) expect(parseHookRateLimit(raw)).toBe(6000);
   });
 });
 
@@ -119,8 +129,34 @@ describe('rate limiting', () => {
       app.inject({ method: 'GET', url: '/api/features', remoteAddress: '127.0.0.1', headers: { cookie } });
     for (let i = 0; i < 100; i++) await api();
     expect((await api()).statusCode).toBe(429);
-    const hook = await app.inject({ method: 'POST', url: '/hooks/event', remoteAddress: '127.0.0.1', payload: {} });
+    const hook = await app.inject({ method: 'POST', url: '/hooks/pre-tool-use', remoteAddress: '127.0.0.1', payload: {} });
     expect(hook.statusCode).not.toBe(429);
     await app.close();
   });
+
+  const hookHit = (app: Awaited<ReturnType<typeof createServer>>, token?: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/hooks/pre-tool-use',
+      remoteAddress: '127.0.0.5',
+      headers: token ? { 'x-hook-token': token } : {},
+      payload: {},
+    });
+
+  it('gives authenticated hook calls their own larger bucket', async () => {
+    vi.stubEnv('CHQ_HOOK_RATE_LIMIT', '150');
+    const app = await build();
+    for (let i = 0; i < 150; i++) expect((await hookHit(app, 'hook-token')).statusCode).not.toBe(429);
+    expect((await hookHit(app, 'hook-token')).statusCode).toBe(429);
+    await app.close();
+  }, 20000);
+
+  it('keeps hook calls without a valid token at 100/min, apart from authenticated ones', async () => {
+    const app = await build();
+    for (let i = 0; i < 100; i++) expect((await hookHit(app, 'wrong')).statusCode).not.toBe(429);
+    expect((await hookHit(app, 'wrong')).statusCode).toBe(429);
+    expect((await hookHit(app)).statusCode).toBe(429);
+    expect((await hookHit(app, 'hook-token')).statusCode).not.toBe(429);
+    await app.close();
+  }, 20000);
 });

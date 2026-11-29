@@ -38,7 +38,13 @@ import { createFilesystemSdkClient } from './services/agent-sdk-client.js';
 import { createTelemetryFromEnv } from './costs/telemetry.js';
 import { startRetentionCron } from './retention.js';
 import { pruneApprovalHistory } from './approvals/history-retention.js';
-import { assertAuthConfig, registerAuth, routedPath, verifyToken, type AuthHandle } from './auth.js';
+import {
+  assertAuthConfig,
+  registerAuth,
+  routedPath,
+  verifyToken,
+  type AuthHandle,
+} from './auth.js';
 
 export interface ResolvedFeatures {
   containers: boolean;
@@ -52,7 +58,10 @@ export interface ResolvedFeatures {
  * (jobRoutes takes a non-optional GitHubClient), so jobs is off when github is off.
  */
 export function resolveFeatures(
-  config: Pick<HubConfig, 'featuresContainers' | 'featuresGithub' | 'featuresJobs' | 'featuresScheduler'>,
+  config: Pick<
+    HubConfig,
+    'featuresContainers' | 'featuresGithub' | 'featuresJobs' | 'featuresScheduler'
+  >,
 ): ResolvedFeatures {
   return {
     containers: config.featuresContainers,
@@ -123,6 +132,30 @@ function isCountedPath(url: string): boolean {
   return url.startsWith('/api/') || url.startsWith('/hooks/') || url.startsWith('/ws/');
 }
 
+/** Requests per minute per client for dashboard API traffic and unauthenticated hook calls. */
+const DEFAULT_RATE_LIMIT = 100;
+/**
+ * Requests per minute per client for hook calls carrying a valid X-Hook-Token. Every Claude Code
+ * session on a machine posts PreToolUse + PostToolUse (+ prompt/stop/subagent) events from one IP,
+ * so 100/min is exhausted by a few busy sessions; the token already authenticates these calls and
+ * this limit only guards against a runaway client.
+ */
+const DEFAULT_HOOK_RATE_LIMIT = 6000;
+
+/** Parses CHQ_HOOK_RATE_LIMIT (positive integer); falls back to the default otherwise. */
+export function parseHookRateLimit(raw: string | undefined): number {
+  const n = raw === undefined ? NaN : Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : DEFAULT_HOOK_RATE_LIMIT;
+}
+
+/** True when a /hooks/ request carries the hook token (same rule as the hook routes). */
+function hookRequestAuthenticated(headers: Record<string, string | string[] | undefined>): boolean {
+  const expected = process.env.CHQ_HOOK_TOKEN;
+  if (!expected) return process.env.CHQ_INSECURE_DEV === '1';
+  const provided = headers['x-hook-token'];
+  return typeof provided === 'string' && verifyToken(provided, expected);
+}
+
 export async function createServer(config: HubConfig): Promise<ReturnType<typeof Fastify>> {
   const app = Fastify({
     logger: {
@@ -169,13 +202,17 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   dashboardHandler.setAgentSender((machineId, msg) => agentHandler.sendToAgent(machineId, msg));
   agentHandler.bgEvents.on('bg', (msg: { type: string; sessionId?: string }) => {
     if (!msg.sessionId) return;
-    if (msg.type === 'agent:bg:attached') dashboardHandler.attachViewers.markAttached(msg.sessionId);
-    else if (msg.type === 'agent:bg:detached') dashboardHandler.attachViewers.markDetached(msg.sessionId);
+    if (msg.type === 'agent:bg:attached')
+      dashboardHandler.attachViewers.markAttached(msg.sessionId);
+    else if (msg.type === 'agent:bg:detached')
+      dashboardHandler.attachViewers.markDetached(msg.sessionId);
   });
 
   // Container orchestrator for dynamic agent spawning
   const features = resolveFeatures(config);
-  const disabled = Object.entries(features).filter(([, on]) => !on).map(([name]) => name);
+  const disabled = Object.entries(features)
+    .filter(([, on]) => !on)
+    .map(([name]) => name);
   if (disabled.length > 0) app.log.info({ disabled }, 'Disabled features: ' + disabled.join(', '));
 
   const orchestrator = features.containers
@@ -205,10 +242,17 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
       route.config = { ...route.config, rateLimit: { max: 10, timeWindow: '1 minute' } };
     }
   });
+  // Authenticated hook calls get their own, much larger bucket (see DEFAULT_HOOK_RATE_LIMIT);
+  // hook calls without a valid token stay at the default so the unauthenticated path is still
+  // throttled.
+  const hookRateLimit = parseHookRateLimit(process.env.CHQ_HOOK_RATE_LIMIT);
   await app.register(rateLimit, {
-    max: 100,
+    max: (_req, key) => (key.startsWith('hooks-auth:') ? hookRateLimit : DEFAULT_RATE_LIMIT),
     timeWindow: '1 minute',
-    keyGenerator: (req) => `${routedPath(req).startsWith('/hooks/') ? 'hooks' : 'api'}:${req.ip}`,
+    keyGenerator: (req) => {
+      if (!routedPath(req).startsWith('/hooks/')) return `api:${req.ip}`;
+      return `${hookRequestAuthenticated(req.headers) ? 'hooks-auth' : 'hooks'}:${req.ip}`;
+    },
     allowList: (req) => !isCountedPath(routedPath(req)),
   });
 
@@ -262,7 +306,13 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     }
     const originHeader = req.headers.origin;
     const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
-    if (!isOriginAllowed(origin, req.headers.host, parseAllowedOrigins(process.env.CHQ_ALLOWED_ORIGINS))) {
+    if (
+      !isOriginAllowed(
+        origin,
+        req.headers.host,
+        parseAllowedOrigins(process.env.CHQ_ALLOWED_ORIGINS),
+      )
+    ) {
       app.log.warn({ origin }, 'Dashboard WebSocket rejected: origin not allowed');
       socket.close(4403, 'Forbidden origin');
       return;
@@ -297,8 +347,16 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   });
   agentHandler.setAttentionEngine(attentionEngine);
   await hookRoutes(app, dal, attentionEngine);
-  await attentionRoutes(app, db, attentionEngine, { agentHandler, audit: auditLogger, broadcast: broadcastToDashboard });
-  const stopAttentionSweeper = startAttentionSweeper({ db, engine: attentionEngine, logger: app.log });
+  await attentionRoutes(app, db, attentionEngine, {
+    agentHandler,
+    audit: auditLogger,
+    broadcast: broadcastToDashboard,
+  });
+  const stopAttentionSweeper = startAttentionSweeper({
+    db,
+    engine: attentionEngine,
+    logger: app.log,
+  });
   app.addHook('onClose', async () => {
     stopAttentionSweeper();
   });
@@ -366,12 +424,17 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   const approvalHistoryDaysRaw = Number(process.env.CHQ_APPROVAL_HISTORY_DAYS);
   const approvalHistoryDays = Math.max(
     1,
-    Number.isFinite(approvalHistoryDaysRaw) && approvalHistoryDaysRaw > 0 ? approvalHistoryDaysRaw : 30,
+    Number.isFinite(approvalHistoryDaysRaw) && approvalHistoryDaysRaw > 0
+      ? approvalHistoryDaysRaw
+      : 30,
   );
   const sweepApprovalHistory = (): void => {
     try {
       const deleted = pruneApprovalHistory(db, approvalHistoryDays);
-      app.log.info({ deleted, maxAgeDays: approvalHistoryDays }, 'Approval history retention sweep');
+      app.log.info(
+        { deleted, maxAgeDays: approvalHistoryDays },
+        'Approval history retention sweep',
+      );
     } catch (err) {
       app.log.error({ err }, 'Approval history retention sweep failed');
     }
