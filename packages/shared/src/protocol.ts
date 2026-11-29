@@ -227,6 +227,8 @@ export type AgentBgStartedMessage = z.infer<typeof agentBgStartedSchema>;
 export const agentBgAttachedSchema = z.object({
   type: z.literal('agent:bg:attached'),
   sessionId: z.string().uuid(),
+  /** true when the attach client is size-neutral (ignore-size) and the view may be cropped */
+  sharedSize: z.boolean().optional(),
 });
 export type AgentBgAttachedMessage = z.infer<typeof agentBgAttachedSchema>;
 
@@ -259,6 +261,8 @@ export const hubBgAttachSchema = z.object({
   sessionId: z.string().uuid(),
   cols: z.number().int().min(20).max(500).optional(),
   rows: z.number().int().min(5).max(200).optional(),
+  /** 'readonly' attaches with -r; default 'control' */
+  mode: z.enum(['control', 'readonly']).optional(),
 });
 export type HubBgAttachMessage = z.infer<typeof hubBgAttachSchema>;
 
@@ -340,6 +344,12 @@ export const hubSessionResizeSchema = z.object({
   rows: z.number().int().min(5).max(200),
 });
 export type HubSessionResizeMessage = z.infer<typeof hubSessionResizeSchema>;
+
+export const hubSessionFitSchema = z.object({
+  type: z.literal('hub:session:fit'),
+  sessionId: z.string(),
+});
+export type HubSessionFitMessage = z.infer<typeof hubSessionFitSchema>;
 
 export const attentionUpsertedSchema = z.object({
   type: z.literal('attention:upserted'),
@@ -466,6 +476,7 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubSessionTranscriptSchema,
   hubSessionRehostSchema,
   hubSessionResizeSchema,
+  hubSessionFitSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;
 

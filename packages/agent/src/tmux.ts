@@ -184,13 +184,67 @@ export function findPaneForPid(
  * argv, so names with spaces or leading '-' are safe.
  * @throws Error on an invalid socket or pane id
  */
-export function tmuxAttachCommand(pane: Pick<TmuxPane, 'socket' | 'paneId'>): {
+export function tmuxAttachCommand(
+  pane: Pick<TmuxPane, 'socket' | 'paneId'>,
+  opts: { readonly?: boolean; ignoreSize?: boolean } = {},
+): {
   command: string;
   args: string[];
 } {
   if (!PANE_ID_PATTERN.test(pane.paneId)) throw new Error('invalid tmux pane id');
+  // -r implies ignore-size, so never emit both
+  const flags = opts.readonly ? ['-r'] : opts.ignoreSize ? ['-f', 'ignore-size'] : [];
   return {
     command: 'tmux',
-    args: [...socketArgs(pane.socket), 'attach-session', '-t', pane.paneId],
+    args: [...socketArgs(pane.socket), 'attach-session', ...flags, '-t', pane.paneId],
   };
+}
+
+const CLIENT_TTY_PATTERN = /^\/dev\/(pts\/\d+|tty\d+)$/;
+
+/**
+ * argv that makes a size-neutral client count towards window size again (fit to screen).
+ * @throws Error on an invalid socket or client tty
+ */
+export function tmuxFitCommand(
+  socket: string,
+  clientTty: string,
+): { command: string; args: string[] } {
+  if (!CLIENT_TTY_PATTERN.test(clientTty)) throw new Error('invalid tmux client tty');
+  return {
+    command: 'tmux',
+    args: [...socketArgs(socket), 'refresh-client', '-t', clientTty, '-f', '!ignore-size'],
+  };
+}
+
+/** Parses `list-clients -F '#{client_tty}\t#{client_pid}'` output; malformed lines are skipped. */
+export function parseTmuxClients(stdout: string): { tty: string; pid: number }[] {
+  const clients: { tty: string; pid: number }[] = [];
+  for (const line of stdout.split('\n')) {
+    const [tty, pidStr] = line.split('\t');
+    const pid = Number(pidStr);
+    if (!tty || !CLIENT_TTY_PATTERN.test(tty) || !Number.isInteger(pid) || pid <= 0) continue;
+    clients.push({ tty, pid });
+  }
+  return clients;
+}
+
+/**
+ * Lists clients attached to the session of `target` (a pane id resolves to its session).
+ * Returns [] when tmux is missing or no server runs.
+ */
+export async function listTmuxClients(
+  socket: string,
+  target: string,
+): Promise<{ tty: string; pid: number }[]> {
+  if (!PANE_ID_PATTERN.test(target)) throw new Error('invalid tmux pane id');
+  const out = await runTmux([
+    ...socketArgs(socket),
+    'list-clients',
+    '-t',
+    target,
+    '-F',
+    '#{client_tty}\t#{client_pid}',
+  ]);
+  return parseTmuxClients(out);
 }

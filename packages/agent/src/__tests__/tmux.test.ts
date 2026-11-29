@@ -7,6 +7,8 @@ import {
   tmuxPaneSessionId,
   findPaneForPid,
   tmuxAttachCommand,
+  tmuxFitCommand,
+  parseTmuxClients,
   type TmuxPane,
 } from '../tmux.js';
 import { AttachPool } from '../attach-pool.js';
@@ -108,6 +110,41 @@ describe('tmuxAttachCommand', () => {
     expect(() => tmuxAttachCommand(pane({ paneId: 'work' }))).toThrow();
     expect(() => tmuxAttachCommand({ socket: 'evil' as 'chq', paneId: '%1' })).toThrow();
     expect(TMUX_SOCKETS).toEqual(['default', 'chq']);
+  });
+});
+
+describe('tmuxAttachCommand options', () => {
+  it('readonly adds -r only', () => {
+    expect(tmuxAttachCommand(pane({ socket: 'chq', paneId: '%2' }), { readonly: true, ignoreSize: true }).args).toEqual(
+      ['-L', 'chq', 'attach-session', '-r', '-t', '%2'],
+    );
+  });
+  it('ignoreSize adds -f ignore-size', () => {
+    expect(tmuxAttachCommand(pane({ socket: 'chq', paneId: '%2' }), { ignoreSize: true }).args).toEqual(
+      ['-L', 'chq', 'attach-session', '-f', 'ignore-size', '-t', '%2'],
+    );
+  });
+});
+
+describe('tmuxFitCommand', () => {
+  it('builds refresh-client argv', () => {
+    expect(tmuxFitCommand('chq', '/dev/pts/7')).toEqual({
+      command: 'tmux',
+      args: ['-L', 'chq', 'refresh-client', '-t', '/dev/pts/7', '-f', '!ignore-size'],
+    });
+  });
+  it('rejects bad ttys', () => {
+    expect(() => tmuxFitCommand('chq', '/dev/pts/7;x')).toThrow();
+    expect(() => tmuxFitCommand('chq', '-x')).toThrow();
+  });
+});
+
+describe('parseTmuxClients', () => {
+  it('parses tab lines and skips junk', () => {
+    expect(parseTmuxClients('/dev/pts/3\t123\nbad\n/dev/pts/4\tx\n/dev/tty1\t9\n')).toEqual([
+      { tty: '/dev/pts/3', pid: 123 },
+      { tty: '/dev/tty1', pid: 9 },
+    ]);
   });
 });
 
