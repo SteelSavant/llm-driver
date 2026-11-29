@@ -3,11 +3,24 @@ import type { FastifyInstance } from 'fastify';
 import { dashboardToHubSchema, type HubToAgentMessage, type SessionResizeMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
 import { AttachViewers } from './attach-viewers.js';
+import { OutputFlowControl, flowMessage } from './flow-control.js';
 
 
 interface ConnectedDashboard {
   socket: WebSocket;
   subscriptions: Set<string>; // "session:*" or "session:abc123"
+}
+
+/** Sum of chunk `data` string lengths for a session:output message, else null. */
+function sessionOutputBytes(msg: unknown): number | null {
+  if (typeof msg !== 'object' || msg === null) return null;
+  const m = msg as { type?: unknown; chunks?: unknown };
+  if (m.type !== 'session:output' || !Array.isArray(m.chunks)) return null;
+  let n = 0;
+  for (const c of m.chunks as Array<{ data?: unknown }>) {
+    if (typeof c?.data === 'string') n += c.data.length;
+  }
+  return n;
 }
 
 export class DashboardHandler {
@@ -20,6 +33,9 @@ export class DashboardHandler {
   /** Detaches an agent attach once its last session viewer has left. */
   readonly attachViewers: AttachViewers;
 
+  /** Pauses the agent when slow dashboards fall too far behind on output. */
+  readonly flow: OutputFlowControl;
+
   constructor(app: FastifyInstance, dal: DAL) {
     this.app = app;
     this.dal = dal;
@@ -30,6 +46,13 @@ export class DashboardHandler {
         this.sendToAgent(session.machine_id, { type: 'hub:bg:detach', sessionId });
       },
       log: (msg, sessionId) => this.app.log.info({ sessionId }, msg),
+    });
+    this.flow = new OutputFlowControl({
+      send: (sessionId, paused) => {
+        const session = this.dal.getSession(sessionId);
+        if (!session || !this.sendToAgent) return;
+        this.sendToAgent(session.machine_id, flowMessage(sessionId, paused));
+      },
     });
   }
 
@@ -64,7 +87,7 @@ export class DashboardHandler {
             this.handleInput(client, msg);
             break;
           case 'session:ack':
-            // Flow-control credit; consumed once T-012 lands.
+            this.flow.acked(client, msg.sessionId, msg.bytes);
             break;
         }
       } catch (err) {
@@ -75,6 +98,7 @@ export class DashboardHandler {
     socket.on('close', () => {
       this.clients.delete(client);
       this.attachViewers.clientGone(client);
+      this.flow.clientGone(client);
       this.app.log.info('Dashboard client disconnected');
     });
   }
@@ -90,6 +114,7 @@ export class DashboardHandler {
 
   broadcastToSubscribers(resource: string, id: string | undefined, msg: unknown): void {
     const data = JSON.stringify(msg);
+    const outputBytes = resource === 'session' && id ? sessionOutputBytes(msg) : null;
     const wildcardKey = `${resource}:*`;
     const specificKey = id ? `${resource}:${id}` : null;
 
@@ -102,6 +127,7 @@ export class DashboardHandler {
 
       if (isSubscribed) {
         client.socket.send(data);
+        if (outputBytes !== null && id) this.flow.sent(client, id, outputBytes);
       }
     }
   }
@@ -169,6 +195,7 @@ export class DashboardHandler {
     const key = msg.id ? `${msg.resource}:${msg.id}` : `${msg.resource}:*`;
     client.subscriptions.delete(key);
     if (msg.resource === 'session' && msg.id) this.attachViewers.viewerLeft(client, msg.id);
+    if (msg.resource === 'session' && msg.id) this.flow.viewerLeft(client, msg.id);
   }
 
   private sendInitialState(client: ConnectedDashboard, resource: string, id?: string): void {
@@ -213,5 +240,6 @@ export class DashboardHandler {
     }
     this.clients.clear();
     this.attachViewers.dispose();
+    this.flow.dispose();
   }
 }
