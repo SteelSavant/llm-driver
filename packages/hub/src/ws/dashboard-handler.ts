@@ -26,6 +26,8 @@ function sessionOutputBytes(msg: unknown): number | null {
 export class DashboardHandler {
   private clients = new Set<ConnectedDashboard>();
   private readonly dal: DAL;
+  /** Dashboard whose resizes are honoured per session; others are dropped. */
+  private readonly sizeOwner = new Map<string, ConnectedDashboard>();
   private readonly app: FastifyInstance;
 
   private sendToAgent: ((machineId: string, msg: HubToAgentMessage) => boolean) | null = null;
@@ -99,6 +101,7 @@ export class DashboardHandler {
       this.clients.delete(client);
       this.attachViewers.clientGone(client);
       this.flow.clientGone(client);
+      this.releaseSizeOwner(client);
       this.app.log.info('Dashboard client disconnected');
     });
   }
@@ -166,6 +169,12 @@ export class DashboardHandler {
     if (!subscribed || !this.sendToAgent) return;
     const session = this.dal.getSession(msg.sessionId);
     if (!session) return;
+    const owner = this.sizeOwner.get(msg.sessionId);
+    if (!owner || msg.claim === true) this.sizeOwner.set(msg.sessionId, client);
+    else if (owner !== client) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Dropped resize from non-owner dashboard');
+      return;
+    }
     const cols = Math.min(400, Math.max(20, msg.cols));
     const rows = Math.min(200, Math.max(5, msg.rows));
     this.sendToAgent(session.machine_id, {
@@ -196,6 +205,17 @@ export class DashboardHandler {
     client.subscriptions.delete(key);
     if (msg.resource === 'session' && msg.id) this.attachViewers.viewerLeft(client, msg.id);
     if (msg.resource === 'session' && msg.id) this.flow.viewerLeft(client, msg.id);
+    this.releaseSizeOwner(client);
+  }
+
+  /** Clears sizes owned by a client that is no longer subscribed to the session. */
+  private releaseSizeOwner(client: ConnectedDashboard): void {
+    for (const [sessionId, owner] of this.sizeOwner) {
+      if (owner !== client) continue;
+      const subscribed =
+        client.subscriptions.has(`session:${sessionId}`) || client.subscriptions.has('session:*');
+      if (!subscribed || !this.clients.has(client)) this.sizeOwner.delete(sessionId);
+    }
   }
 
   private sendInitialState(client: ConnectedDashboard, resource: string, id?: string): void {
@@ -239,6 +259,7 @@ export class DashboardHandler {
       client.socket.terminate();
     }
     this.clients.clear();
+    this.sizeOwner.clear();
     this.attachViewers.dispose();
     this.flow.dispose();
   }

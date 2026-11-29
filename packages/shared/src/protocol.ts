@@ -369,6 +369,7 @@ export const sessionResizeSchema = z.object({
   sessionId: z.string(),
   cols: z.number().int().min(20).max(500),
   rows: z.number().int().min(5).max(200),
+  claim: z.boolean().optional(),
 });
 export type SessionResizeMessage = z.infer<typeof sessionResizeSchema>;
 

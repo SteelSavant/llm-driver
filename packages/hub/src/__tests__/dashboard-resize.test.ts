@@ -61,4 +61,59 @@ describe('dashboard session:resize forwarding', () => {
     emit(socket, { type: 'session:resize', sessionId: 'nope', cols: 80, rows: 24 });
     expect(sent).toHaveLength(0);
   });
+  describe('size ownership', () => {
+    let other: FakeSocket;
+    const resize = (s: FakeSocket, cols: number, claim?: boolean): void =>
+      emit(s, { type: 'session:resize', sessionId: 's1', cols, rows: 24, ...(claim ? { claim } : {}) });
+    const colsSent = (): number[] =>
+      sent.map((x) => (x.msg as { cols: number }).cols);
+
+    beforeEach(() => {
+      other = new FakeSocket();
+      handler.handleConnection(other as unknown as WebSocket);
+      emit(socket, { type: 'subscribe', resource: 'session', id: 's1' });
+      emit(other, { type: 'subscribe', resource: 'session', id: 's1' });
+    });
+
+    it('drops a second client resize while the first owns', () => {
+      resize(socket, 80);
+      resize(other, 100);
+      expect(colsSent()).toEqual([80]);
+    });
+
+    it('lets claim:true take over and forwards it', () => {
+      resize(socket, 80);
+      resize(other, 100, true);
+      resize(socket, 90);
+      expect(colsSent()).toEqual([80, 100]);
+    });
+
+    it('lets the next resize claim after the owner unsubscribes or closes', () => {
+      resize(socket, 80);
+      emit(socket, { type: 'unsubscribe', resource: 'session', id: 's1' });
+      resize(other, 100);
+      expect(colsSent()).toEqual([80, 100]);
+      emit(other, { type: 'unsubscribe', resource: 'session', id: 's1' });
+      emit(other, { type: 'subscribe', resource: 'session', id: 's1' });
+      other.emit('close');
+      resize(socket, 70);
+      expect(colsSent()).toEqual([80, 100]);
+      emit(socket, { type: 'subscribe', resource: 'session', id: 's1' });
+      resize(socket, 70);
+      expect(colsSent()).toEqual([80, 100, 70]);
+    });
+
+    it('applies the same rules to wildcard subscribers', () => {
+      const wild = new FakeSocket();
+      handler.handleConnection(wild as unknown as WebSocket);
+      emit(wild, { type: 'subscribe', resource: 'session' });
+      resize(wild, 60);
+      resize(socket, 80);
+      expect(colsSent()).toEqual([60]);
+      resize(socket, 85, true);
+      expect(colsSent()).toEqual([60, 85]);
+      resize(wild, 61);
+      expect(colsSent()).toEqual([60, 85]);
+    });
+  });
 });
