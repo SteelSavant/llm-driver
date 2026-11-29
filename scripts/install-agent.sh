@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the claudeHQ agent as a systemd USER service on a devbox.
 #   install-agent.sh --hub-url ws://10.10.50.220:7700 --machine-id devbox [--project-root ~/Projects]
+#   install-agent.sh ... --shell-wrapper   (opt in: interactive `claude` starts inside the chq tmux server)
 #   install-agent.sh --uninstall
 # Tokens come from env CHQ_AGENT_TOKEN / CHQ_HOOK_TOKEN or an interactive prompt, never CLI args.
 set -euo pipefail
@@ -15,13 +16,16 @@ UNIT="$UNIT_DIR/chq-agent.service"
 CHQ_DIR="$HOME/.chq"
 BASHRC="$HOME/.bashrc"
 BASHRC_MARK="# chq-hook-env (managed by install-agent.sh)"
+# Second managed rc line (opt-in): sources the claude() tmux wrapper. Distinct from BASHRC_MARK so each is removable alone.
+WRAP_MARK="# chq-claude-tmux (managed by install-agent.sh)"
+ZSHRC="$HOME/.zshrc"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 die() { echo "error: $*" >&2; exit 1; }
 
 usage() {
   cat >&2 <<EOF
-usage: $0 --hub-url <ws://host:port> --machine-id <id> [--project-root <dir>]
+usage: $0 --hub-url <ws://host:port> --machine-id <id> [--project-root <dir>] [--shell-wrapper]
        $0 --uninstall
 tokens: export CHQ_AGENT_TOKEN and CHQ_HOOK_TOKEN beforehand, or enter them at the prompt.
 EOF
@@ -30,12 +34,13 @@ EOF
 
 [ "$(id -u)" -ne 0 ] || die "refusing to run as root (Claude Code rejects bypass-permissions as root and the agent must use the user's ~/.claude)"
 
-hub_url="" machine_id="" project_root="$HOME/Projects" uninstall=0
+hub_url="" machine_id="" project_root="$HOME/Projects" uninstall=0 shell_wrapper=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --hub-url) [ $# -ge 2 ] || usage; hub_url="$2"; shift 2 ;;
     --machine-id) [ $# -ge 2 ] || usage; machine_id="$2"; shift 2 ;;
     --project-root) [ $# -ge 2 ] || usage; project_root="$2"; shift 2 ;;
+    --shell-wrapper) shell_wrapper=1; shift ;;
     --uninstall) uninstall=1; shift ;;
     -h|--help) usage ;;
     *) usage ;;
@@ -59,6 +64,14 @@ if [ "$uninstall" -eq 1 ]; then
     cat "$tmp" > "$BASHRC"
     rm -f "$tmp"
   fi
+  for rc in "$BASHRC" "$ZSHRC"; do
+    if [ -f "$rc" ] && grep -qF "$WRAP_MARK" "$rc"; then
+      tmp="$(mktemp)"
+      grep -vF "$WRAP_MARK" "$rc" > "$tmp" || true
+      cat "$tmp" > "$rc"
+      rm -f "$tmp"
+    fi
+  done
   systemctl --user daemon-reload 2>/dev/null || true
   echo "Removed unit, env files and ~/.bashrc line. Kept: $CHQ_DIR/config.json, $DEST."
   echo "claudeHQ hooks remain in ~/.claude/settings.json. Remove them with:"
@@ -141,6 +154,16 @@ mv "$SSH_ENV.tmp" "$SSH_ENV"
 chmod 600 "$ENV_FILE" "$ENVD_FILE" "$HOOK_ENV" "$CHQ_DIR/config.json" "$SSH_ENV"
 if ! { [ -f "$BASHRC" ] && grep -qF "$BASHRC_MARK" "$BASHRC"; }; then
   printf '[ -f "$HOME/.config/chq/hook.env" ] && . "$HOME/.config/chq/hook.env" %s\n' "$BASHRC_MARK" >> "$BASHRC"
+fi
+# Opt-in claude() wrapper; guarded with [ -f ] so a removed $DEST never breaks shell startup.
+if [ "$shell_wrapper" -eq 1 ]; then
+  for rc in "$BASHRC" "$ZSHRC"; do
+    # ~/.bashrc is always managed; ~/.zshrc only when the user already has one.
+    [ "$rc" = "$BASHRC" ] || [ -f "$rc" ] || continue
+    if ! { [ -f "$rc" ] && grep -qF "$WRAP_MARK" "$rc"; }; then
+      printf '[ -f "$HOME/.local/share/claudehq/deploy/shell/claude-tmux.sh" ] && . "$HOME/.local/share/claudehq/deploy/shell/claude-tmux.sh" %s\n' "$WRAP_MARK" >> "$rc"
+    fi
+  done
 fi
 
 install -m 644 "$DEST/deploy/systemd/chq-agent.service" "$UNIT"
