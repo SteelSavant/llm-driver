@@ -37,6 +37,7 @@ import { createEnforcementSweeper } from './scheduler/enforcement.js';
 import { createFilesystemSdkClient } from './services/agent-sdk-client.js';
 import { createTelemetryFromEnv } from './costs/telemetry.js';
 import { startRetentionCron } from './retention.js';
+import { pruneApprovalHistory } from './approvals/history-retention.js';
 import { assertAuthConfig, registerAuth, routedPath, verifyToken, type AuthHandle } from './auth.js';
 
 export interface ResolvedFeatures {
@@ -353,6 +354,24 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     recordingsRetentionTimer.unref?.();
   }
 
+  // Policy auto-decision history retention (CHQ_APPROVAL_HISTORY_DAYS, default 30, min 1).
+  const approvalHistoryDaysRaw = Number(process.env.CHQ_APPROVAL_HISTORY_DAYS);
+  const approvalHistoryDays = Math.max(
+    1,
+    Number.isFinite(approvalHistoryDaysRaw) && approvalHistoryDaysRaw > 0 ? approvalHistoryDaysRaw : 30,
+  );
+  const sweepApprovalHistory = (): void => {
+    try {
+      const deleted = pruneApprovalHistory(db, approvalHistoryDays);
+      app.log.info({ deleted, maxAgeDays: approvalHistoryDays }, 'Approval history retention sweep');
+    } catch (err) {
+      app.log.error({ err }, 'Approval history retention sweep failed');
+    }
+  };
+  sweepApprovalHistory();
+  const approvalHistoryTimer = setInterval(sweepApprovalHistory, 6 * 60 * 60 * 1000);
+  approvalHistoryTimer.unref?.();
+
   // SPA fallback
   app.setNotFoundHandler((req, reply) => {
     if (
@@ -375,6 +394,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     app.log.info('Shutting down...');
     enforcementSweeper.stop();
     if (recordingsRetentionTimer) clearInterval(recordingsRetentionTimer);
+    clearInterval(approvalHistoryTimer);
     await telemetry.flush();
     agentHandler.dispose();
     dashboardHandler.dispose();
