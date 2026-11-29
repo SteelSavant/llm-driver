@@ -1,0 +1,844 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "terminal-passthrough",
+  "updated": "2026-11-29T20:16:27Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Hub refuses stop, continue and inbox reply for terminals and leaves terminals out of machine capacity",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/routes/attention.ts",
+        "packages/hub/src/__tests__/terminal-guards.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE \"kind === 'terminal'|isTerminalSession\" packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"kind === 'terminal'|isTerminalSession\" packages/hub/src/routes/attention.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/__tests__/terminal-guards.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/terminal-guards.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5 Identity+Stop rows, Rec 1. Capacity check at routes/sessions.ts:157 counts every running row; exclude kind='terminal'. /stop (sessions.ts:433) audits and answers 202 before the agent refuses (daemon.ts:723): refuse 409 at the hub before sending or auditing. /continue (sessions.ts:517) and POST /api/attention/:id/reply (attention.ts, s_kind) refuse terminals with 409/422 {error}. Tests use a real in-memory DB + Fastify inject, like session-access.test.ts."
+    },
+    {
+      "id": "T-002",
+      "title": "Restart in claudeHQ: hub route sends rehost, waits for the agent's answer, refuses a working session without interrupt",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/__tests__/session-rehost.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"post[^(]*\\(['\\\"]/api/sessions/:id/rehost['\\\"]\" packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'agent:session:rehosted' packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'session.rehost' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/__tests__/session-rehost.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-rehost.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Rec 1 + Analysis 'restart is lossy'. Agent side exists (eec0919: daemon.ts:371 hub:session:rehost, rehost.ts); agent:session:rehosted is currently dropped by agent-handler (switch near :136). Body {interrupt?: boolean}: 409 when agent_status='working' and !interrupt; 409 for kind terminal / not agent_view. Wait by requestId with timeout, same teardown pattern as transcript/continue waits (sessions.ts:452): 200 {ok}, 502 agent error, 504 timeout, 409 agent offline. Audit action session.rehost with details {interrupt}."
+    },
+    {
+      "id": "T-003",
+      "title": "Restart in claudeHQ button on terminal-run sessions, with a confirmation that names what is lost",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/stores/sessions.ts",
+        "packages/dashboard/app/stores/__tests__/sessions.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'Restart in claudeHQ' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'async function rehostSession' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/sessions.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research Rec 1. Shown on view-only (attachable=false, kind interactive) sessions beside the existing /bg and continue-as-copy text ([id].vue:372). Confirmation (ConsoleConfirmAction): the conversation survives; a running tool call and background shells do not. On 409 'working', a second confirmation 'Interrupt the running turn' retries with {interrupt:true}. Loading/error states per nuxt-patterns."
+    },
+    {
+      "id": "T-004",
+      "title": "claudeHQ tmux server starts with a config shipped in deploy/tmux/chq.conf",
+      "role": "infra",
+      "files": [
+        "packages/agent/src/rehost.ts",
+        "packages/agent/src/__tests__/rehost.test.ts",
+        "deploy/tmux/chq.conf"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q 'allow-passthrough on' deploy/tmux/chq.conf",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"extended-keys on\" deploy/tmux/chq.conf && grep -qE \"window-size latest\" deploy/tmux/chq.conf && grep -qE 'history-limit 50000' deploy/tmux/chq.conf",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'chq.conf' packages/agent/src/rehost.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/rehost.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §4 tmux settings + Rec 2: allow-passthrough on, focus-events on, extended-keys on, terminal-features 'xterm*:extkeys', mouse on, escape-time 0, history-limit 50000, status off, window-size latest. Apply with tmux -L chq -f <conf> when the server starts; if the chq server is already running, source-file it once. Replaces the per-session set-option loop (rehost.ts:175). Resolve the conf path relative to the agent install (install-agent.sh copies the repo to $DEST; deploy/ is present there)."
+    },
+    {
+      "id": "T-005",
+      "title": "Protocol and tmux command builders for read-only attach, size-neutral attach and fit-to-screen",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/agent/src/tmux.ts",
+        "packages/agent/src/__tests__/tmux.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -q \"hub:session:fit\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'ignore-size' packages/agent/src/tmux.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export function tmuxFitCommand' packages/agent/src/tmux.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/tmux.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §1 Sizing/Read-only + Rec 3. hub:bg:attach gains mode: 'control'|'readonly' (optional, default control); agent:bg:attached gains sharedSize?: boolean; new hub:session:fit {sessionId}. tmuxAttachCommand(pane, {readonly, ignoreSize}) adds -r or -f ignore-size. tmuxFitCommand(socket, clientTty) = refresh-client -t <tty> -f '!ignore-size'. Client listing: list-clients -t <session> -F '#{client_tty} #{client_pid}'. Keep -L <name> sockets (no -S)."
+    },
+    {
+      "id": "T-006",
+      "title": "Agent attaches size-neutral when another client is present, honours read-only and fit",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/tmux-attach.ts",
+        "packages/agent/src/__tests__/tmux-attach.test.ts"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"case 'hub:session:fit'\" packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'export (async )?function planTmuxAttach' packages/agent/src/tmux-attach.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}|Not implemented' packages/agent/src/tmux-attach.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/tmux-attach.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §1 + Rec 3; today resize is last-writer-wins (daemon.ts:360-364). planTmuxAttach(pane, mode, existingClients) -> {override, sharedSize}: other client present => -f ignore-size; readonly => -r. Readonly attaches ignore hub:session:resize. hub:session:fit finds the agent's own tmux client by its PTY child pid and runs tmuxFitCommand. withTmuxOverride (daemon.ts:716) is the integration point."
+    },
+    {
+      "id": "T-007",
+      "title": "Hub forwards attach mode and adds the fit-to-screen route",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/__tests__/session-fit.test.ts"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"post[^(]*\\(['\\\"]/api/sessions/:id/fit['\\\"]\" packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hub:session:fit' packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/__tests__/session-fit.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-fit.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 3. bgAttachBody (sessions.ts) gains mode 'control'|'readonly'; forwarded in hub:bg:attach. POST /api/sessions/:id/fit -> hub:session:fit, 202; 404 unknown, 409 agent offline or read-only. Make sure agent:bg:attached.sharedSize reaches dashboards."
+    },
+    {
+      "id": "T-008",
+      "title": "Hub detaches an attach only after its last viewer leaves",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/attach-viewers.ts",
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/hub/src/__tests__/attach-viewers.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export class AttachViewers' packages/hub/src/ws/attach-viewers.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'AttachViewers' packages/hub/src/ws/dashboard-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}|Not implemented' packages/hub/src/ws/attach-viewers.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/attach-viewers.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5 Viewers row + Rec 4: today any viewer leaving detaches for everyone ([id].vue:197-204). Count dashboard clients subscribed to session:<id> while the session is attached (set on agent:bg:attached, cleared on agent:bg:detached). Last unsubscribe or socket close starts a 5 s grace, then hub:bg:detach; a resubscribe inside the grace cancels it. Wiring the attached/detached events may need agent-handler.ts/server.ts; fake timers in the test, real DashboardHandler."
+    },
+    {
+      "id": "T-009",
+      "title": "Session page: fit-to-screen button, read-only toggle, read-only tiles never resize, leaving the page no longer detaches",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/terminal/TerminalView.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/stores/sessions.ts"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-007",
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'Fit to this screen' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'async function fitSession' packages/dashboard/app/stores/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'detachSession\\(sessionId' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/dashboard/app/components/terminal/TerminalView.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/stores/__tests__/sessions.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 3+4. TerminalView sendResize returns early when readonly (grid.vue:78 tiles today resize the PTY via session:resize). 'Fit to this screen' shows when agent:bg:attached.sharedSize is true. Read-only toggle re-attaches with mode readonly. Remove the onBeforeUnmount detach ([id].vue:197-204); hub refcount (T-008) owns it. Add store tests for fitSession and attach mode."
+    },
+    {
+      "id": "T-010",
+      "title": "session:output reaches only dashboards subscribed to that session",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/output-subscribers.test.ts"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"broadcastToSubscribers\\('session'\" packages/hub/src/ws/agent-handler.ts packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/__tests__/output-subscribers.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/output-subscribers.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5 Output row: handleSessionOutput (agent-handler.ts:306) uses broadcastToDashboard, which server.ts:162 maps to dashboardHandler.broadcast (all clients). DashboardHandler.broadcastToSubscribers already exists (dashboard-handler.ts:72); give AgentHandler a subscriber sender and use it for session:output only. Test: two clients, one subscribed, only it receives output."
+    },
+    {
+      "id": "T-011",
+      "title": "Keystrokes travel on the dashboard WebSocket, bounded at 64 KiB; flow-control message schemas",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/protocol.ts",
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/hub/src/__tests__/ws-input.test.ts"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"z.literal\\('session:input'\\)\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"z.literal\\('session:ack'\\)\" packages/shared/src/protocol.ts && grep -qE \"z.literal\\('hub:session:flow'\\)\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"case 'session:input'\" packages/hub/src/ws/dashboard-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/__tests__/ws-input.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/ws-input.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5 Input row + Rec 5: typing over REST every 20 ms hits the 100/min limit (TerminalView.vue:17-38, server.ts:200). session:input {sessionId, input<=65536} forwarded as hub:session:input only when the client is subscribed and the session is controllable (not view-only, not a readonly attach). Also add schemas session:ack {sessionId, bytes} and hub:session:flow {sessionId, paused} for T-012/T-013. REST /input stays for TerminalInput.vue."
+    },
+    {
+      "id": "T-012",
+      "title": "Hub output flow control: dashboards ACK written bytes, hub pauses the agent above a watermark",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/flow-control.ts",
+        "packages/hub/src/ws/dashboard-handler.ts",
+        "packages/hub/src/__tests__/flow-control.test.ts"
+      ],
+      "depends_on": [
+        "T-011"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export class OutputFlowControl' packages/hub/src/ws/flow-control.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'hub:session:flow' packages/hub/src/ws/flow-control.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}|Not implemented' packages/hub/src/ws/flow-control.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/flow-control.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 5, xterm.js flow-control guide (watermarks). Unacked bytes per (client, session); above HIGH 512 KiB send hub:session:flow {paused:true}, below LOW 128 KiB {paused:false}; a client unsubscribing/disconnecting drops its counters (and resumes if it was the slowest). Clients that never ACK (old dashboards) must not pause forever: only count clients that have sent at least one ACK."
+    },
+    {
+      "id": "T-013",
+      "title": "Agent pauses and resumes PTY reads on hub flow messages and accepts 64 KiB pastes",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/session.ts",
+        "packages/agent/src/attach-pool.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/attach-pool.test.ts"
+      ],
+      "depends_on": [
+        "T-011",
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"case 'hub:session:flow'\" packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'MAX_INPUT_LENGTH = (65536|64 \\* 1024)' packages/agent/src/session.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE '(pause|resume)\\(' packages/agent/src/session.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/attach-pool.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 5. node-pty IPty.pause()/resume() stop reading the PTY; a paused tmux attach client makes tmux back off for that client only. Session gains pause()/resume(); AttachPool and PtyPool sessions route hub:session:flow by sessionId. Raise MAX_INPUT_LENGTH (session.ts:6) from 4096 to 65536; keep the OSC/DCS/APC stripping. 4 files: soft SPIDR warn accepted (single behaviour across the agent's session plumbing)."
+    },
+    {
+      "id": "T-014",
+      "title": "Terminal sends keystrokes over the WebSocket and ACKs output once xterm has written it",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/terminal/TerminalView.vue",
+        "packages/dashboard/app/composables/useTerminal.ts",
+        "packages/dashboard/app/composables/__tests__/useTerminal.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-011",
+        "T-012"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE \"type: 'session:input'\" packages/dashboard/app/components/terminal/TerminalView.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"type: 'session:ack'\" packages/dashboard/app/components/terminal/TerminalView.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -q '/input' packages/dashboard/app/components/terminal/TerminalView.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/composables/__tests__/useTerminal.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 5. Keep the 20 ms batching but send via ws.send({type:'session:input'}) instead of fetch (TerminalView.vue:27). useTerminal.write(data, onWritten) uses xterm's write callback; ACK accumulated bytes every 64 KiB and on idle. When the socket is down, input is not silently queued forever: drop with a visible notice. TerminalInput.vue keeps REST."
+    },
+    {
+      "id": "T-015",
+      "title": "Agent strips CHQ_AGENT_TOKEN from child process environments",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/child-env.ts",
+        "packages/agent/src/session.ts",
+        "packages/agent/src/agent-view.ts",
+        "packages/agent/src/__tests__/child-env.test.ts"
+      ],
+      "depends_on": [
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export function childEnv' packages/agent/src/child-env.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'childEnv' packages/agent/src/session.ts && grep -q 'childEnv' packages/agent/src/agent-view.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}|Not implemented' packages/agent/src/child-env.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/child-env.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5 Security row + Rec 6: PTY children inherit process.env (session.ts:83) and claude --bg via execFile (agent-view.ts:54); only rehost strips the token (rehost.ts:96 tmuxEnv, reuse childEnv there). Keep the hook token / hook env that approvals need (research §4 HTTP hook headers). 4 files: soft SPIDR warn accepted."
+    },
+    {
+      "id": "T-016",
+      "title": "Agent enforces the project root at attach and at input for tmux terminals",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/tmux-attach.ts",
+        "packages/agent/src/__tests__/tmux-attach.test.ts"
+      ],
+      "depends_on": [
+        "T-006",
+        "T-013"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'export (async )?function checkPaneRoot' packages/agent/src/tmux-attach.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'checkPaneRoot' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/tmux-attach.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Research §5 Security: root is checked when listing panes (daemon.ts:616) but not at attach or input. checkPaneRoot re-reads #{pane_current_path} with display-message at attach time and before forwarding input for terminal panes on a non-chq socket; outside defaultCwd => sendBgError and no write. Uses isWithinRoot from attach-pool.ts."
+    },
+    {
+      "id": "T-017",
+      "title": "The user's default tmux socket is exposed only with a per-machine opt-in",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/config.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/shared/src/__tests__/config.test.ts"
+      ],
+      "depends_on": [
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'exposeDefaultTmuxSocket' packages/shared/src/config.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q 'exposeDefaultTmuxSocket' packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/agent && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/shared && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/config.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 6: TMUX_SOCKETS (tmux.ts:12) lists default+chq for every machine today. agentConfigSchema gains exposeDefaultTmuxSocket: boolean default false (env CHQ_AGENT_EXPOSE_DEFAULT_TMUX_SOCKET via loadConfig prefix). Daemon passes sockets to listTmuxPanes and refuses attach to a default-socket pane when off."
+    },
+    {
+      "id": "T-018",
+      "title": "Hub audits attach, detach and automatic last-viewer detach",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/sessions.ts",
+        "packages/hub/src/ws/attach-viewers.ts",
+        "packages/hub/src/__tests__/session-attach-audit.test.ts"
+      ],
+      "depends_on": [
+        "T-007",
+        "T-008"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q \"'session.attach'\" packages/hub/src/routes/sessions.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q \"'session.detach'\" packages/hub/src/routes/sessions.ts packages/hub/src/ws/attach-viewers.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/hub/src/__tests__/session-attach-audit.test.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx tsc --noEmit --pretty false)",
+          "timeout": 180
+        },
+        {
+          "cmd": "(cd packages/hub && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run src/__tests__/session-attach-audit.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 6: audit attach, detach and restart, not keystrokes. Attach details {mode}; automatic detach actor 'hub' with reason last_viewer. Real audit logger on an in-memory DB."
+    },
+    {
+      "id": "T-019",
+      "title": "Opt-in claude shell function starts interactive terminals inside the chq tmux server",
+      "role": "infra",
+      "files": [
+        "deploy/shell/claude-tmux.sh",
+        "scripts/install-agent.sh",
+        "scripts/test-claude-tmux.sh"
+      ],
+      "depends_on": [
+        "T-004"
+      ],
+      "verify": [
+        {
+          "cmd": "bash -n deploy/shell/claude-tmux.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -q -- '--shell-wrapper' scripts/install-agent.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'TMUX|TERM_PROGRAM' deploy/shell/claude-tmux.sh",
+          "timeout": 10
+        },
+        {
+          "cmd": "bash scripts/test-claude-tmux.sh",
+          "timeout": 120
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 7 + Risks 'shell wrapper'. claude() runs command claude \"$@\" unchanged when: $TMUX set, shell non-interactive, stdin/stdout not a tty, IDE terminal (TERM_PROGRAM=vscode, TERMINAL_EMULATOR=JetBrains-JediTerm, INSIDE_EMACS), or first arg is -p/--print/agents/attach/daemon/stop/mcp/config/--version/-h. Otherwise tmux -L chq -f <chq.conf> new-session -s claude-<n> -c \"$PWD\" claude \"$@\". Works in bash and zsh. install-agent.sh --shell-wrapper adds a marker-managed source line (same pattern as BASHRC_MARK, install-agent.sh:17); uninstall removes it. Test script stubs tmux/claude on PATH and asserts each guard."
+    },
+    {
+      "id": "T-020",
+      "title": "Conversation tab beside the terminal on Claude sessions; phones open on Conversation",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/session/ConversationPanel.vue",
+        "packages/dashboard/app/pages/sessions/[id].vue",
+        "packages/dashboard/app/components/session/__tests__/conversation-panel.test.ts"
+      ],
+      "depends_on": [
+        "T-014",
+        "T-003"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -q 'ConversationPanel' 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"'conversation'\" 'packages/dashboard/app/pages/sessions/[id].vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'TODO|return \\{\\}' packages/dashboard/app/components/session/ConversationPanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "(cd packages/dashboard && PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH npx vitest run app/components/session/__tests__/conversation-panel.test.ts --reporter=dot)",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "Rec 8 + Analysis 'views are complements' (fullscreen renderer keeps no tmux scrollback). Extract the view-only transcript panel ([id].vue:114-150, 397-415: fetch, polling, loading/empty/error+retry) into ConversationPanel; activeTab gains 'conversation' for agent_view sessions with kind != 'terminal'. Default tab on a coarse pointer / narrow viewport is conversation, one tap to terminal. Console parts rules: no Vuetify inside console parts, touch targets >= 44px."
+    }
+  ]
+}

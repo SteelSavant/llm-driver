@@ -316,5 +316,29 @@
     ],
     "status": "complete",
     "path": "docs/_research/2026-11-28_console-redesign-implementation.md"
+  },
+  {
+    "slug": "terminal-passthrough",
+    "title": "Terminal Passthrough: Sharing Real Terminals Through claudeHQ",
+    "date": "2026-11-29",
+    "tags": [
+      "agent",
+      "terminal",
+      "tmux",
+      "sessions",
+      "attach",
+      "mobile",
+      "security",
+      "xterm",
+      "claude-code"
+    ],
+    "packages": [
+      "agent",
+      "hub",
+      "dashboard",
+      "shared"
+    ],
+    "status": "complete",
+    "path": "docs/_research/2026-11-29_terminal-passthrough.md"
   }
 ]

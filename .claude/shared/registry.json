@@ -1,8 +1,8 @@
 {
   "lastResearch": {
-    "slug": "console-redesign-implementation",
-    "date": "2026-11-28",
-    "topic": "Implementing the console redesign (theming, screens, backend gaps)"
+    "slug": "terminal-passthrough",
+    "date": "2026-11-29",
+    "topic": "True terminal passthrough to sessions via tmux, restart in claudeHQ"
   },
   "lastExecution": {
     "skill": "sprint-plan",
