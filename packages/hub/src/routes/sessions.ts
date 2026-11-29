@@ -87,7 +87,8 @@ const transcriptQuery = z.object({ limit: z.coerce.number().int().min(1).max(500
 
 const TRANSCRIPT_TIMEOUT_MS = 10_000;
 const CONTINUE_TIMEOUT_MS = 60_000;
-const REHOST_TIMEOUT_MS = 30_000;
+// Agent worst case: 15 s exit wait + 5 s appear + 2 s stable + tmux calls (10 s timeout each).
+const REHOST_TIMEOUT_MS = 45_000;
 const rehostBody = z.object({ interrupt: z.boolean().optional() }).strict();
 
 export async function sessionRoutes(
