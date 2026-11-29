@@ -41,6 +41,8 @@ defineExpose({ sendInput: onData });
 
 function sendResize(cols: number, rows: number): void {
   emit('fit', { cols, rows });
+  // Read-only views must never drive the PTY size.
+  if (props.readonly) return;
   ws.send({ type: 'session:resize', sessionId: props.sessionId, cols, rows });
 }
 

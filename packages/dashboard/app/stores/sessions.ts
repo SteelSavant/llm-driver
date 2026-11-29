@@ -158,8 +158,22 @@ export const useSessionsStore = defineStore('sessions', () => {
     return { ...data, status: res.status === 201 ? 201 : 202 };
   }
 
-  async function attachSession(id: string, size?: { cols: number; rows: number }): Promise<void> {
-    await postAction(`/api/sessions/${encodeURIComponent(id)}/attach`, size);
+  async function attachSession(
+    id: string,
+    size?: { cols: number; rows: number },
+    mode?: 'control' | 'readonly',
+  ): Promise<{ sharedSize: boolean | null; mode: 'control' | 'readonly' }> {
+    const res = await postAction(`/api/sessions/${encodeURIComponent(id)}/attach`, {
+      ...(size ?? {}),
+      ...(mode ? { mode } : {}),
+    });
+    if (res.status === 202) return { sharedSize: null, mode: mode ?? 'control' };
+    const data = (await res.json()) as { sharedSize?: boolean; mode?: 'control' | 'readonly' };
+    return { sharedSize: data.sharedSize ?? false, mode: data.mode ?? mode ?? 'control' };
+  }
+
+  async function fitSession(id: string): Promise<void> {
+    await postAction(`/api/sessions/${encodeURIComponent(id)}/fit`);
   }
 
   async function detachSession(id: string): Promise<void> {
@@ -239,6 +253,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     handleWsMessage,
     startBgSession,
     attachSession,
+    fitSession,
     detachSession,
     stopBgSession,
   };

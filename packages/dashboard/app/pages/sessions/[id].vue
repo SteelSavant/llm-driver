@@ -39,6 +39,11 @@ const isAgentView = computed(() => session.value?.source === 'agent_view');
 const viewOnly = computed(() => isAgentView.value && session.value?.attachable === false);
 const stopping = ref(false);
 let attached = false;
+const sharedSize = ref<boolean | null>(null);
+const attachMode = ref<'control' | 'readonly'>('control');
+const fitting = ref(false);
+const fitError = ref<string | null>(null);
+const showFit = computed(() => sharedSize.value === true && attachMode.value === 'control');
 // Fitted terminal size (from TerminalView); attach waits for it so the PTY gets the real size.
 const termSize = ref<{ cols: number; rows: number } | null>(null);
 
@@ -57,11 +62,32 @@ async function maybeAttach(): Promise<void> {
   if (attached || !isAgentView.value || viewOnly.value || !termSize.value) return;
   attached = true;
   try {
-    await sessionsStore.attachSession(sessionId.value, termSize.value);
+    const res = await sessionsStore.attachSession(sessionId.value, termSize.value, attachMode.value);
+    sharedSize.value = res.sharedSize;
   } catch (e) {
     attached = false;
     actionError.value = e instanceof Error ? e.message : 'Failed to attach';
   }
+}
+
+async function fitToScreen(): Promise<void> {
+  if (fitting.value) return;
+  fitting.value = true;
+  fitError.value = null;
+  try {
+    await sessionsStore.fitSession(sessionId.value);
+    sharedSize.value = false;
+  } catch (e) {
+    fitError.value = e instanceof Error ? e.message : 'Failed to fit the terminal';
+  } finally {
+    fitting.value = false;
+  }
+}
+
+// Client-side only: this viewer stops sending keystrokes/resizes. The agent's shared attach
+// PTY is not re-attached (attach is a no-op when already attached).
+function toggleReadOnly(): void {
+  attachMode.value = attachMode.value === 'readonly' ? 'control' : 'readonly';
 }
 
 // Approvals: the oldest pending one for this session, live via the store's handlers.
@@ -220,10 +246,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (tick) clearInterval(tick);
   if (transcriptTimer) clearInterval(transcriptTimer);
-  if (attached) {
-    // fire-and-forget: never block navigation
-    sessionsStore.detachSession(sessionId.value).catch(() => undefined);
-  }
 });
 
 function closePanel(): void {
@@ -505,11 +527,31 @@ async function resumeSession(): Promise<void> {
               <TerminalView
                 ref="terminalRef"
                 :session-id="sessionId"
-                :readonly="viewOnly || !isRunning"
+                :readonly="viewOnly || !isRunning || attachMode === 'readonly'"
                 @fit="onTerminalFit"
               />
             </div>
-            <TerminalKeyBar v-if="!viewOnly" @key="onKeyBar" />
+            <div v-if="isAgentView" class="attach-bar">
+              <button
+                type="button"
+                class="attach-bar__btn"
+                :aria-pressed="attachMode === 'readonly'"
+                                @click="toggleReadOnly"
+              >
+                Read only: {{ attachMode === 'readonly' ? 'on' : 'off' }}
+              </button>
+              <button
+                v-if="showFit"
+                type="button"
+                class="attach-bar__btn"
+                :disabled="fitting"
+                @click="fitToScreen"
+              >
+                {{ fitting ? 'Fitting…' : 'Fit to this screen' }}
+              </button>
+              <p v-if="fitError" class="continue-form__error" role="alert">{{ fitError }}</p>
+            </div>
+            <TerminalKeyBar v-if="!viewOnly && attachMode !== 'readonly'" @key="onKeyBar" />
           </v-window-item>
           <v-window-item value="events">
             <div style="min-height: 500px; max-height: 500px; overflow-y: auto">
@@ -616,6 +658,30 @@ async function resumeSession(): Promise<void> {
   margin: 0;
   font-size: 13px;
   color: rgb(var(--v-theme-text-mid));
+}
+.attach-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.attach-bar__btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.attach-bar__btn[aria-pressed='true'] {
+  border-color: rgb(var(--v-theme-primary));
+}
+.attach-bar__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .resume-panel {
   padding: 12px 16px;

@@ -167,3 +167,41 @@ describe('transcript and continue', () => {
     expect(JSON.parse(fetchMock.mock.calls[0]![1]?.body as string)).toEqual({ interrupt: true });
   });
 });
+
+describe('attach and fit', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('attachSession forwards mode and size and returns sharedSize on 200', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(JSON.stringify({ status: 'attached', sharedSize: true, mode: 'readonly' }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await useSessionsStore().attachSession('s1', { cols: 80, rows: 24 }, 'readonly');
+    expect(res).toEqual({ sharedSize: true, mode: 'readonly' });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/sessions/s1/attach');
+    expect(JSON.parse(init?.body as string)).toEqual({ cols: 80, rows: 24, mode: 'readonly' });
+  });
+
+  it('attachSession returns sharedSize null on 202', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'attaching' }), { status: 202 })));
+    expect(await useSessionsStore().attachSession('s1')).toEqual({ sharedSize: null, mode: 'control' });
+  });
+
+  it('fitSession posts to the fit route on 202', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ status: 'fitting' }), { status: 202 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(useSessionsStore().fitSession('s1')).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/sessions/s1/fit');
+    expect(fetchMock.mock.calls[0]![1]?.method).toBe('POST');
+  });
+
+  it('fitSession surfaces the 409 error message', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'read-only attach' }), { status: 409 })));
+    await expect(useSessionsStore().fitSession('s1')).rejects.toThrow('read-only attach');
+  });
+});
