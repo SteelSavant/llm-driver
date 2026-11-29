@@ -171,6 +171,16 @@ describe('approvalRequestSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('should accept held_reason up to 500 characters and reject longer', () => {
+    expect(
+      approvalRequestSchema.parse({ ...minimalValid, held_reason: 'x'.repeat(500) }).held_reason,
+    ).toHaveLength(500);
+    expect(approvalRequestSchema.parse(minimalValid).held_reason).toBeUndefined();
+    expect(
+      approvalRequestSchema.safeParse({ ...minimalValid, held_reason: 'x'.repeat(501) }).success,
+    ).toBe(false);
+  });
+
   it('should accept tool_input at exactly 10,000 characters', () => {
     const result = approvalRequestSchema.safeParse({
       ...minimalValid,

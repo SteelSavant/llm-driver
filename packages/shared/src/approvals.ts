@@ -49,6 +49,7 @@ export const approvalRequestSchema = z.object({
   resolved_by: z.string().optional(),
   policy_rule_id: z.string().optional(),
   response_text: z.string().optional(),
+  held_reason: z.string().max(500).optional(),
   timeout_seconds: z.number().default(300),
   timeout_action: timeoutActionSchema.default('deny'),
   timeout_at: z.number(),
