@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "console-redesign",
-  "updated": "2026-11-29T05:03:12Z",
+  "updated": "2026-11-29T05:14:56Z",
   "tasks": [
     {
       "id": "T-001",
@@ -1258,11 +1258,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:03:57Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'attention_state' packages/shared/src/types.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:03:53Z"
+          },
+          {
+            "cmd": "grep -q 'attention_state' packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:03:53Z"
+          },
+          {
+            "cmd": "grep -q 'attention_state' packages/hub/src/__tests__/dal.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:03:53Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/shared build",
+            "exit": 0,
+            "duration_ms": 1655,
+            "tail": "\n> @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n> tsup\n\nCLI Building entry: src/browser.ts, src/index.ts\nCLI Using tsconfig: tsconfig.json\nCLI tsup v8.5.1\nCLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\nCLI Target: es2022\nCLI Cleaning output folder\nESM Build start\nESM dist/browser.js            2.70 KB\nESM dist/index.js              7.30 KB\nESM dist/chunk-7VSAZJAE.js     24.54 KB\nESM dist/browser.js.map        71.00 B\nESM dist/index.js.map          5.90 KB\nESM dist/chunk-7VSAZJAE.js.map 49.88 KB\nESM ⚡️ Build success in 13ms\nDTS Build start\nDTS ⚡️ Build success in 1087ms\nDTS dist/index.d.ts            5.89 KB\nDTS dist/browser.d.ts          2.57 KB\nDTS dist/browser-CXiP1vQI.d.ts 60.75 KB",
+            "recorded_at": "2026-11-29T05:03:55Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2058,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-29T05:03:57Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/dal.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 624,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m21 passed\u001b[39m\u001b[22m\u001b[90m (21)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:03:57\n\u001b[2m   Duration \u001b[22m 263ms\u001b[2m (transform 41ms, setup 0ms, import 54ms, tests 133ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:03:57Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §5: the Waiting tab needs attention state on the session record. sessions.attention_state exists (migration 020) and is written by attention/store.ts:108; add attention_state: z.string().optional() to sessionRecordSchema and map it in parseSessionRow (dal.ts:492)."
     },
@@ -1300,11 +1349,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:05:16Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'const focused = computed' packages/dashboard/app/stores/attention.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:05:09Z"
+          },
+          {
+            "cmd": "grep -q 'upNext' packages/dashboard/app/stores/attention.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:05:09Z"
+          },
+          {
+            "cmd": "grep -qE 'async function (nudge|kill)' packages/dashboard/app/stores/attention.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:05:09Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/attention.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 738,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m9 passed\u001b[39m\u001b[22m\u001b[90m (9)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:05:10\n\u001b[2m   Duration \u001b[22m 291ms\u001b[2m (transform 34ms, setup 0ms, import 74ms, tests 9ms, environment 135ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:05:10Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5828,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:05:16Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Mockup Inbox.dc.html: filter All|Questions|Approvals|Faults with counts, one focused item, the rest in upNext, bringToFront(id). When the focused item resolves, the next becomes focused. kill(sessionId, source): DELETE /api/sessions/:id for hub sessions, POST /api/sessions/:id/stop for agent_view (research §6, Kill and Stop are split by source). nudge: POST /api/sessions/:id/input with a carriage return. Extend AttentionEntry with the approval and session fields from T-016. Test with a stubbed global fetch (true external)."
     },
@@ -1349,11 +1440,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:07:23Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'Held because' packages/dashboard/app/components/console/InboxFocusCard.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:07:16Z"
+          },
+          {
+            "cmd": "grep -q 'ConsoleActionBar' packages/dashboard/app/pages/inbox/index.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:07:16Z"
+          },
+          {
+            "cmd": "grep -q 'ConsoleConfirmStrip' packages/dashboard/app/pages/inbox/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:07:16Z"
+          },
+          {
+            "cmd": "! grep -nE '<v-chip|<v-dialog|mdi-|TODO' packages/dashboard/app/pages/inbox/index.vue packages/dashboard/app/components/console/InboxFocusCard.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:07:16Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/inbox-focus-card.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 930,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:07:16\n\u001b[2m   Duration \u001b[22m 502ms\u001b[2m (transform 215ms, setup 0ms, import 259ms, tests 28ms, environment 139ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:07:17Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5945,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:07:23Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Mockup Inbox.dc.html. Card: kind, risk, age, title, machine and directory, payload (command or question), 'Held because' line only when a reason exists, 'Remember for similar requests' checkbox for approvals, text input for questions. Action bar by kind: Deny/Approve, Skip/Send, Kill/Nudge. Kill shows the confirm strip ('Kill this session on <machine>? It ends now and cannot be resumed.') before calling the store. Approve and deny call the approvals store respond() with approval.id, passing rememberAsRule. Quick-reply chips are out of scope (no data source). Loading, empty and error states required."
     },
@@ -1392,11 +1532,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:08:19Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'waitingSessions' packages/dashboard/app/stores/sessions.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:08:12Z"
+          },
+          {
+            "cmd": "grep -q 'finishedSessions' packages/dashboard/app/stores/sessions.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:08:12Z"
+          },
+          {
+            "cmd": "grep -q 'export function formatElapsed' packages/dashboard/app/utils/elapsed.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:08:12Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/sessions.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 736,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:08:12\n\u001b[2m   Duration \u001b[22m 290ms\u001b[2m (transform 34ms, setup 0ms, import 75ms, tests 8ms, environment 136ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:08:13Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5997,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:08:19Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Waiting = attention_state in awaiting_reply|awaiting_approval|errored|stalled; running = status running and not waiting; finished = completed|failed|cancelled. formatElapsed(startedAt, endedAt|now) returns '9m', '1h 04m'. Test covers each group, the boundary where a running session is also waiting, and formatElapsed."
     },
@@ -1436,11 +1618,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:09:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'ConsoleUnderlineTabs' packages/dashboard/app/pages/sessions/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:09:35Z"
+          },
+          {
+            "cmd": "grep -q 'ConsoleSessionRow' packages/dashboard/app/pages/sessions/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:09:35Z"
+          },
+          {
+            "cmd": "! grep -nE '<v-data-table|<v-chip|TODO' packages/dashboard/app/pages/sessions/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:09:35Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/session-row.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 917,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:09:35\n\u001b[2m   Duration \u001b[22m 479ms\u001b[2m (transform 201ms, setup 0ms, import 246ms, tests 20ms, environment 139ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:09:36Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6109,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:09:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Mockup PhoneSessions.dc.html: tabs All/Waiting/Running/Finished with counts; row = status square, title (display_name or prompt), machine and directory (the mockup shows branch, which the backend does not have: spec assumption), state word, elapsed. Keep New session and every action the current page offers. Loading, empty and error states."
     },
@@ -1478,11 +1702,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:10:45Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export function stopMode' packages/dashboard/app/utils/stopMode.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:10:39Z"
+          },
+          {
+            "cmd": "grep -q 'ConsoleConfirmStrip' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:10:39Z"
+          },
+          {
+            "cmd": "! grep -n '<v-dialog' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:10:39Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/utils/__tests__/stopMode.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 713,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:10:39\n\u001b[2m   Duration \u001b[22m 251ms\u001b[2m (transform 24ms, setup 0ms, import 33ms, tests 3ms, environment 139ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:10:40Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5918,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:10:45Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "User decision: hub-launched sessions (DELETE /api/sessions/:id, process is killed) show the confirm strip ('Keep running' / 'Stop session'); agent_view sessions (POST /stop, may be resumed) stop on one tap. stopMode(session) returns { route, method, confirm }. The page has three dialogs today ([id].vue:264,277,290): the Stop and Kill confirms become ConsoleConfirmStrip (Kill always confirms), and the Resume form becomes an inline panel, so no v-dialog remains. Research risk: one Stop verb maps to two routes; word the confirm for the kill case only."
     },
@@ -1526,11 +1792,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:12:14Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'ApprovalBanner' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:12:07Z"
+          },
+          {
+            "cmd": "grep -q 'ConsoleReadout' 'packages/dashboard/app/pages/sessions/[id].vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:12:07Z"
+          },
+          {
+            "cmd": "grep -q 'Held because' packages/dashboard/app/components/approval/ApprovalBanner.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:12:07Z"
+          },
+          {
+            "cmd": "! grep -nE '<v-chip|mdi-|TODO' packages/dashboard/app/components/approval/ApprovalBanner.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:12:07Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/approval/__tests__/approval-banner.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 945,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:12:07\n\u001b[2m   Duration \u001b[22m 496ms\u001b[2m (transform 209ms, setup 0ms, import 255ms, tests 24ms, environment 145ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:12:08Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5939,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:12:14Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §5: ApprovalBanner exists but is imported nowhere. Rebuild it on the console parts (no Vuetify inside, so it is testable): risk word, command, 'Held because' when present, Deny and Approve at 44px. The page shows it for the session's pending approval from the approvals store (live via T-006) and a readout of State, Elapsed and Machine. Mockup PhoneSession.dc.html."
     },
@@ -1568,11 +1883,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:13:19Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'async function toggleRule' packages/dashboard/app/stores/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:13:12Z"
+          },
+          {
+            "cmd": "grep -q 'lowRiskPending' packages/dashboard/app/stores/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:13:12Z"
+          },
+          {
+            "cmd": "grep -q 'toggleRule' packages/dashboard/app/stores/__tests__/approvals.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:13:12Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/approvals.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 792,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m10 passed\u001b[39m\u001b[22m\u001b[90m (10)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:13:12\n\u001b[2m   Duration \u001b[22m 345ms\u001b[2m (transform 54ms, setup 0ms, import 131ms, tests 11ms, environment 134ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:13:13Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5987,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:13:19Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "fetchRules (GET /api/approval-policies), toggleRule(id, enabled) (PATCH from T-015, optimistic with rollback on failure), history = resolved approvals newest first with actor derived from resolved_by (user -> 'you', policy -> 'rule', timeout -> 'timeout'), lowRiskPending = pending with risk_level low only. Research §5: today's 'Approve All Safe' includes medium risk (approvals/index.vue:121-123)."
     },
@@ -1618,11 +1975,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:14:56Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'ConsoleUnderlineTabs' packages/dashboard/app/pages/approvals/index.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:14:49Z"
+          },
+          {
+            "cmd": "grep -q 'lowRiskPending' packages/dashboard/app/pages/approvals/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:14:49Z"
+          },
+          {
+            "cmd": "grep -q 'role=\"switch\"' packages/dashboard/app/pages/approvals/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:14:49Z"
+          },
+          {
+            "cmd": "! grep -nE \"risk_level === 'medium'|<v-data-table|<v-chip|TODO\" packages/dashboard/app/pages/approvals/index.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:14:49Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/approval-card.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 931,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:14:50\n\u001b[2m   Duration \u001b[22m 492ms\u001b[2m (transform 207ms, setup 0ms, import 253ms, tests 22ms, environment 141ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:14:50Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5938,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T05:14:56Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Mockup PhoneApprovals.dc.html: tabs Pending/Rules/History. Pending: cards with risk word, command, session and machine, 'Held because', Deny and Approve, plus 'Approve N low-risk' (hidden when N is 0). Rules: name, pattern shown in Tool(specifier) form where derivable (research §7), On/Off switch calling toggleRule. History: decision, command, actor, time. Keep the detail drawer reachable from a card. Loading, empty and error states per tab."
     }

@@ -34,3 +34,22 @@ Ruling: scope-expansion; approval-longpoll.test.ts:124 asserted zero rows after 
 ## 2026-11-29T05:02:22Z verify T-015 ok=true
 ## 2026-11-29T05:02:22Z build T-016 start (attempt 1)
 ## 2026-11-29T05:03:12Z verify T-016 ok=true
+## 2026-11-29T05:03:12Z build T-017 start (attempt 1)
+## 2026-11-29T05:03:57Z verify T-017 ok=true
+## 2026-11-29T05:03:57Z build T-018 start (attempt 1)
+## 2026-11-29T05:05:16Z verify T-018 ok=true
+## 2026-11-29T05:05:16Z build T-019 start (attempt 1)
+## 2026-11-29T05:07:23Z verify T-019 ok=true
+## 2026-11-29T05:07:23Z build T-020 start (attempt 1)
+## 2026-11-29T05:08:19Z verify T-020 ok=true
+## 2026-11-29T05:08:19Z build T-021 start (attempt 1)
+## 2026-11-29T05:09:42Z verify T-021 ok=true
+## 2026-11-29T05:09:42Z build T-022 start (attempt 1)
+## 2026-11-29T05:10:45Z verify T-022 ok=true
+## 2026-11-29T05:10:46Z build T-023 start (attempt 1)
+## 2026-11-29T05:12:14Z verify T-023 ok=true
+## 2026-11-29T05:12:14Z build T-024 start (attempt 1)
+## 2026-11-29T05:13:19Z verify T-024 ok=true
+## 2026-11-29T05:13:19Z build T-025 start (attempt 1)
+## 2026-11-29T05:14:56Z verify T-025 ok=true
+## 2026-11-29T05:15:36Z build complete 25/25 done; full sweep: 1173 tests pass, type-check 5/5, build 4/4, lint 0 errors
