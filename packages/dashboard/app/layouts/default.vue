@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { useTheme, useDisplay } from 'vuetify';
+import { useDisplay } from 'vuetify';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
 import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
@@ -13,7 +13,6 @@ const drawer = ref(mdAndUp.value);
 watch(mdAndUp, (wide) => {
   drawer.value = wide;
 });
-const theme = useTheme();
 
 // HI-05: bind the sidebar connection chip to the real WS state.
 const ws = useWebSocket();
@@ -113,10 +112,6 @@ const routeDisabled = computed(() => {
   const key = requiredFeatureFor(route.path);
   return key !== null && !features.isEnabled(key);
 });
-
-function toggleTheme(): void {
-  theme.global.name.value = theme.global.current.value.dark ? 'light' : 'dark';
-}
 </script>
 
 <template>
@@ -146,11 +141,6 @@ function toggleTheme(): void {
         mdi-bell
       </v-icon>
       <NotificationFeed />
-      <v-btn
-        :icon="theme.global.current.value.dark ? 'mdi-weather-sunny' : 'mdi-weather-night'"
-        variant="text"
-        @click="toggleTheme"
-      />
     </v-app-bar>
 
     <v-navigation-drawer v-model="drawer" :rail="false" :temporary="!mdAndUp">
@@ -179,7 +169,7 @@ function toggleTheme(): void {
     </v-navigation-drawer>
 
     <v-main>
-      <v-container fluid :class="mdAndUp ? 'pa-6' : 'pa-3 pb-16'">
+      <v-container fluid :class="mdAndUp ? 'pa-6' : 'pa-3 content-clear-of-nav'">
         <v-alert v-if="routeDisabled" type="info" variant="tonal">
           This feature is disabled on this hub
         </v-alert>
@@ -187,18 +177,48 @@ function toggleTheme(): void {
       </v-container>
     </v-main>
 
-    <v-bottom-navigation v-if="!mdAndUp" grow color="primary">
-      <v-btn v-for="item in visibleBottomNav" :key="item.to" :to="item.to" :aria-label="item.title">
-        <v-badge
-          v-if="item.to === '/inbox' && attention.openCount > 0"
-          color="error"
-          :content="attention.openCount"
-        >
-          <v-icon>{{ item.icon }}</v-icon>
-        </v-badge>
-        <v-icon v-else>{{ item.icon }}</v-icon>
-        <span>{{ item.title }}</span>
-      </v-btn>
-    </v-bottom-navigation>
+    <nav v-if="!mdAndUp" class="bottom-nav" aria-label="Primary">
+      <NuxtLink v-for="item in visibleBottomNav" :key="item.to" :to="item.to" class="bottom-nav__item">
+        {{ item.title }}
+        <span v-if="item.to === '/inbox' && attention.openCount > 0" class="bottom-nav__count">
+          {{ attention.openCount }}
+        </span>
+      </NuxtLink>
+    </nav>
   </v-app>
 </template>
+
+<style scoped>
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1004;
+  display: flex;
+  background: rgb(var(--v-theme-surface));
+  border-top: 1px solid var(--v-border-color);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-nav__item {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 56px;
+  color: rgb(var(--v-theme-on-surface));
+  text-decoration: none;
+  border-top: 2px solid transparent;
+}
+.bottom-nav__item[aria-current='page'] {
+  border-top-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+}
+.bottom-nav__count {
+  color: rgb(var(--v-theme-error));
+}
+.content-clear-of-nav {
+  padding-bottom: calc(56px + env(safe-area-inset-bottom) + 16px) !important;
+}
+</style>
