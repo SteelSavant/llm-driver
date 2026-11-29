@@ -39,6 +39,46 @@ export const useSessionsStore = defineStore('sessions', () => {
     return sessions.value.filter((s) => (s.tags ?? []).some((t) => sel.has(t)));
   });
 
+  const WAITING_STATES = new Set(['awaiting_reply', 'awaiting_approval', 'errored', 'stalled']);
+  const FINISHED_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+
+  function newestFirst(list: SessionRecord[]): SessionRecord[] {
+    return [...list].sort(
+      (a, b) =>
+        (b.last_activity_at ?? 0) - (a.last_activity_at ?? 0) || b.created_at - a.created_at,
+    );
+  }
+
+  function isWaiting(s: SessionRecord): boolean {
+    return s.status === 'running' && s.attention_state !== undefined && WAITING_STATES.has(s.attention_state);
+  }
+
+  const waitingSessions = computed(() => newestFirst(sessions.value.filter(isWaiting)));
+  const runningSessions = computed(() =>
+    newestFirst(sessions.value.filter((s) => s.status === 'running' && !isWaiting(s))),
+  );
+  const finishedSessions = computed(() =>
+    newestFirst(sessions.value.filter((s) => FINISHED_STATUSES.has(s.status))),
+  );
+  const groupCounts = computed(() => ({
+    all: sessions.value.length,
+    waiting: waitingSessions.value.length,
+    running: runningSessions.value.length,
+    finished: finishedSessions.value.length,
+  }));
+
+  const REFETCH_DEBOUNCE_MS = 400;
+  let refetchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Attention changes may not broadcast session:updated: debounce a full refetch. */
+  function refetchSoon(): void {
+    if (refetchTimer) clearTimeout(refetchTimer);
+    refetchTimer = setTimeout(() => {
+      refetchTimer = null;
+      void fetchSessions();
+    }, REFETCH_DEBOUNCE_MS);
+  }
+
   function toggleTag(tag: string): void {
     const idx = selectedTags.value.indexOf(tag);
     if (idx >= 0) selectedTags.value.splice(idx, 1);
@@ -137,6 +177,11 @@ export const useSessionsStore = defineStore('sessions', () => {
     selectedTags,
     allTags,
     filteredSessions,
+    waitingSessions,
+    runningSessions,
+    finishedSessions,
+    groupCounts,
+    refetchSoon,
     toggleTag,
     clearTagFilter,
     fetchSessions,
