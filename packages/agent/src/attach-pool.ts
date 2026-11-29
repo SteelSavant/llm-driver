@@ -59,6 +59,11 @@ export class AttachPool extends EventEmitter {
     return this.sessions.has(sessionId);
   }
 
+  /** pid of the attach PTY's child process, undefined when not attached. */
+  pid(sessionId: string): number | undefined {
+    return this.sessions.get(sessionId)?.pid;
+  }
+
   get size(): number {
     return this.sessions.size;
   }

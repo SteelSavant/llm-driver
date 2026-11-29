@@ -1,4 +1,6 @@
 import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +17,15 @@ import {
   AgentViewError,
 } from './agent-view.js';
 import { BgReplier } from './bg-reply.js';
-import { listTmuxPanes, findPaneForPid, tmuxPaneSessionId, tmuxAttachCommand, type TmuxPane } from './tmux.js';
+import {
+  listTmuxPanes,
+  findPaneForPid,
+  tmuxPaneSessionId,
+  tmuxAttachCommand,
+  listTmuxClients,
+  type TmuxPane,
+} from './tmux.js';
+import { planTmuxAttach, fitOwnClient } from './tmux-attach.js';
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
@@ -37,6 +47,8 @@ const BG_LIST_ERROR_MIN_GAP_MS = 60_000;
 // Default image for Claude Code containers (can be overridden via env)
 const CONTAINER_IMAGE = process.env.CHQ_CONTAINER_IMAGE ?? 'chq-agent:local';
 // Base path for cloned repos on this agent machine
+const execFileAsync = promisify(execFile);
+
 const REPOS_BASE_PATH = process.env.CHQ_REPOS_PATH ?? path.join(process.env.HOME ?? '/tmp', '.chq', 'repos');
 
 // Track per-container metadata needed for post-exit cleanup
@@ -61,6 +73,8 @@ export class Daemon {
   private readonly bgReplier: BgReplier;
   /** sessionId -> tmux pane, refreshed on every bg sync (Claude-in-tmux and terminal panes). */
   private readonly tmuxPanes = new Map<string, { pane: TmuxPane; terminal: boolean }>();
+  /** sessionId -> how our attach client was started (tmux attaches only). */
+  private readonly tmuxAttached = new Map<string, { readonly: boolean; socket: string; paneId: string }>();
   private readonly tmuxFirstSeen = new Map<string, number>();
   private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
   private bgSyncInFlight = false;
@@ -251,6 +265,7 @@ export class Daemon {
       this.wsClient.send({ type: 'agent:session:output', sessionId, chunks });
     });
     this.attachPool.on('detached', (sessionId: string, reason: DetachReason) => {
+      this.tmuxAttached.delete(sessionId);
       this.wsClient.send({ type: 'agent:bg:detached', sessionId, reason });
     });
 
@@ -347,7 +362,7 @@ export class Daemon {
         void this.handleBgStart(msg);
         break;
       case 'hub:bg:attach':
-        this.handleBgAttach(msg);
+        void this.handleBgAttach(msg);
         break;
       case 'hub:bg:detach':
         if (!this.attachPool.detach(msg.sessionId)) {
@@ -359,8 +374,12 @@ export class Daemon {
         break;
       case 'hub:session:resize':
         // Session ids are unique across pools; each call is a no-op for unknown ids.
+        if (this.tmuxAttached.get(msg.sessionId)?.readonly) break;
         this.attachPool.resize(msg.sessionId, msg.cols, msg.rows);
         this.pool.get(msg.sessionId)?.resize(msg.cols, msg.rows);
+        break;
+      case 'hub:session:fit':
+        void this.handleFit(msg.sessionId);
         break;
       case 'hub:bg:reply':
         void this.handleBgReply(msg.sessionId, msg.text);
@@ -692,24 +711,70 @@ export class Daemon {
     }
   }
 
-  private handleBgAttach(msg: { sessionId: string; cols?: number; rows?: number }): void {
+  private async handleBgAttach(msg: {
+    sessionId: string;
+    cols?: number;
+    rows?: number;
+    mode?: 'control' | 'readonly';
+  }): Promise<void> {
     this.bgReplier.release(msg.sessionId);
     try {
-      this.attachPool.attach(
-        msg.sessionId,
-        this.withTmuxOverride(msg.sessionId, {
-          claudeBinary: this.config.claudeBinary,
-          cwd: this.config.defaultCwd,
-          cols: msg.cols,
-          rows: msg.rows,
-        }),
-      );
-      this.wsClient.send({ type: 'agent:bg:attached', sessionId: msg.sessionId });
+      const entry = this.tmuxPanes.get(msg.sessionId);
+      const opts: AttachOptions = {
+        claudeBinary: this.config.claudeBinary,
+        cwd: this.config.defaultCwd,
+        cols: msg.cols,
+        rows: msg.rows,
+      };
+      let sharedSize: boolean | undefined;
+      let attachOpts = opts;
+      let state: { readonly: boolean; socket: string; paneId: string } | undefined;
+      if (entry) {
+        const existing = (await listTmuxClients(entry.pane.socket, entry.pane.paneId)).length;
+        const plan = planTmuxAttach(entry.pane, msg.mode ?? 'control', existing);
+        attachOpts = { ...opts, override: plan.override };
+        sharedSize = plan.sharedSize;
+        state = { readonly: plan.readonly, socket: entry.pane.socket, paneId: entry.pane.paneId };
+      }
+      this.attachPool.attach(msg.sessionId, attachOpts);
+      if (state) this.tmuxAttached.set(msg.sessionId, state);
+      this.wsClient.send({
+        type: 'agent:bg:attached',
+        sessionId: msg.sessionId,
+        ...(sharedSize !== undefined ? { sharedSize } : {}),
+      });
     } catch (err) {
       log.error({ sessionId: msg.sessionId, err }, 'Attach failed');
       this.sendBgError('attach', err instanceof Error ? err.message : 'attach failed', {
         sessionId: msg.sessionId,
       });
+    }
+  }
+
+  /** Makes our own tmux client count towards window size again (fit to screen). */
+  private async handleFit(sessionId: string): Promise<void> {
+    const st = this.tmuxAttached.get(sessionId);
+    const pid = this.attachPool.pid(sessionId);
+    if (!st || st.readonly || pid === undefined) {
+      this.sendBgError('attach', 'Fit needs a control attach through tmux', { sessionId });
+      return;
+    }
+    try {
+      const ok = await fitOwnClient(
+        {
+          listClients: listTmuxClients,
+          run: async (command, args) => {
+            await execFileAsync(command, args, { timeout: 5000 });
+          },
+        },
+        st.socket,
+        st.paneId,
+        pid,
+      );
+      if (!ok) this.sendBgError('attach', 'tmux client for this attach not found', { sessionId });
+    } catch (err) {
+      log.error({ sessionId, err }, 'Fit failed');
+      this.sendBgError('attach', err instanceof Error ? err.message : 'fit failed', { sessionId });
     }
   }
 
