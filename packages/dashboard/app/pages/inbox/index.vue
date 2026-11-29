@@ -364,7 +364,7 @@ async function retry(): Promise<void> {
 .inbox__empty {
   margin: 0;
   padding: 40px 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   text-align: center;
   opacity: 0.8;
 }
@@ -392,7 +392,7 @@ async function retry(): Promise<void> {
   min-height: 60px;
   padding: 10px 0;
   border: 0;
-  border-bottom: 1px solid var(--v-border-color, currentColor);
+  border-bottom: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: inherit;
   font-family: inherit;
@@ -419,7 +419,7 @@ async function retry(): Promise<void> {
   gap: 12px;
   min-height: 60px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--v-border-color, currentColor);
+  border-bottom: 1px solid rgb(var(--v-border-color));
 }
 .inbox__done-text {
   display: flex;
@@ -441,7 +441,7 @@ async function retry(): Promise<void> {
   min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: inherit;
   font-family: inherit;

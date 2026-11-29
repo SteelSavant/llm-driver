@@ -324,7 +324,7 @@ const shownHistory = computed(() => store.history.slice(0, historyLimit.value));
 .approvals__btn {
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;
@@ -369,7 +369,7 @@ const shownHistory = computed(() => store.history.slice(0, historyLimit.value));
   min-width: 64px;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;

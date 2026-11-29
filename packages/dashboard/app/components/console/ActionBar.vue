@@ -53,7 +53,7 @@ const emit = defineEmits<{
   flex-direction: column;
   gap: 8px;
   padding: 8px 16px;
-  border-top: 1px solid var(--v-border-color, currentColor);
+  border-top: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
 }
@@ -65,7 +65,7 @@ const emit = defineEmits<{
   flex: 1;
   height: 52px;
   padding: 0 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;

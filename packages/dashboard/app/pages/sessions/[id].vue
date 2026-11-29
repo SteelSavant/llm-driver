@@ -374,7 +374,7 @@ async function resumeSession(): Promise<void> {
 <style scoped>
 .resume-panel {
   padding: 12px 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-surface));
 }
 .min-w-0 {

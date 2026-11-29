@@ -74,7 +74,7 @@ function isActive(key: string): boolean {
 .underline-tabs {
   display: flex;
   overflow-x: auto;
-  border-bottom: 1px solid var(--v-border-color, currentColor);
+  border-bottom: 1px solid rgb(var(--v-border-color));
   scrollbar-width: none;
 }
 .underline-tabs::-webkit-scrollbar {

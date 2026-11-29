@@ -157,7 +157,7 @@ function onRemember(event: Event): void {
   gap: 16px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
 }
@@ -236,7 +236,7 @@ function onRemember(event: Event): void {
   width: 100%;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-background));
   color: inherit;
   font-family: inherit;

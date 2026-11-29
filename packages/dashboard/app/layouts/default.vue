@@ -215,7 +215,7 @@ const routeDisabled = computed(() => {
   z-index: 1004;
   display: flex;
   background: rgb(var(--v-theme-surface));
-  border-top: 1px solid var(--v-border-color);
+  border-top: 1px solid rgb(var(--v-border-color));
   padding-bottom: env(safe-area-inset-bottom);
 }
 .bottom-nav__item {

@@ -144,6 +144,7 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
   }
 
   function clear(): void {
+    pendingWrites = [];
     terminal.value?.clear();
   }
 

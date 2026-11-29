@@ -38,7 +38,7 @@ const emit = defineEmits<{
 }
 .row-list :slotted(li) {
   min-height: 56px;
-  border-bottom: 1px solid var(--v-border-color, currentColor);
+  border-bottom: 1px solid rgb(var(--v-border-color));
 }
 .row-list :slotted(li:last-child) {
   border-bottom: 0;
@@ -63,7 +63,7 @@ const emit = defineEmits<{
 .row-list__retry {
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;

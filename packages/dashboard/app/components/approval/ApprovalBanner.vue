@@ -106,7 +106,7 @@ const detail = computed<string>(() => {
 .approval__detail {
   margin: 8px 0;
   padding: 8px 12px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-background));
   font: inherit;
   font-size: 14px;
@@ -142,7 +142,7 @@ const detail = computed<string>(() => {
   flex: 1;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;

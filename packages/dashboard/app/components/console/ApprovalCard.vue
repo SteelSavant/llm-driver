@@ -107,7 +107,7 @@ const age = computed<string>(() => {
 
 <style scoped>
 .acard {
-  border-bottom: 1px solid var(--v-border-color, currentColor);
+  border-bottom: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
 }
@@ -141,7 +141,7 @@ const age = computed<string>(() => {
 }
 .acard__detail {
   padding: 8px 12px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-background));
   font-size: 14px;
   white-space: pre-wrap;
@@ -164,7 +164,7 @@ const age = computed<string>(() => {
   flex: 1;
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid var(--v-border-color, currentColor);
+  border: 1px solid rgb(var(--v-border-color));
   background: transparent;
   color: rgb(var(--v-theme-on-surface));
   font: inherit;
