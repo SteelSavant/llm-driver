@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { dashboardToHubSchema, type HubToAgentMessage, type SessionResizeMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
 import { AttachViewers } from './attach-viewers.js';
+import type { AuditLogger } from '../audit-log.js';
 import { OutputFlowControl, flowMessage } from './flow-control.js';
 
 
@@ -38,7 +39,7 @@ export class DashboardHandler {
   /** Pauses the agent when slow dashboards fall too far behind on output. */
   readonly flow: OutputFlowControl;
 
-  constructor(app: FastifyInstance, dal: DAL) {
+  constructor(app: FastifyInstance, dal: DAL, audit?: Pick<AuditLogger, 'append'>) {
     this.app = app;
     this.dal = dal;
     this.attachViewers = new AttachViewers({
@@ -48,6 +49,7 @@ export class DashboardHandler {
         this.sendToAgent(session.machine_id, { type: 'hub:bg:detach', sessionId });
       },
       log: (msg, sessionId) => this.app.log.info({ sessionId }, msg),
+      audit,
     });
     this.flow = new OutputFlowControl({
       send: (sessionId, paused) => {

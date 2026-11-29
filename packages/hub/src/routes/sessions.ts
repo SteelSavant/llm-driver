@@ -4,6 +4,7 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import type { DAL } from '../dal.js';
 import type { AgentHandler } from '../ws/agent-handler.js';
+import { SESSION_DETACH_AUDIT } from '../ws/attach-viewers.js';
 import type { AuditLogger } from '../audit-log.js';
 import { checkHardStop } from '../costs/hard-stop.js';
 import { streamRecording, getRecordingMeta } from '../recordings.js';
@@ -478,6 +479,17 @@ export async function sessionRoutes(
     }
     const result = await outcome;
     cleanup();
+    // Audited once, after the wait resolves, so the outcome is known (keystrokes are never audited).
+    audit.append({
+      action: 'session.attach',
+      entityType: 'session',
+      entityId: session.id,
+      actor: 'dashboard',
+      details: {
+        mode,
+        outcome: result.kind === 'attached' ? 'attached' : result.kind === 'error' ? 'error' : 'attaching',
+      },
+    });
     if (result.kind === 'attached') {
       attachModes.set(session.id, mode);
       return reply.code(200).send({ status: 'attached', sharedSize: result.sharedSize, mode });
@@ -516,6 +528,13 @@ export async function sessionRoutes(
       sessionId: session.id,
     });
     if (!sent) return reply.code(409).send({ error: 'Agent is not connected' });
+    audit.append({
+      action: SESSION_DETACH_AUDIT,
+      entityType: 'session',
+      entityId: session.id,
+      actor: 'dashboard',
+      details: { reason: 'requested' },
+    });
     return reply.code(202).send({ status: 'detaching' });
   });
 

@@ -158,7 +158,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   const agentHandler = new AgentHandler(app, dal, db, config.recordingsPath);
 
   // Dashboard handler (with subscribe/unsubscribe support)
-  const dashboardHandler = new DashboardHandler(app, dal);
+  const dashboardHandler = new DashboardHandler(app, dal, auditLogger);
   const broadcastToDashboard = (msg: unknown): void => {
     dashboardHandler.broadcast(msg);
   };
