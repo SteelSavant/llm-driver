@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSessionsStore } from '../../stores/sessions';
 import { useMachinesStore } from '../../stores/machines';
-import StatusIndicator from '../../components/StatusIndicator.vue';
+import { useWebSocket } from '../../composables/useWebSocket';
 
 definePageMeta({ layout: 'default' });
 
@@ -11,13 +11,40 @@ const router = useRouter();
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const search = ref('');
-const statusFilter = ref<string | null>(null);
-const machineFilter = ref<string | null>(null);
+const tab = ref('all');
+const machineFilter = ref<string>('');
+const now = ref(Math.floor(Date.now() / 1000));
+const { onMessage } = useWebSocket();
+let tick: ReturnType<typeof setInterval> | null = null;
+const unsubscribers: Array<() => void> = [];
 
 onMounted(() => {
   sessionsStore.fetchSessions();
   machinesStore.fetchMachines();
+  tick = setInterval(() => {
+    now.value = Math.floor(Date.now() / 1000);
+  }, 30_000);
+  unsubscribers.push(
+    onMessage('attention:upserted', () => sessionsStore.refetchSoon()),
+    onMessage('attention:resolved', () => sessionsStore.refetchSoon()),
+  );
 });
+
+onUnmounted(() => {
+  if (tick) clearInterval(tick);
+  for (const off of unsubscribers.splice(0)) off();
+});
+
+const tabItems = computed(() => [
+  { key: 'all', label: 'All', count: sessionsStore.groupCounts.all },
+  { key: 'waiting', label: 'Waiting', count: sessionsStore.groupCounts.waiting },
+  { key: 'running', label: 'Running', count: sessionsStore.groupCounts.running },
+  { key: 'finished', label: 'Finished', count: sessionsStore.groupCounts.finished },
+]);
+
+function machineName(id: string): string {
+  return machinesStore.machineById.get(id)?.display_name ?? id;
+}
 
 // Background (agent-view) session dialog
 const showNew = ref(false);
@@ -66,18 +93,20 @@ async function startSession(): Promise<void> {
   }
 }
 
-function shortId(id: string): string {
-  return id.slice(0, 8);
-}
-
-// CAP-010: start from the store's tag-filtered list, then layer
-// search/status/machine filters on top.
+// CAP-010: start from the tab's group, narrow by the store's selected tags,
+// then layer machine and search filters on top.
 const filteredSessions = computed(() => {
-  let result = sessionsStore.filteredSessions;
+  const group =
+    tab.value === 'waiting'
+      ? sessionsStore.waitingSessions
+      : tab.value === 'running'
+        ? sessionsStore.runningSessions
+        : tab.value === 'finished'
+          ? sessionsStore.finishedSessions
+          : sessionsStore.sessions;
+  const tagged = new Set(sessionsStore.filteredSessions.map((s) => s.id));
+  let result = group.filter((s) => tagged.has(s.id));
 
-  if (statusFilter.value) {
-    result = result.filter((s) => s.status === statusFilter.value);
-  }
   if (machineFilter.value) {
     result = result.filter((s) => s.machine_id === machineFilter.value);
   }
@@ -87,7 +116,8 @@ const filteredSessions = computed(() => {
       (s) =>
         s.prompt.toLowerCase().includes(q) ||
         s.id.toLowerCase().includes(q) ||
-        s.machine_id.toLowerCase().includes(q),
+        s.machine_id.toLowerCase().includes(q) ||
+        (s.display_name ?? '').toLowerCase().includes(q),
     );
   }
   return result;
@@ -97,157 +127,77 @@ const uniqueMachines = computed(() => [
   ...new Set(sessionsStore.sessions.map((s) => s.machine_id)),
 ]);
 
-const statusColor: Record<string, string> = {
-  running: 'success',
-  completed: 'default',
-  failed: 'error',
-  queued: 'info',
-  blocked: 'warning',
-  cancelled: 'default',
-};
-
 function goToSession(id: string): void {
-  router.push(`/sessions/${id}`);
+  void router.push(`/sessions/${id}`);
+}
+
+function goToReplay(id: string): void {
+  void router.push(`/sessions/${id}/replay`);
 }
 </script>
 
 <template>
-  <div>
-    <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
-      <h1 class="text-h4 font-weight-bold">Sessions</h1>
-      <div class="d-flex flex-wrap ga-2">
-        <v-btn color="primary" prepend-icon="mdi-plus" @click="openNew">New background session</v-btn>
-        <v-btn variant="tonal" prepend-icon="mdi-grid" to="/sessions/grid">
-          Grid View
-        </v-btn>
-      </div>
+  <div class="sessions">
+    <header class="sessions__header">
+      <h1 class="sessions__title">Sessions</h1>
+      <button type="button" class="sessions__btn" @click="openNew">New session</button>
+      <NuxtLink to="/sessions/grid" class="sessions__btn">Grid</NuxtLink>
+    </header>
+
+    <ConsoleUnderlineTabs v-model="tab" :items="tabItems" label="Session filter" />
+
+    <div class="sessions__filters">
+      <label class="sessions__field">
+        <span>Search</span>
+        <input v-model="search" type="search" placeholder="Prompts, IDs, machines" />
+      </label>
+      <label class="sessions__field">
+        <span>Machine</span>
+        <select v-model="machineFilter">
+          <option value="">All machines</option>
+          <option v-for="m in uniqueMachines" :key="m" :value="m">{{ machineName(m) }}</option>
+        </select>
+      </label>
     </div>
 
-    <!-- Filters -->
-    <v-row class="mb-4" dense>
-      <v-col cols="12" sm="5">
-        <v-text-field
-          v-model="search"
-          prepend-inner-icon="mdi-magnify"
-          placeholder="Search prompts, IDs, machines..."
-          density="compact"
-          variant="outlined"
-          hide-details
-          clearable
-        />
-      </v-col>
-      <v-col cols="6" sm="3">
-        <v-select
-          v-model="statusFilter"
-          :items="[
-            { title: 'All', value: null },
-            { title: 'Running', value: 'running' },
-            { title: 'Queued', value: 'queued' },
-            { title: 'Completed', value: 'completed' },
-            { title: 'Failed', value: 'failed' },
-          ]"
-          label="Status"
-          density="compact"
-          variant="outlined"
-          hide-details
-        />
-      </v-col>
-      <v-col cols="6" sm="3">
-        <v-select
-          v-model="machineFilter"
-          :items="[{ title: 'All', value: null }, ...uniqueMachines.map(m => ({ title: m, value: m }))]"
-          label="Machine"
-          density="compact"
-          variant="outlined"
-          hide-details
-        />
-      </v-col>
-    </v-row>
-
-    <!-- CAP-010: tag filter pills -->
-    <div v-if="sessionsStore.allTags.length > 0" class="d-flex flex-wrap ga-2 mb-4 align-center">
-      <span class="text-caption text-medium-emphasis mr-2">Tags:</span>
-      <v-chip
-        :color="sessionsStore.selectedTags.length === 0 ? 'primary' : undefined"
-        :variant="sessionsStore.selectedTags.length === 0 ? 'flat' : 'outlined'"
-        size="small"
+    <div v-if="sessionsStore.allTags.length > 0" class="sessions__tags" role="group" aria-label="Tags">
+      <button
+        type="button"
+        class="sessions__tag"
+        :aria-pressed="sessionsStore.selectedTags.length === 0"
         @click="sessionsStore.clearTagFilter()"
       >
-        All
-      </v-chip>
-      <v-chip
-        v-for="tag in sessionsStore.allTags"
-        :key="tag"
-        :color="sessionsStore.selectedTags.includes(tag) ? 'primary' : undefined"
-        :variant="sessionsStore.selectedTags.includes(tag) ? 'flat' : 'outlined'"
-        size="small"
-        @click="sessionsStore.toggleTag(tag)"
+        All tags
+      </button>
+      <button
+        v-for="t in sessionsStore.allTags"
+        :key="t"
+        type="button"
+        class="sessions__tag"
+        :aria-pressed="sessionsStore.selectedTags.includes(t)"
+        @click="sessionsStore.toggleTag(t)"
       >
-        {{ tag }}
-      </v-chip>
+        {{ t }}
+      </button>
     </div>
 
-    <v-skeleton-loader v-if="sessionsStore.loading" type="table" />
-
-    <v-alert v-else-if="sessionsStore.error" type="error" variant="tonal" class="mb-4">
-      {{ sessionsStore.error }}
-      <template #append>
-        <v-btn variant="text" @click="sessionsStore.fetchSessions()">Retry</v-btn>
-      </template>
-    </v-alert>
-
-    <v-alert v-else-if="filteredSessions.length === 0" type="info" variant="tonal">
-      No sessions found.
-    </v-alert>
-
-    <div v-else class="sessions-table">
-    <v-data-table
-      :items="filteredSessions"
-      :headers="[
-        { title: 'Status', key: 'status', width: '100px' },
-        { title: 'Kind', key: 'kind', width: '110px' },
-        { title: 'Agent status', key: 'agent_status', width: '130px' },
-        { title: 'Name', key: 'display_name' },
-        { title: 'Prompt', key: 'prompt' },
-        { title: 'Directory', key: 'cwd' },
-        { title: 'Machine', key: 'machine_id', width: '140px' },
-        { title: 'Created', key: 'created_at', width: '160px' },
-        { title: 'Actions', key: 'actions', width: '120px', sortable: false },
-      ]"
-      density="comfortable"
-      hover
-      items-per-page="25"
-      @click:row="(_: unknown, row: { item: { id: string } }) => goToSession(row.item.id)"
+    <ConsoleRowList
+      :loading="sessionsStore.loading && sessionsStore.sessions.length === 0"
+      :error="sessionsStore.error ? `Failed to load sessions: ${sessionsStore.error}` : null"
+      :empty="filteredSessions.length === 0"
+      empty-text="No sessions here. Start one with New session."
+      @retry="sessionsStore.fetchSessions()"
     >
-      <template #item.status="{ value }">
-        <StatusIndicator :status="value as string" size="small" />
-      </template>
-      <template #item.kind="{ item }">
-        <v-chip v-if="item.kind" size="small" variant="tonal">{{ item.kind }}</v-chip>
-      </template>
-      <template #item.agent_status="{ item }">
-        <v-chip v-if="item.agent_status" size="small" variant="tonal" color="info">{{ item.agent_status }}</v-chip>
-      </template>
-      <template #item.display_name="{ item }">
-        {{ item.display_name ?? shortId(item.id) }}
-      </template>
-      <template #item.cwd="{ value }">
-        <span class="text-truncate d-inline-block" style="max-width: 240px">{{ value }}</span>
-      </template>
-      <template #item.prompt="{ value }">
-        <span class="text-truncate d-inline-block" style="max-width: 400px">{{ value }}</span>
-      </template>
-      <template #item.created_at="{ value }">
-        {{ new Date((value as number) * 1000).toLocaleString() }}
-      </template>
-      <template #item.actions="{ item }">
-        <v-btn icon="mdi-console" size="small" variant="text"
-          @click.stop="goToSession((item as { id: string }).id)" />
-        <v-btn icon="mdi-replay" size="small" variant="text"
-          @click.stop="router.push(`/sessions/${(item as { id: string }).id}/replay`)" />
-      </template>
-    </v-data-table>
-    </div>
+      <ConsoleSessionRow
+        v-for="s in filteredSessions"
+        :key="s.id"
+        :session="s"
+        :machine-name="machineName(s.machine_id)"
+        :now="now"
+        @open="goToSession"
+        @replay="goToReplay"
+      />
+    </ConsoleRowList>
 
     <v-dialog v-model="showNew" max-width="560">
       <v-card>
@@ -291,9 +241,80 @@ function goToSession(id: string): void {
 </template>
 
 <style scoped>
-.sessions-table {
-  max-width: 100%;
+.sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 960px;
   min-width: 0;
-  overflow-x: auto;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+.sessions__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sessions__title {
+  flex-grow: 1;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.sessions__btn,
+.sessions__tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sessions__tag[aria-pressed='true'] {
+  border-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+}
+.sessions__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sessions__field {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+.sessions__field input,
+.sessions__field select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.sessions__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sessions__btn:focus-visible,
+.sessions__tag:focus-visible,
+.sessions__field input:focus-visible,
+.sessions__field select:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
 }
 </style>
