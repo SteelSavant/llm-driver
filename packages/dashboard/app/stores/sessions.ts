@@ -193,7 +193,31 @@ export const useSessionsStore = defineStore('sessions', () => {
     return (await res.json()) as { forkedSessionId?: string };
   }
 
+  async function rehostSession(
+    id: string,
+    opts?: { interrupt?: boolean },
+  ): Promise<{ kind: 'ok' } | { kind: 'working' }> {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/rehost`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(opts?.interrupt ? { interrupt: true } : {}),
+    });
+    if (res.ok) return { kind: 'ok' };
+    let msg = `HTTP ${res.status}`;
+    let code: string | undefined;
+    try {
+      const data = (await res.json()) as { error?: string; code?: string };
+      if (data.error) msg = data.error;
+      code = data.code;
+    } catch {
+      /* non-JSON error body */
+    }
+    if (res.status === 409 && code === 'session_working') return { kind: 'working' };
+    throw new Error(msg);
+  }
+
   return {
+    rehostSession,
     fetchTranscript,
     continueSession,
     sessions,

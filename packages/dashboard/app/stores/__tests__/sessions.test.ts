@@ -131,4 +131,39 @@ describe('transcript and continue', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'agent offline' }), { status: 409 })));
     await expect(useSessionsStore().continueSession('s1', 'x')).rejects.toThrow('agent offline');
   });
+
+  it('rehostSession returns ok and sends an empty body without interrupt', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await useSessionsStore().rehostSession('s1');
+    expect(res).toEqual({ kind: 'ok' });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/sessions/s1/rehost');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({});
+  });
+
+  it('rehostSession returns working on a 409 session_working', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'busy', code: 'session_working' }), { status: 409 })),
+    );
+    expect(await useSessionsStore().rehostSession('s1')).toEqual({ kind: 'working' });
+  });
+
+  it('rehostSession surfaces other error messages, including a 409 without the working code', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'agent offline' }), { status: 409 })));
+    await expect(useSessionsStore().rehostSession('s1')).rejects.toThrow('agent offline');
+  });
+
+  it('rehostSession sends interrupt:true in the body', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await useSessionsStore().rehostSession('s1', { interrupt: true });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]?.body as string)).toEqual({ interrupt: true });
+  });
 });

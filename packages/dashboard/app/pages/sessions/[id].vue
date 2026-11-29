@@ -120,6 +120,9 @@ const conversationRef = ref<HTMLElement | null>(null);
 const continueText = ref('');
 const continuing = ref(false);
 const continueError = ref<string | null>(null);
+const rehostStep = ref<'idle' | 'confirm' | 'interrupt'>('idle');
+const rehosting = ref(false);
+const rehostError = ref<string | null>(null);
 let transcriptTimer: ReturnType<typeof setInterval> | null = null;
 
 async function loadTranscript(): Promise<void> {
@@ -180,6 +183,26 @@ async function continueAsCopy(): Promise<void> {
     continueError.value = e instanceof Error ? e.message : 'Failed to continue the session';
   } finally {
     continuing.value = false;
+  }
+}
+
+async function performRehost(interrupt: boolean): Promise<void> {
+  if (rehosting.value) return;
+  rehosting.value = true;
+  rehostError.value = null;
+  try {
+    const res = await sessionsStore.rehostSession(sessionId.value, interrupt ? { interrupt: true } : undefined);
+    if (res.kind === 'working') {
+      rehostStep.value = 'interrupt';
+      return;
+    }
+    rehostStep.value = 'idle';
+    await sessionsStore.fetchSessions();
+  } catch (e) {
+    rehostStep.value = 'idle';
+    rehostError.value = e instanceof Error ? e.message : 'Failed to restart the session';
+  } finally {
+    rehosting.value = false;
   }
 }
 
@@ -373,6 +396,31 @@ async function resumeSession(): Promise<void> {
         control it from claudeHQ, type /bg in that terminal, or continue it below as a background
         copy.
       </p>
+      <div v-if="viewOnly" class="mb-4 rehost-block">
+        <ConsoleConfirmStrip
+          v-if="rehostStep === 'confirm'"
+          message="Restart this session in claudeHQ? The conversation is kept. A running tool call and background shells are not."
+          cancel-label="Cancel"
+          confirm-label="Restart in claudeHQ"
+          :busy="rehosting"
+          @cancel="rehostStep = 'idle'"
+          @confirm="performRehost(false)"
+        />
+        <ConsoleConfirmStrip
+          v-else-if="rehostStep === 'interrupt'"
+          message="This session is working. Restarting interrupts the running turn."
+          cancel-label="Cancel"
+          confirm-label="Interrupt the running turn"
+          :busy="rehosting"
+          @cancel="rehostStep = 'idle'"
+          @confirm="performRehost(true)"
+        />
+        <v-btn v-else :disabled="rehosting" @click="rehostStep = 'confirm'">
+          {{ rehosting ? 'Restarting…' : 'Restart in claudeHQ' }}
+        </v-btn>
+        <p v-if="rehosting" class="view-notice" role="status">Restarting…</p>
+        <p v-if="rehostError" class="continue-form__error" role="alert">{{ rehostError }}</p>
+      </div>
 
       <!-- Metadata -->
       <v-card class="mb-4">
