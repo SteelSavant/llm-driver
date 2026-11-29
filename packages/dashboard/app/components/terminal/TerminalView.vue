@@ -102,8 +102,6 @@ watch(
   width: 100%;
   height: 100%;
   min-height: 400px;
-  background: #1e1e1e;
-  border-radius: 8px;
   overflow: hidden;
 }
 </style>

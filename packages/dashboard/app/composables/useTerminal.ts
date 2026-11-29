@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import '@xterm/xterm/css/xterm.css';
+import { CONSOLE_COLORS, terminalTheme } from '../theme/tokens';
 
 export interface UseTerminalOptions {
   fontSize?: number;
@@ -14,6 +15,25 @@ export interface UseTerminalOptions {
 }
 
 const RESIZE_DEBOUNCE_MS = 150;
+const TERMINAL_FONT_FAMILY =
+  "'Intel One Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace";
+
+/**
+ * Loads the terminal font weights (400, 700) and the box/block glyph fallback
+ * ('─█' forces the symbols face) before the terminal measures cells.
+ * Never rejects: on failure the terminal opens with the fallback stack.
+ */
+export async function loadTerminalFonts(fonts: FontFaceSet): Promise<void> {
+  try {
+    await Promise.all([
+      fonts.load(`400 14px ${TERMINAL_FONT_FAMILY}`),
+      fonts.load(`700 14px ${TERMINAL_FONT_FAMILY}`),
+      fonts.load(`400 14px ${TERMINAL_FONT_FAMILY}`, '─█'),
+    ]);
+  } catch {
+    // fallback stack is fine
+  }
+}
 
 function isTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
@@ -28,6 +48,8 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
   let sizeDebounce: ReturnType<typeof setTimeout> | null = null;
   let viewportCleanup: (() => void) | null = null;
   const disposables: Array<{ dispose(): void }> = [];
+  let disposed = false;
+  let pendingWrites: string[] = [];
 
   function currentSize(): { cols: number; rows: number } | null {
     const t = terminal.value;
@@ -61,20 +83,20 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     };
   }
 
-  function init(): void {
+  async function init(): Promise<void> {
     if (!containerRef.value) return;
+    if (typeof document !== 'undefined' && document.fonts) {
+      await loadTerminalFonts(document.fonts);
+    }
+    // dispose() or unmount may have happened while fonts were loading
+    if (disposed || !containerRef.value) return;
 
     const term = new Terminal({
       cursorBlink: options?.cursorBlink ?? true,
       fontSize: options?.fontSize ?? 14,
-      fontFamily: 'Menlo, Monaco, "Courier New", monospace',
+      fontFamily: TERMINAL_FONT_FAMILY,
       scrollback: 10000,
-      theme: {
-        background: '#1E1E1E',
-        foreground: '#D4D4D4',
-        cursor: '#AEAFAD',
-        selectionBackground: '#264F78',
-      },
+      theme: terminalTheme(CONSOLE_COLORS.accent),
     });
 
     const fit = new FitAddon();
@@ -112,11 +134,13 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     terminal.value = term;
     fitAddon.value = fit;
     trackVisualViewport(containerRef.value);
+    for (const chunk of pendingWrites.splice(0)) term.write(chunk);
     emitSizeNow();
   }
 
   function write(data: string): void {
-    terminal.value?.write(data);
+    if (terminal.value) terminal.value.write(data);
+    else if (!disposed) pendingWrites.push(data);
   }
 
   function clear(): void {
@@ -124,6 +148,8 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
   }
 
   function dispose(): void {
+    disposed = true;
+    pendingWrites = [];
     if (fitDebounce) clearTimeout(fitDebounce);
     if (sizeDebounce) clearTimeout(sizeDebounce);
     resizeObserver?.disconnect();
@@ -135,7 +161,10 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     fitAddon.value = null;
   }
 
-  onMounted(() => init());
+  onMounted(() => {
+    disposed = false;
+    void init();
+  });
   onUnmounted(() => dispose());
 
   return { terminal, write, clear, dispose, currentSize, emitSizeNow };
