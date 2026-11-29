@@ -53,3 +53,9 @@ Ruling: scope-expansion; approval-longpoll.test.ts:124 asserted zero rows after 
 ## 2026-11-29T05:13:19Z build T-025 start (attempt 1)
 ## 2026-11-29T05:14:56Z verify T-025 ok=true
 ## 2026-11-29T05:15:36Z build complete 25/25 done; full sweep: 1173 tests pass, type-check 5/5, build 4/4, lint 0 errors
+## 2026-11-29T05:17:38Z next row 3 deferred for inbox-and-top-fixes
+Ruling: defer; inbox-and-top-fixes and claudehq-devbox-integration are CONDITIONAL only on items a person must verify (390px layout in a browser, real phone, ntfy); an unattended re-check cannot change that, so the tick checks console-redesign instead (next --loop)
+## 2026-11-29T05:20:22Z build T-026 start (attempt 1)
+## 2026-11-29T05:21:08Z verify T-026 ok=true
+## 2026-11-29T05:21:08Z build T-027 start (attempt 1)
+## 2026-11-29T05:22:05Z verify T-027 ok=true
