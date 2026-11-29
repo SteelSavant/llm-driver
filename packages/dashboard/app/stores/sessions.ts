@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
-import type { SessionRecord, HubToDashboardMessage } from '@chq/shared/browser';
+import type { SessionRecord, HubToDashboardMessage, TranscriptMessage } from '@chq/shared/browser';
 
 export const useSessionsStore = defineStore('sessions', () => {
   const sessions = ref<SessionRecord[]>([]);
@@ -10,9 +10,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   // CAP-010: tag filter state
   const selectedTags = ref<string[]>([]);
 
-  const activeSessions = computed(() =>
-    sessions.value.filter((s) => s.status === 'running'),
-  );
+  const activeSessions = computed(() => sessions.value.filter((s) => s.status === 'running'));
 
   const sessionById = computed(() => {
     const map = new Map<string, SessionRecord>();
@@ -50,7 +48,11 @@ export const useSessionsStore = defineStore('sessions', () => {
   }
 
   function isWaiting(s: SessionRecord): boolean {
-    return s.status === 'running' && s.attention_state !== undefined && WAITING_STATES.has(s.attention_state);
+    return (
+      s.status === 'running' &&
+      s.attention_state !== undefined &&
+      WAITING_STATES.has(s.attention_state)
+    );
   }
 
   const waitingSessions = computed(() => newestFirst(sessions.value.filter(isWaiting)));
@@ -168,7 +170,32 @@ export const useSessionsStore = defineStore('sessions', () => {
     await postAction(`/api/sessions/${encodeURIComponent(id)}/stop`);
   }
 
+  async function fetchTranscript(
+    id: string,
+    limit = 100,
+  ): Promise<{ messages: TranscriptMessage[]; truncated: boolean }> {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/transcript?limit=${limit}`);
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data.error) msg = data.error;
+      } catch {
+        /* non-JSON error body */
+      }
+      throw new Error(msg);
+    }
+    return (await res.json()) as { messages: TranscriptMessage[]; truncated: boolean };
+  }
+
+  async function continueSession(id: string, text: string): Promise<{ forkedSessionId?: string }> {
+    const res = await postAction(`/api/sessions/${encodeURIComponent(id)}/continue`, { text });
+    return (await res.json()) as { forkedSessionId?: string };
+  }
+
   return {
+    fetchTranscript,
+    continueSession,
     sessions,
     loading,
     error,

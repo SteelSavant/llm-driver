@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { TranscriptMessage } from '@chq/shared/browser';
+import ConsoleConversation from '../../components/console/Conversation.vue';
 import type { StatusTone } from '../../components/console/StatusWord.vue';
 import type { ReadoutItem } from '../../components/console/Readout.vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -109,6 +111,78 @@ const readoutItems = computed<ReadoutItem[]>(() => {
   ];
 });
 
+// View-only sessions: read the conversation instead of mounting a terminal.
+const transcript = ref<TranscriptMessage[]>([]);
+const transcriptTruncated = ref(false);
+const transcriptLoading = ref(false);
+const transcriptError = ref<string | null>(null);
+const conversationRef = ref<HTMLElement | null>(null);
+const continueText = ref('');
+const continuing = ref(false);
+const continueError = ref<string | null>(null);
+let transcriptTimer: ReturnType<typeof setInterval> | null = null;
+
+async function loadTranscript(): Promise<void> {
+  transcriptLoading.value = true;
+  const el = conversationRef.value;
+  const wasAtBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  try {
+    const res = await sessionsStore.fetchTranscript(sessionId.value);
+    transcript.value = res.messages;
+    transcriptTruncated.value = res.truncated;
+    transcriptError.value = null;
+    if (wasAtBottom) {
+      await nextTick();
+      const box = conversationRef.value;
+      if (box) box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) {
+    transcriptError.value = e instanceof Error ? e.message : 'Failed to load the conversation';
+  } finally {
+    transcriptLoading.value = false;
+  }
+}
+
+function startTranscriptPolling(): void {
+  if (transcriptTimer) return;
+  transcriptTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && session.value && !isCompleted.value && session.value.status !== 'cancelled') {
+      void loadTranscript();
+    }
+  }, 10_000);
+}
+
+watch(
+  viewOnly,
+  (v) => {
+    if (v) {
+      void loadTranscript();
+      startTranscriptPolling();
+    }
+  },
+  { immediate: true },
+);
+
+async function continueAsCopy(): Promise<void> {
+  const text = continueText.value.trim();
+  if (!text || continuing.value) return;
+  continuing.value = true;
+  continueError.value = null;
+  try {
+    const res = await sessionsStore.continueSession(sessionId.value, text);
+    continueText.value = '';
+    if (res.forkedSessionId) {
+      await router.push(`/sessions/${res.forkedSessionId}`);
+    } else {
+      await Promise.all([sessionsStore.fetchSessions(), loadTranscript()]);
+    }
+  } catch (e) {
+    continueError.value = e instanceof Error ? e.message : 'Failed to continue the session';
+  } finally {
+    continuing.value = false;
+  }
+}
+
 onMounted(async () => {
   tick = setInterval(() => {
     if (isRunning.value) nowSec.value = Date.now() / 1000;
@@ -122,6 +196,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (tick) clearInterval(tick);
+  if (transcriptTimer) clearInterval(transcriptTimer);
   if (attached) {
     // fire-and-forget: never block navigation
     sessionsStore.detachSession(sessionId.value).catch(() => undefined);
@@ -293,14 +368,11 @@ async function resumeSession(): Promise<void> {
     </v-alert>
 
     <template v-else-if="session">
-      <v-alert v-if="viewOnly" type="info" variant="tonal" class="mb-4">
-        Interactive sessions started outside claudeHQ are view-only; they cannot be attached.
-        <div class="text-caption mt-1 text-break">
-          {{ session.display_name ?? session.id }} · {{ session.kind ?? 'unknown' }} ·
-          {{ session.agent_status ?? session.status }} · {{ session.machine_id }} ·
-          {{ session.cwd }}
-        </div>
-      </v-alert>
+      <p v-if="viewOnly" class="view-notice">
+        This session is running in a terminal on {{ session.machine_id }}. You can read it here. To
+        control it from claudeHQ, type /bg in that terminal, or continue it below as a background
+        copy.
+      </p>
 
       <!-- Metadata -->
       <v-card class="mb-4">
@@ -322,8 +394,52 @@ async function resumeSession(): Promise<void> {
         </v-card-text>
       </v-card>
 
+      <section v-if="viewOnly" class="mb-4 conversation-panel" aria-label="Conversation">
+        <div class="conversation-panel__head">
+          <h2 class="conversation-panel__title">Conversation</h2>
+          <button
+            type="button"
+            class="conversation-panel__btn"
+            :disabled="transcriptLoading"
+            @click="loadTranscript"
+          >
+            Refresh
+          </button>
+        </div>
+        <div ref="conversationRef" class="conversation-panel__scroll">
+          <ConsoleConversation
+            :messages="transcript"
+            :loading="transcriptLoading"
+            :error="transcriptError"
+            :truncated="transcriptTruncated"
+            @retry="loadTranscript"
+          />
+        </div>
+        <form class="continue-form" @submit.prevent="continueAsCopy">
+          <label class="continue-form__label" for="continue-text">Continue as a background copy</label>
+          <textarea
+            id="continue-text"
+            v-model="continueText"
+            class="continue-form__input"
+            rows="2"
+          />
+          <p v-if="continueError" class="continue-form__error" role="alert">{{ continueError }}</p>
+          <button
+            type="submit"
+            class="continue-form__submit"
+            :disabled="!continueText.trim() || continuing"
+          >
+            Send and continue
+          </button>
+          <p class="continue-form__hint">
+            The terminal session is not changed. The copy continues from the same conversation in
+            the same directory.
+          </p>
+        </form>
+      </section>
+
       <!-- Terminal / Events tabs -->
-      <v-card class="mb-4">
+      <v-card v-if="!viewOnly" class="mb-4">
         <v-tabs v-model="activeTab" density="compact">
           <v-tab value="terminal">
             <v-icon start>mdi-console</v-icon>
@@ -366,12 +482,93 @@ async function resumeSession(): Promise<void> {
       />
 
       <!-- Input -->
-      <TerminalInput :session-id="sessionId" :disabled="!isRunning || viewOnly" />
+      <TerminalInput v-if="!viewOnly" :session-id="sessionId" :disabled="!isRunning" />
     </template>
   </div>
 </template>
 
 <style scoped>
+.view-notice {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: rgb(var(--v-theme-text-mid));
+  overflow-wrap: anywhere;
+}
+.conversation-panel {
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: rgb(var(--v-theme-surface));
+}
+.conversation-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.conversation-panel__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+.conversation-panel__btn,
+.continue-form__submit {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.conversation-panel__btn:disabled,
+.continue-form__submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.conversation-panel__scroll {
+  max-height: 60vh;
+  margin: 12px 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.continue-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(var(--v-border-color));
+}
+.continue-form__label {
+  font-size: 14px;
+}
+.continue-form__input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: rgb(var(--v-theme-background));
+  color: inherit;
+  font-family: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.continue-form__submit {
+  align-self: flex-start;
+  border-color: rgb(var(--v-theme-primary));
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+.continue-form__error {
+  margin: 0;
+  color: rgb(var(--v-theme-error));
+  overflow-wrap: anywhere;
+}
+.continue-form__hint {
+  margin: 0;
+  font-size: 13px;
+  color: rgb(var(--v-theme-text-mid));
+}
 .resume-panel {
   padding: 12px 16px;
   border: 1px solid rgb(var(--v-border-color));

@@ -90,3 +90,45 @@ describe('formatElapsed', () => {
     expect(formatElapsed(0, undefined, 540)).toBe('9m');
   });
 });
+
+describe('transcript and continue', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fetchTranscript returns messages and requests the limit', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ messages: [{ role: 'user', text: 'hi' }], truncated: true }), {
+          status: 200,
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await useSessionsStore().fetchTranscript('s1', 50);
+    expect(res).toEqual({ messages: [{ role: 'user', text: 'hi' }], truncated: true });
+    expect(fetchMock).toHaveBeenCalledWith('/api/sessions/s1/transcript?limit=50');
+  });
+
+  it('fetchTranscript surfaces the server error text', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'no transcript' }), { status: 404 })));
+    await expect(useSessionsStore().fetchTranscript('s1')).rejects.toThrow('no transcript');
+  });
+
+  it('continueSession posts text and returns forkedSessionId', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(JSON.stringify({ ok: true, forkedSessionId: 'f1' }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await useSessionsStore().continueSession('s1', 'go on');
+    expect(res.forkedSessionId).toBe('f1');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/sessions/s1/continue');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ text: 'go on' });
+  });
+
+  it('continueSession surfaces the server error text', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'agent offline' }), { status: 409 })));
+    await expect(useSessionsStore().continueSession('s1', 'x')).rejects.toThrow('agent offline');
+  });
+});
