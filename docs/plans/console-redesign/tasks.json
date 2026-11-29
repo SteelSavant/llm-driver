@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "console-redesign",
-  "updated": "2026-11-29T04:47:49Z",
+  "updated": "2026-11-29T04:56:45Z",
   "tasks": [
     {
       "id": "T-001",
@@ -27,11 +27,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:51:27Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q '@vue/test-utils' packages/dashboard/package.json",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:51:26Z"
+          },
+          {
+            "cmd": "grep -q '@vitejs/plugin-vue' packages/dashboard/vitest.config.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:51:26Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/harness.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 712,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:51:27\n\u001b[2m   Duration \u001b[22m 281ms\u001b[2m (transform 18ms, setup 0ms, import 59ms, tests 8ms, environment 141ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:51:27Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: dashboard has no tests. vitest.config.ts: name 'dashboard', include app/**/*.test.ts, environment happy-dom, @vitejs/plugin-vue, alias ~ and @ to app/. Add a test script. Root vitest.config.ts already globs packages/*. Nuxt auto-imports do not exist under Vitest: tested files import from 'vue' and 'pinia' explicitly. harness.test.ts mounts a render-function component and asserts its text."
     },
@@ -73,11 +101,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:52:33Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export const CONSOLE_COLORS' packages/dashboard/app/theme/tokens.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:52:27Z"
+          },
+          {
+            "cmd": "grep -q 'export function terminalTheme' packages/dashboard/app/theme/tokens.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:52:27Z"
+          },
+          {
+            "cmd": "grep -q 'rounded: 0' packages/dashboard/app/plugins/vuetify.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:52:27Z"
+          },
+          {
+            "cmd": "! grep -nE 'light:|#7C4DFF|TODO' packages/dashboard/app/plugins/vuetify.ts packages/dashboard/app/theme/tokens.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:52:27Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/theme/__tests__/tokens.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 699,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m19 passed\u001b[39m\u001b[22m\u001b[90m (19)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:52:27\n\u001b[2m   Duration \u001b[22m 247ms\u001b[2m (transform 27ms, setup 0ms, import 35ms, tests 3ms, environment 137ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:52:28Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5756,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T04:52:33Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §2 gives the exact theme and defaults object. tokens.ts is the single source: CONSOLE_COLORS (ground #08090A, panel #101314, inset #050607, lines #23292C/#3A444A/#1A1F22, ink #ECEFEC, mid #AAB3AD, accent #C8FF2E, on-accent #0A0F00, amber #FFB020, ice #7FE3FF, fault #FF6A4D, add #9BE86A, del #FF8E78) and terminalTheme(accent) returning an xterm ITheme per research §4, with blue #6FA8FF and magenta #D59BFF (spec assumption). Test asserts WCAG AA (>=4.5) for each text colour on ground and panel and that terminalTheme sets cursor to the accent."
     },
@@ -119,11 +196,60 @@
           "timeout": 600
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:53:15Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q '@fontsource-variable/intel-one-mono' packages/dashboard/package.json",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:07Z"
+          },
+          {
+            "cmd": "grep -q '@fontsource-variable/intel-one-mono' packages/dashboard/nuxt.config.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:07Z"
+          },
+          {
+            "cmd": "grep -q 'assets/console.css' packages/dashboard/nuxt.config.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:07Z"
+          },
+          {
+            "cmd": "grep -q -- '--v-font-body' packages/dashboard/app/assets/console.css",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:08Z"
+          },
+          {
+            "cmd": "! grep -rn 'fonts.googleapis' packages/dashboard/nuxt.config.ts packages/dashboard/app/assets",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:08Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard build",
+            "exit": 0,
+            "duration_ms": 7376,
+            "tail": "nuxt/.nuxt/dist/client/_nuxt/CiI2H_wV.js                                             739.42 kB │ gzip: 244.15 kB\n\n WARN \n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\n\nℹ ✓ built in 5.80s\n✔ Client built in 5812ms\nℹ Building server...\nℹ vite v7.3.1 building ssr environment for production...\nℹ transforming...\nℹ ✓ 1 modules transformed.\nℹ rendering chunks...\nℹ ✓ built in 7ms\n✔ Server built in 16ms\n[nitro] ℹ Initializing prerenderer\n[nitro] ℹ Prerendering 23 initial routes with crawler\n[nitro]   ├─ /approvals (17ms)\n[nitro]   ├─ /costs (17ms)\n[nitro]   ├─ /agents (17ms)\n[nitro]   ├─ /help (17ms)\n[nitro]   ├─ /inbox (18ms)\n[nitro]   ├─ /login (18ms)\n[nitro]   ├─ /machines (18ms)\n[nitro]   ├─ /prs (18ms)\n[nitro]   ├─ /jobs (18ms)\n[nitro]   ├─ /repos (18ms)\n[nitro]   ├─ /queues (18ms)\n[nitro]   ├─ /sessions (18ms)\n[nitro]   ├─ /workspaces (18ms)\n[nitro]   ├─ /scheduled-tasks (18ms)\n[nitro]   ├─ / (18ms)\n[nitro]   ├─ /404.html (18ms)\n[nitro]   ├─ /200.html (18ms)\n[nitro]   ├─ /index.html (19ms)\n[nitro]   ├─ /settings/approval-policies (16ms)\n[nitro]   ├─ /sessions/grid (16ms)\n[nitro]   ├─ /jobs/batch (17ms)\n[nitro]   ├─ /settings/github (17ms)\n[nitro]   ├─ /settings/github/wizard (17ms)\n[nitro] ℹ Prerendered 23 routes in 0.331 seconds\n[nitro] ✔ Generated public .output/public\n[nitro] ✔ You can preview this build using npx serve .output/public\n│\n▲  HTML content not prerendered because ssr: false was set.\n│\n●  You can read more in https://nuxt.com/docs/getting-started/deployment#static-hosting.\n│\n└  ✨ You can now deploy .output/public to any static hosting!",
+            "recorded_at": "2026-11-29T04:53:15Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §3: import the full package CSS (not the latin-only file) so the symbols2 subset with box-drawing glyphs is bundled. Family name is 'Intel One Mono Variable'. console.css is unlayered so it wins over Vuetify 4 layers: set --v-font-body and --v-font-heading, .v-btn letter-spacing 0. Depends on T-001 only because both edit package.json."
     },
@@ -151,11 +277,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:53:58Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -nE 'toggleTheme|mdi-weather' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:52Z"
+          },
+          {
+            "cmd": "grep -q 'aria-current' packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:53:52Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5899,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T04:53:58Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "User decision: light theme dropped. Mockups Inbox.dc.html and PhoneSessions.dc.html (artifact J8LRhwVRMTnBKPHXEa2v5W) show the phone chrome: 4-item text bottom nav with a 2px accent top border on the active item, 44px targets, no icons. Keep the feature gating and the notification-permission control. Wide layout keeps the drawer (Deck is a later plan)."
     },
@@ -194,11 +348,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:54:50Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export async function loadTerminalFonts' packages/dashboard/app/composables/useTerminal.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:54:44Z"
+          },
+          {
+            "cmd": "grep -q 'terminalTheme' packages/dashboard/app/composables/useTerminal.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:54:44Z"
+          },
+          {
+            "cmd": "! grep -nE '#1E1E1E|Menlo, Monaco' packages/dashboard/app/composables/useTerminal.ts packages/dashboard/app/components/terminal/TerminalView.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:54:44Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/composables/__tests__/useTerminal.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 732,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:54:44\n\u001b[2m   Duration \u001b[22m 282ms\u001b[2m (transform 32ms, setup 0ms, import 68ms, tests 3ms, environment 139ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:54:44Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5814,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T04:54:50Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §4: await document.fonts.load for weights 400 and 700 and once with the text '─█' (forces symbols2) before terminal.open; a rejected load must still open the terminal with the fallback stack. loadTerminalFonts(fonts: FontFaceSet) is exported so the test passes a fake FontFaceSet and asserts the three requests and that a rejection resolves. @xterm/* may be mocked in the test (true external needing a canvas). TerminalView.vue: remove hardcoded background and the 8px radius."
     },
@@ -240,11 +436,60 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:55:47Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q \"onMessage('session:updated'\" packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:55:40Z"
+          },
+          {
+            "cmd": "grep -q \"onMessage('machine:updated'\" packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:55:40Z"
+          },
+          {
+            "cmd": "grep -q \"onMessage('approval:requested'\" packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:55:40Z"
+          },
+          {
+            "cmd": "grep -qE 'function handle(Requested|WsMessage)' packages/dashboard/app/stores/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:55:40Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/approvals.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 799,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:55:41\n\u001b[2m   Duration \u001b[22m 355ms\u001b[2m (transform 51ms, setup 0ms, import 133ms, tests 8ms, environment 140ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:55:41Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 5822,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-29T04:55:47Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research Analysis, inherited bugs: handleWsMessage in stores/sessions.ts:66 and stores/machines.ts:36 has no caller; approval:requested is consumed only by browser notifications. Follow the existing attention wiring at layouts/default.vue:78-79 and unsubscribe on unmount. Approvals store gains handlers for approval:requested (insert if absent) and approval:resolved (update status). Test drives the store handlers with message objects built from the shared schemas."
     },
@@ -275,11 +520,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:56:17Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "! grep -n 'parseInt(req.query.hours' packages/hub/src/routes/health.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:56:14Z"
+          },
+          {
+            "cmd": "grep -q 'hours=0.5' packages/hub/src/__tests__/machine-health.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:56:14Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2065,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-29T04:56:16Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/machine-health.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 596,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:56:17\n\u001b[2m   Duration \u001b[22m 239ms\u001b[2m (transform 38ms, setup 0ms, import 78ms, tests 82ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:56:17Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research: MachineCard.vue:67 requests hours=0.5 but health.ts:45 uses parseInt, giving a zero-hour window and empty sparklines. Parse as a number, reject NaN or <=0 with 400, cap at 168. Test: a row 10 minutes old is returned for hours=0.5 and a row 40 minutes old is not."
     },
@@ -310,11 +590,46 @@
           "timeout": 10
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:56:45Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'Nuxt 4' .claude/rules/nuxt-patterns.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:56:45Z"
+          },
+          {
+            "cmd": "grep -q 'Vuetify 4' .claude/rules/nuxt-patterns.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:56:45Z"
+          },
+          {
+            "cmd": "grep -q '@xterm/xterm' .claude/rules/xterm-integration.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:56:45Z"
+          },
+          {
+            "cmd": "! grep -nE \"from 'xterm(-addon-[a-z]+)?'\" .claude/rules/xterm-integration.md",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:56:45Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §1: installed versions are Vuetify 4.0.2, Nuxt 4.4.2, @xterm/xterm 6.0.0. Also record: square corners and no elevation come from plugin defaults; colours come from app/theme/tokens.ts; shared console parts live in components/console; await the font before terminal.open."
     },
