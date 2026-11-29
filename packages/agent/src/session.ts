@@ -3,6 +3,7 @@ import type { OutputChunk } from '@chq/shared';
 import { EventEmitter } from 'node:events';
 import pino from 'pino';
 import { Scrubber } from './scrubber.js';
+import { childEnv } from './child-env.js';
 
 const log = pino({ name: 'chq-agent-session' });
 
@@ -92,7 +93,7 @@ export class PtySession extends EventEmitter {
       cols: cols ?? 120,
       rows: rows ?? 30,
       cwd,
-      env: { ...process.env, ...env } as Record<string, string>,
+      env: childEnv(process.env, env),
     });
 
     this.setState('running');

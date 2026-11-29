@@ -10,6 +10,7 @@ import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pino from 'pino';
+import { childEnv } from './child-env.js';
 import { isWithinRoot } from './attach-pool.js';
 import { findPaneForPid, listTmuxPanes, readProcPpid, type TmuxPane } from './tmux.js';
 
@@ -97,8 +98,7 @@ function namesClaude(cmdline: string, claudeBinary: string): boolean {
 
 /** Environment handed to tmux: no agent token, a fixed TERM. */
 function tmuxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const { CHQ_AGENT_TOKEN: _token, ...rest } = env;
-  return { ...rest, TERM: 'xterm-256color' };
+  return childEnv(env, { TERM: 'xterm-256color' });
 }
 
 /**

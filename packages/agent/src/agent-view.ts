@@ -8,6 +8,7 @@
  */
 import { execFile } from 'node:child_process';
 import { z } from 'zod';
+import { childEnv } from './child-env.js';
 
 export const agentSessionSchema = z
   .object({
@@ -54,7 +55,12 @@ function run(
     execFile(
       binary,
       args,
-      { cwd: opts.cwd, timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, maxBuffer: MAX_BUFFER },
+      {
+        cwd: opts.cwd,
+        timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        maxBuffer: MAX_BUFFER,
+        env: childEnv(),
+      },
       (err, stdout) => {
         if (err) {
           const killed = (err as NodeJS.ErrnoException & { killed?: boolean }).killed;
