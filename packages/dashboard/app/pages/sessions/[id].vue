@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { TranscriptMessage } from '@chq/shared/browser';
-import ConsoleConversation from '../../components/console/Conversation.vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ConversationPanel from '../../components/session/ConversationPanel.vue';
 import type { StatusTone } from '../../components/console/StatusWord.vue';
 import type { ReadoutItem } from '../../components/console/Readout.vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -28,8 +27,9 @@ const openPanel = ref<Panel>(null);
 const resumePrompt = ref('');
 const resuming = ref(false);
 const actionError = ref<string | null>(null);
-// CAP-017: terminal / events tab selector.
-const activeTab = ref<'terminal' | 'events'>('terminal');
+// Conversation / terminal / events tab selector (conversation only for Claude agent_view sessions).
+const activeTab = ref<'conversation' | 'terminal' | 'events'>('terminal');
+let tabChosen = false;
 
 const isCompleted = computed(
   () => session.value?.status === 'completed' || session.value?.status === 'failed',
@@ -37,6 +37,17 @@ const isCompleted = computed(
 
 const isAgentView = computed(() => session.value?.source === 'agent_view');
 const viewOnly = computed(() => isAgentView.value && session.value?.attachable === false);
+const hasConversationTab = computed(() => isAgentView.value && session.value?.kind !== 'terminal');
+const conversationRef = ref<InstanceType<typeof ConversationPanel> | null>(null);
+
+// Phones and coarse pointers open on the conversation; one tap reaches the terminal.
+watch(hasConversationTab, (has) => {
+  if (!has || tabChosen) return;
+  tabChosen = true;
+  const phone =
+    window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 600px)').matches;
+  if (phone) activeTab.value = 'conversation';
+}, { immediate: true });
 const stopping = ref(false);
 let attached = false;
 const sharedSize = ref<boolean | null>(null);
@@ -142,59 +153,12 @@ const readoutItems = computed<ReadoutItem[]>(() => {
 });
 
 // View-only sessions: read the conversation instead of mounting a terminal.
-const transcript = ref<TranscriptMessage[]>([]);
-const transcriptTruncated = ref(false);
-const transcriptLoading = ref(false);
-const transcriptError = ref<string | null>(null);
-const conversationRef = ref<HTMLElement | null>(null);
 const continueText = ref('');
 const continuing = ref(false);
 const continueError = ref<string | null>(null);
 const rehostStep = ref<'idle' | 'confirm' | 'interrupt'>('idle');
 const rehosting = ref(false);
 const rehostError = ref<string | null>(null);
-let transcriptTimer: ReturnType<typeof setInterval> | null = null;
-
-async function loadTranscript(): Promise<void> {
-  transcriptLoading.value = true;
-  const el = conversationRef.value;
-  const wasAtBottom = !el || el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-  try {
-    const res = await sessionsStore.fetchTranscript(sessionId.value);
-    transcript.value = res.messages;
-    transcriptTruncated.value = res.truncated;
-    transcriptError.value = null;
-    if (wasAtBottom) {
-      await nextTick();
-      const box = conversationRef.value;
-      if (box) box.scrollTop = box.scrollHeight;
-    }
-  } catch (e) {
-    transcriptError.value = e instanceof Error ? e.message : 'Failed to load the conversation';
-  } finally {
-    transcriptLoading.value = false;
-  }
-}
-
-function startTranscriptPolling(): void {
-  if (transcriptTimer) return;
-  transcriptTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && session.value && !isCompleted.value && session.value.status !== 'cancelled') {
-      void loadTranscript();
-    }
-  }, 10_000);
-}
-
-watch(
-  viewOnly,
-  (v) => {
-    if (v) {
-      void loadTranscript();
-      startTranscriptPolling();
-    }
-  },
-  { immediate: true },
-);
 
 async function continueAsCopy(): Promise<void> {
   const text = continueText.value.trim();
@@ -207,7 +171,7 @@ async function continueAsCopy(): Promise<void> {
     if (res.forkedSessionId) {
       await router.push(`/sessions/${res.forkedSessionId}`);
     } else {
-      await Promise.all([sessionsStore.fetchSessions(), loadTranscript()]);
+      await Promise.all([sessionsStore.fetchSessions(), conversationRef.value?.refresh()]);
     }
   } catch (e) {
     continueError.value = e instanceof Error ? e.message : 'Failed to continue the session';
@@ -249,7 +213,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (tick) clearInterval(tick);
-  if (transcriptTimer) clearInterval(transcriptTimer);
 });
 
 function closePanel(): void {
@@ -468,27 +431,7 @@ async function resumeSession(): Promise<void> {
         </v-card-text>
       </v-card>
 
-      <section v-if="viewOnly" class="mb-4 conversation-panel" aria-label="Conversation">
-        <div class="conversation-panel__head">
-          <h2 class="conversation-panel__title">Conversation</h2>
-          <button
-            type="button"
-            class="conversation-panel__btn"
-            :disabled="transcriptLoading"
-            @click="loadTranscript"
-          >
-            Refresh
-          </button>
-        </div>
-        <div ref="conversationRef" class="conversation-panel__scroll">
-          <ConsoleConversation
-            :messages="transcript"
-            :loading="transcriptLoading"
-            :error="transcriptError"
-            :truncated="transcriptTruncated"
-            @retry="loadTranscript"
-          />
-        </div>
+      <ConversationPanel v-if="viewOnly" ref="conversationRef" :session-id="sessionId" class="mb-4">
         <form class="continue-form" @submit.prevent="continueAsCopy">
           <label class="continue-form__label" for="continue-text">Continue as a background copy</label>
           <textarea
@@ -510,11 +453,15 @@ async function resumeSession(): Promise<void> {
             the same directory.
           </p>
         </form>
-      </section>
+      </ConversationPanel>
 
       <!-- Terminal / Events tabs -->
       <v-card v-if="!viewOnly" class="mb-4">
         <v-tabs v-model="activeTab" density="compact">
+          <v-tab v-if="hasConversationTab" value="conversation">
+            <v-icon start>mdi-message-text</v-icon>
+            Conversation
+          </v-tab>
           <v-tab value="terminal">
             <v-icon start>mdi-console</v-icon>
             Terminal
@@ -526,7 +473,10 @@ async function resumeSession(): Promise<void> {
         </v-tabs>
         <v-divider />
         <v-window v-model="activeTab">
-          <v-window-item value="terminal">
+          <v-window-item v-if="hasConversationTab" value="conversation" eager>
+            <ConversationPanel :session-id="sessionId" :active="activeTab === 'conversation'" />
+          </v-window-item>
+          <v-window-item value="terminal" eager>
             <div class="terminal-wrapper" data-terminal-wrapper :data-reserve="viewOnly ? 0 : 150">
               <TerminalView
                 ref="terminalRef"
@@ -588,44 +538,9 @@ async function resumeSession(): Promise<void> {
   color: rgb(var(--v-theme-text-mid));
   overflow-wrap: anywhere;
 }
-.conversation-panel {
-  min-width: 0;
-  padding: 12px 16px;
-  border: 1px solid rgb(var(--v-border-color));
-  background: rgb(var(--v-theme-surface));
-}
-.conversation-panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.conversation-panel__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 500;
-}
-.conversation-panel__btn,
-.continue-form__submit {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid rgb(var(--v-border-color));
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-.conversation-panel__btn:disabled,
 .continue-form__submit:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.conversation-panel__scroll {
-  max-height: 60vh;
-  margin: 12px 0;
-  overflow-y: auto;
-  overflow-x: hidden;
 }
 .continue-form {
   display: flex;
@@ -648,6 +563,11 @@ async function resumeSession(): Promise<void> {
   resize: vertical;
 }
 .continue-form__submit {
+  min-height: 44px;
+  padding: 0 16px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
   align-self: flex-start;
   border-color: rgb(var(--v-theme-primary));
   background: rgb(var(--v-theme-primary));
