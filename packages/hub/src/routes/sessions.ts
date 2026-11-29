@@ -65,6 +65,11 @@ const sessionInputBody = z.object({
   input: z.string(),
 });
 
+/** tmux shell panes are agent-view sessions with kind 'terminal'; claudeHQ cannot stop, continue or reply to them. */
+export function isTerminalSession(session: { kind?: string | null }): boolean {
+  return session.kind === 'terminal';
+}
+
 const replyLockSets = new WeakMap<object, Set<string>>();
 
 /** Session ids with an in-flight hub:bg:reply, shared by the continue and attention-reply flows. */
@@ -154,7 +159,9 @@ export async function sessionRoutes(
 
     // Atomic capacity check + insert (prevents race condition exceeding maxSessions)
     const sessionId = randomUUID();
-    const activeSessions = dal.listSessions({ machineId: body.machineId, status: 'running' });
+    const activeSessions = dal
+      .listSessions({ machineId: body.machineId, status: 'running' })
+      .filter((s) => !isTerminalSession(s));
     if (activeSessions.length >= machine.max_sessions) {
       return reply.code(400).send({ error: 'Machine at capacity' });
     }
@@ -435,6 +442,9 @@ export async function sessionRoutes(
     if (!session || session.source !== 'agent_view') {
       return reply.code(404).send({ error: 'Agent-view session not found' });
     }
+    if (isTerminalSession(session)) {
+      return reply.code(409).send({ error: 'Terminals are closed in tmux, not from claudeHQ' });
+    }
     const sent = agentHandler.sendToAgent(session.machine_id, {
       type: 'hub:bg:stop',
       sessionId: session.id,
@@ -518,6 +528,9 @@ export async function sessionRoutes(
     const session = dal.getSession(req.params.id);
     if (!session || session.source !== 'agent_view') {
       return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    if (isTerminalSession(session)) {
+      return reply.code(409).send({ error: 'Terminals take input in the terminal view, not as a continued reply' });
     }
     const parsed = continueBody.safeParse(req.body);
     if (!parsed.success) {

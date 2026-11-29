@@ -5,7 +5,7 @@ import { attentionItemSchema, type AttentionItem, type AttentionUpsertedMessage 
 import type { AttentionEngine } from '../attention/engine.js';
 import type { AuditLogger } from '../audit-log.js';
 import type { AgentHandler } from '../ws/agent-handler.js';
-import { replyLocks } from './sessions.js';
+import { isTerminalSession, replyLocks } from './sessions.js';
 
 const REPLY_TIMEOUT_MS = 60_000;
 
@@ -194,7 +194,7 @@ export async function attentionRoutes(
   if (!replyDeps) return;
   const { agentHandler, audit, broadcast } = replyDeps;
   const replyItemStmt = db.prepare(
-    `SELECT a.session_id, a.machine_id, a.resolved_at, s.source AS s_source, s.attachable AS s_attachable
+    `SELECT a.session_id, a.machine_id, a.resolved_at, s.source AS s_source, s.attachable AS s_attachable, s.kind AS s_kind
      FROM attention_items a LEFT JOIN sessions s ON s.id = a.session_id WHERE a.id = ?`,
   );
   const setErrorStmt = db.prepare(
@@ -273,10 +273,13 @@ export async function attentionRoutes(
       return reply.code(400).send({ error: 'Invalid body', details: body.error.flatten() });
     }
     const row = replyItemStmt.get(id) as
-      | { session_id: string; machine_id: string; resolved_at: number | null; s_source: string | null; s_attachable: number | null }
+      | { session_id: string; machine_id: string; resolved_at: number | null; s_source: string | null; s_attachable: number | null; s_kind: string | null }
       | undefined;
     if (!row) return reply.code(404).send({ error: 'Attention item not found' });
     if (row.resolved_at !== null) return reply.code(409).send({ error: 'Attention item already resolved' });
+    if (isTerminalSession({ kind: row.s_kind })) {
+      return reply.code(409).send({ error: 'Terminals take input in the terminal view, not as an inbox reply' });
+    }
     if (!isReplyableSession(row.s_source, row.s_attachable)) {
       return reply.code(422).send({ error: 'Reply is only supported for background sessions' });
     }
