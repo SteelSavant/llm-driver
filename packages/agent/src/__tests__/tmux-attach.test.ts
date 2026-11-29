@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { planTmuxAttach, fitOwnClient } from '../tmux-attach.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { planTmuxAttach, fitOwnClient, checkPaneRoot, PaneRootCache } from '../tmux-attach.js';
 
 const pane = { socket: 'chq', paneId: '%3' } as const;
 
@@ -49,5 +52,69 @@ describe('fitOwnClient', () => {
     );
     expect(ok).toBe(false);
     expect(ran).toEqual([]);
+  });
+});
+
+describe('checkPaneRoot', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'chq-root-')));
+  const inside = path.join(root, 'proj');
+  const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'chq-out-')));
+  fs.mkdirSync(inside);
+  const other = { socket: 'default', paneId: '%3' } as const;
+
+  it('trusts the chq socket without reading the path', async () => {
+    const readPanePath = vi.fn();
+    expect(await checkPaneRoot({ readPanePath }, pane, undefined)).toEqual({ ok: true });
+    expect(readPanePath).not.toHaveBeenCalled();
+  });
+  it('allows a non-chq pane inside the root', async () => {
+    expect(await checkPaneRoot({ readPanePath: async () => inside }, other, root)).toEqual({ ok: true });
+  });
+  it('rejects a pane outside the root', async () => {
+    const r = await checkPaneRoot({ readPanePath: async () => outside }, other, root);
+    expect(r.ok).toBe(false);
+  });
+  it('fails closed when the path is unreadable', async () => {
+    expect((await checkPaneRoot({ readPanePath: async () => null }, other, root)).ok).toBe(false);
+    expect(
+      (await checkPaneRoot({ readPanePath: async () => { throw new Error('gone'); } }, other, root)).ok,
+    ).toBe(false);
+  });
+  it('fails closed when no root is configured', async () => {
+    expect((await checkPaneRoot({ readPanePath: async () => inside }, other, undefined)).ok).toBe(false);
+  });
+});
+
+describe('PaneRootCache', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reuses a result inside the window and re-checks after it', async () => {
+    vi.useFakeTimers();
+    const cache = new PaneRootCache(2000);
+    const check = vi.fn(async () => ({ ok: true }) as const);
+    await cache.get('s1', check);
+    await cache.get('s1', check);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(cache.peek('s1')).toEqual({ ok: true });
+    vi.advanceTimersByTime(2001);
+    expect(cache.peek('s1')).toBeUndefined();
+    await cache.get('s1', check);
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+  it('shares one in-flight check between concurrent callers', async () => {
+    const cache = new PaneRootCache(2000);
+    const check = vi.fn(async () => ({ ok: true }) as const);
+    await Promise.all([cache.get('s1', check), cache.get('s1', check)]);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+  it('reports a failure once per window', async () => {
+    vi.useFakeTimers();
+    const cache = new PaneRootCache(2000);
+    await cache.get('s1', async () => ({ ok: false, reason: 'x' }));
+    expect(cache.claimReport('s1')).toBe(true);
+    expect(cache.claimReport('s1')).toBe(false);
+    vi.advanceTimersByTime(2001);
+    await cache.get('s1', async () => ({ ok: false, reason: 'x' }));
+    expect(cache.claimReport('s1')).toBe(true);
   });
 });

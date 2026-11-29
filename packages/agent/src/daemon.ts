@@ -25,7 +25,7 @@ import {
   listTmuxClients,
   type TmuxPane,
 } from './tmux.js';
-import { planTmuxAttach, fitOwnClient } from './tmux-attach.js';
+import { planTmuxAttach, fitOwnClient, checkPaneRoot, readTmuxPanePath, PaneRootCache } from './tmux-attach.js';
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
@@ -74,6 +74,7 @@ export class Daemon {
   /** sessionId -> tmux pane, refreshed on every bg sync (Claude-in-tmux and terminal panes). */
   private readonly tmuxPanes = new Map<string, { pane: TmuxPane; terminal: boolean }>();
   /** sessionId -> how our attach client was started (tmux attaches only). */
+  private readonly paneRootCache = new PaneRootCache(2000);
   private readonly tmuxAttached = new Map<string, { readonly: boolean; socket: string; paneId: string }>();
   private readonly tmuxFirstSeen = new Map<string, number>();
   private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
@@ -736,6 +737,12 @@ export class Daemon {
       let attachOpts = opts;
       let state: { readonly: boolean; socket: string; paneId: string } | undefined;
       if (entry) {
+        const verdict = await checkPaneRoot({ readPanePath: readTmuxPanePath }, entry.pane, this.config.defaultCwd);
+        if (!verdict.ok) {
+          log.warn({ sessionId: msg.sessionId }, 'Attach rejected: pane outside project root');
+          this.sendBgError('attach', verdict.reason, { sessionId: msg.sessionId });
+          return;
+        }
         const existing = (await listTmuxClients(entry.pane.socket, entry.pane.paneId)).length;
         const plan = planTmuxAttach(entry.pane, msg.mode ?? 'control', existing);
         attachOpts = { ...opts, override: plan.override };
@@ -887,6 +894,31 @@ export class Daemon {
 
   private handleSessionInput(sessionId: string, input: string): void {
     if (this.attachPool.has(sessionId)) {
+      const entry = this.tmuxPanes.get(sessionId);
+      if (entry?.terminal) {
+        const apply = (ok: boolean, reason?: string): void => {
+          if (ok) {
+            this.attachPool.write(sessionId, input);
+            return;
+          }
+          if (this.paneRootCache.claimReport(sessionId)) {
+            log.warn({ sessionId }, 'Input rejected: pane outside project root');
+            this.sendBgError('attach', reason ?? 'Terminal is outside the project root', { sessionId });
+            this.attachPool.detach(sessionId);
+          }
+        };
+        const cached = this.paneRootCache.peek(sessionId);
+        if (cached) {
+          apply(cached.ok, cached.ok ? undefined : cached.reason);
+        } else {
+          void this.paneRootCache
+            .get(sessionId, () =>
+              checkPaneRoot({ readPanePath: readTmuxPanePath }, entry.pane, this.config.defaultCwd),
+            )
+            .then((r) => apply(r.ok, r.ok ? undefined : r.reason));
+        }
+        return;
+      }
       this.attachPool.write(sessionId, input);
       return;
     }
