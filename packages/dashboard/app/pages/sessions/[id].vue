@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { StatusTone } from '../../components/console/StatusWord.vue';
+import type { ReadoutItem } from '../../components/console/Readout.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSessionsStore } from '../../stores/sessions';
 import TerminalView from '../../components/terminal/TerminalView.vue';
@@ -7,6 +9,9 @@ import TerminalInput from '../../components/terminal/TerminalInput.vue';
 import TerminalKeyBar from '../../components/terminal/TerminalKeyBar.vue';
 import { stopMode } from '../../utils/stopMode';
 import SessionEventsTab from '../../components/session/SessionEventsTab.vue';
+import ApprovalBanner from '../../components/approval/ApprovalBanner.vue';
+import { useApprovalsStore } from '../../stores/approvals';
+import { formatElapsed } from '../../utils/elapsed';
 
 definePageMeta({ layout: 'default' });
 
@@ -15,11 +20,10 @@ const router = useRouter();
 const sessionsStore = useSessionsStore();
 const sessionId = computed(() => route.params.id as string);
 const session = computed(() => sessionsStore.sessionById.get(sessionId.value));
-type Panel = 'stop' | 'kill' | 'resume' | null;
+type Panel = 'stop' | 'resume' | null;
 // Only one confirm strip or panel is open at a time.
 const openPanel = ref<Panel>(null);
 const resumePrompt = ref('');
-const killing = ref(false);
 const resuming = ref(false);
 const actionError = ref<string | null>(null);
 // CAP-017: terminal / events tab selector.
@@ -58,7 +62,58 @@ async function maybeAttach(): Promise<void> {
   }
 }
 
+// Approvals: the oldest pending one for this session, live via the store's handlers.
+const approvalsStore = useApprovalsStore();
+const approvalBusy = ref(false);
+const approvalError = ref<string | null>(null);
+const pendingApproval = computed(() =>
+  approvalsStore.pending
+    .filter((a) => a.session_id === sessionId.value)
+    .sort((a, b) => a.created_at - b.created_at)[0],
+);
+
+async function decideApproval(decision: 'approve' | 'deny', remember = false): Promise<void> {
+  const approval = pendingApproval.value;
+  if (!approval) return;
+  approvalBusy.value = true;
+  approvalError.value = null;
+  try {
+    await approvalsStore.respond(approval.id, decision, undefined, remember);
+  } catch (e) {
+    approvalError.value = e instanceof Error ? e.message : 'Failed to send decision';
+  } finally {
+    approvalBusy.value = false;
+  }
+}
+
+// Readout: state, elapsed (ticks every 10s while running), machine.
+const nowSec = ref(Date.now() / 1000);
+let tick: ReturnType<typeof setInterval> | null = null;
+
+function sentenceCase(value: string): string {
+  const text = value.replace(/[_-]+/g, ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const readoutItems = computed<ReadoutItem[]>(() => {
+  const s = session.value;
+  if (!s) return [];
+  const state = s.attention_state ?? s.agent_status ?? s.status;
+  const tone: StatusTone | undefined =
+    s.status === 'failed' ? 'fault' : s.status === 'running' ? 'accent' : undefined;
+  const start = s.started_at ?? s.created_at;
+  return [
+    { label: 'State', value: sentenceCase(state), tone },
+    { label: 'Elapsed', value: formatElapsed(start, s.ended_at, nowSec.value) },
+    { label: 'Machine', value: s.machine_id },
+  ];
+});
+
 onMounted(async () => {
+  tick = setInterval(() => {
+    if (isRunning.value) nowSec.value = Date.now() / 1000;
+  }, 10_000);
+  void approvalsStore.fetchApprovals('pending');
   if (!session.value) {
     await sessionsStore.fetchSessions();
   }
@@ -66,6 +121,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  if (tick) clearInterval(tick);
   if (attached) {
     // fire-and-forget: never block navigation
     sessionsStore.detachSession(sessionId.value).catch(() => undefined);
@@ -73,7 +129,7 @@ onBeforeUnmount(() => {
 });
 
 function closePanel(): void {
-  if (stopping.value || killing.value || resuming.value) return;
+  if (stopping.value || resuming.value) return;
   openPanel.value = null;
 }
 
@@ -118,19 +174,6 @@ const statusColor: Record<string, string> = {
   failed: 'error',
   queued: 'info',
 };
-
-async function killSession(): Promise<void> {
-  killing.value = true;
-  actionError.value = null;
-  try {
-    await deleteSession();
-    openPanel.value = null;
-  } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Failed to kill session';
-  } finally {
-    killing.value = false;
-  }
-}
 
 async function resumeSession(): Promise<void> {
   if (!resumePrompt.value) return;
@@ -192,17 +235,10 @@ async function resumeSession(): Promise<void> {
       >
         Stop
       </v-btn>
-      <v-btn
-        v-if="isRunning && !isAgentView"
-        color="error"
-        variant="tonal"
-        prepend-icon="mdi-stop"
-        @click="openPanel = 'kill'"
-      >
-        Kill
-      </v-btn>
       </div>
     </div>
+
+    <ConsoleReadout v-if="session" :items="readoutItems" class="mb-4" />
 
     <div class="mb-4" @keydown.esc="closePanel">
       <ConsoleConfirmStrip
@@ -213,15 +249,6 @@ async function resumeSession(): Promise<void> {
         :busy="stopping"
         @cancel="closePanel"
         @confirm="performStop"
-      />
-      <ConsoleConfirmStrip
-        v-else-if="openPanel === 'kill'"
-        :message="`Kill this session on ${session?.machine_id ?? 'this machine'}? It ends now and cannot be resumed.`"
-        cancel-label="Cancel"
-        confirm-label="Kill session"
-        :busy="killing"
-        @cancel="closePanel"
-        @confirm="killSession"
       />
       <section v-else-if="openPanel === 'resume'" class="resume-panel" aria-label="Resume session">
         <p class="text-body-2 text-medium-emphasis mb-3">
@@ -327,6 +354,16 @@ async function resumeSession(): Promise<void> {
           </v-window-item>
         </v-window>
       </v-card>
+
+      <ApprovalBanner
+        v-if="pendingApproval"
+        :approval="pendingApproval"
+        :busy="approvalBusy"
+        :error="approvalError"
+        class="mb-4"
+        @approve="(remember: boolean) => decideApproval('approve', remember)"
+        @deny="decideApproval('deny')"
+      />
 
       <!-- Input -->
       <TerminalInput :session-id="sessionId" :disabled="!isRunning || viewOnly" />

@@ -1,156 +1,160 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useApprovalsStore } from '../../stores/approvals';
+import type { ApprovalRequest } from '@chq/shared/browser';
+import type { StatusTone } from '../console/StatusWord.vue';
+import StatusWord from '../console/StatusWord.vue';
 
-// CAP-042 / story 013-012: sticky in-session approval banner with bulk actions.
-// Shows pending approvals for the current session only. Supports
-// Approve All Safe (low + medium) and Deny All. Collapsible.
+interface Props {
+  approval: ApprovalRequest;
+  busy?: boolean;
+  error?: string | null;
+}
 
-const props = defineProps<{ sessionId: string }>();
-const store = useApprovalsStore();
+const props = withDefaults(defineProps<Props>(), { busy: false, error: null });
 
-const collapsed = ref(false);
+const emit = defineEmits<{
+  approve: [remember: boolean];
+  deny: [];
+}>();
 
-const sessionApprovals = computed(() =>
-  store.pending.filter((a) => a.session_id === props.sessionId),
-);
+const remember = ref(false);
 
-// "Safe" = low or medium risk. Critical + high require explicit review.
-const safeApprovals = computed(() =>
-  sessionApprovals.value.filter(
-    (a) => a.risk_level === 'low' || a.risk_level === 'medium',
-  ),
-);
+const MAX_RAW = 400;
 
-const riskyCount = computed(
-  () => sessionApprovals.value.length - safeApprovals.value.length,
-);
-
-const bannerColor = computed(() => {
-  if (sessionApprovals.value.some((a) => a.risk_level === 'critical')) return 'error';
-  if (sessionApprovals.value.some((a) => a.risk_level === 'high')) return 'warning';
-  return 'info';
+const riskTone = computed<StatusTone>(() => {
+  switch (props.approval.risk_level) {
+    case 'low':
+      return 'mid';
+    case 'medium':
+      return 'amber';
+    default:
+      return 'fault';
+  }
 });
 
-async function respond(id: string, decision: 'approve' | 'deny'): Promise<void> {
-  await store.respond(id, decision);
-}
+const riskLabel = computed<string>(() => `${props.approval.risk_level} risk`);
 
-async function approveAllSafe(): Promise<void> {
-  const ids = safeApprovals.value.map((a) => a.id);
-  if (ids.length === 0) return;
-  await store.bulkRespond(ids, 'approve');
-}
+const toolName = computed<string>(() => props.approval.tool_name || props.approval.request_type);
 
-async function denyAll(): Promise<void> {
-  const ids = sessionApprovals.value.map((a) => a.id);
-  if (ids.length === 0) return;
-  await store.bulkRespond(ids, 'deny');
-}
-
-const riskColor: Record<string, string> = {
-  low: 'success',
-  medium: 'info',
-  high: 'warning',
-  critical: 'error',
-};
+/** The command or file path from tool_input JSON; the raw string, truncated, when it is not that. */
+const detail = computed<string>(() => {
+  const raw = props.approval.tool_input ?? props.approval.prompt_text ?? '';
+  if (!raw) return '';
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      const input = parsed as Record<string, unknown>;
+      for (const key of ['command', 'file_path', 'path']) {
+        const value = input[key];
+        if (typeof value === 'string' && value) return value.slice(0, MAX_RAW);
+      }
+    }
+  } catch {
+    // not JSON: fall through to the raw string
+  }
+  return raw.slice(0, MAX_RAW);
+});
 </script>
 
 <template>
-  <v-alert
-    v-if="sessionApprovals.length > 0"
-    :type="bannerColor === 'error' ? 'error' : bannerColor === 'warning' ? 'warning' : 'info'"
-    variant="tonal"
-    class="mb-3 approval-banner-sticky"
-    density="compact"
-  >
-    <div class="d-flex align-center justify-space-between flex-wrap ga-2">
-      <div class="d-flex align-center ga-2">
-        <v-btn
-          :icon="collapsed ? 'mdi-chevron-right' : 'mdi-chevron-down'"
-          size="x-small"
-          variant="text"
-          @click="collapsed = !collapsed"
-        />
-        <span class="font-weight-medium">
-          {{ sessionApprovals.length }} approval{{ sessionApprovals.length > 1 ? 's' : '' }} pending
-          <span v-if="riskyCount > 0" class="text-caption text-medium-emphasis">
-            ({{ riskyCount }} need review)
-          </span>
-        </span>
-      </div>
-
-      <!-- Bulk actions — always visible even when collapsed -->
-      <div class="d-flex ga-1">
-        <v-btn
-          v-if="safeApprovals.length > 0"
-          size="small"
-          color="success"
-          variant="tonal"
-          prepend-icon="mdi-check-all"
-          @click="approveAllSafe"
-        >
-          Approve {{ safeApprovals.length }} safe
-        </v-btn>
-        <v-btn
-          size="small"
-          color="error"
-          variant="tonal"
-          prepend-icon="mdi-close-box-multiple"
-          @click="denyAll"
-        >
-          Deny all
-        </v-btn>
-      </div>
+  <section class="approval" aria-label="Approval needed">
+    <div class="approval__head">
+      <StatusWord :label="riskLabel" :tone="riskTone" />
+      <span class="approval__tool">{{ toolName }}</span>
     </div>
-
-    <!-- Expanded per-approval row -->
-    <v-expand-transition>
-      <div v-show="!collapsed" class="mt-3 d-flex flex-column ga-2">
-        <div
-          v-for="approval in sessionApprovals"
-          :key="approval.id"
-          class="d-flex align-center ga-2 flex-wrap"
-        >
-          <v-chip
-            :color="riskColor[approval.risk_level] ?? 'default'"
-            size="x-small"
-            variant="flat"
-          >
-            {{ approval.risk_level }}
-          </v-chip>
-          <span class="text-body-2 flex-grow-1 text-truncate">
-            <strong>{{ approval.tool_name || approval.request_type }}</strong>
-            <template v-if="approval.tool_input">
-              — <code class="text-caption">{{ approval.tool_input.slice(0, 80) }}</code>
-            </template>
-          </span>
-          <v-btn
-            size="x-small"
-            color="success"
-            variant="tonal"
-            @click="respond(approval.id, 'approve')"
-          >
-            Approve
-          </v-btn>
-          <v-btn
-            size="x-small"
-            color="error"
-            variant="tonal"
-            @click="respond(approval.id, 'deny')"
-          >
-            Deny
-          </v-btn>
-        </div>
-      </div>
-    </v-expand-transition>
-  </v-alert>
+    <pre v-if="detail" class="approval__detail">{{ detail }}</pre>
+    <p v-if="approval.held_reason" class="approval__held">
+      Held because {{ approval.held_reason }}
+    </p>
+    <label class="approval__remember">
+      <input v-model="remember" type="checkbox" :disabled="busy" />
+      <span>Remember for similar requests</span>
+    </label>
+    <p v-if="error" class="approval__error" role="alert">{{ error }}</p>
+    <div class="approval__actions">
+      <button type="button" class="approval__btn" :disabled="busy" @click="emit('deny')">
+        Deny
+      </button>
+      <button
+        type="button"
+        class="approval__btn approval__btn--primary"
+        :disabled="busy"
+        @click="emit('approve', remember)"
+      >
+        Approve
+      </button>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.approval-banner-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+.approval {
+  padding: 12px 16px;
+  border: 1px solid rgb(var(--v-theme-warning));
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+}
+.approval__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.approval__tool {
+  font-size: 16px;
+}
+.approval__detail {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: rgb(var(--v-theme-background));
+  font: inherit;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.approval__held {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: rgb(var(--v-theme-warning));
+}
+.approval__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.approval__remember input {
+  width: 20px;
+  height: 20px;
+}
+.approval__error {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: rgb(var(--v-theme-error));
+}
+.approval__actions {
+  display: flex;
+  gap: 8px;
+}
+.approval__btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.approval__btn--primary {
+  border-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+}
+.approval__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>
