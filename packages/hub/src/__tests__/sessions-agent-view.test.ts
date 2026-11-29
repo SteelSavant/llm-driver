@@ -135,7 +135,10 @@ describe('agent-view session routes', () => {
   });
 
   it('attach -> 202 and sends hub:bg:attach', async () => {
-    const res = await app.inject({ method: 'POST', url: `/api/sessions/${SID}/attach`, payload: { cols: 80, rows: 24 } });
+    vi.useFakeTimers();
+    const pending = app.inject({ method: 'POST', url: `/api/sessions/${SID}/attach`, payload: { cols: 80, rows: 24 } });
+    await vi.advanceTimersByTimeAsync(5_100);
+    const res = await pending;
     expect(res.statusCode).toBe(202);
     expect(res.json()).toEqual({ status: 'attaching' });
     expect(fake.sent[0]).toEqual({ type: 'hub:bg:attach', sessionId: SID, cols: 80, rows: 24 });
@@ -157,7 +160,10 @@ describe('agent-view session routes', () => {
     expect(revived?.agent_status).toBe('dormant');
     expect(revived?.ended_at ?? null).toBeNull();
 
-    const res = await app.inject({ method: 'POST', url: `/api/sessions/${SID}/attach`, payload: {} });
+    vi.useFakeTimers();
+    const pending = app.inject({ method: 'POST', url: `/api/sessions/${SID}/attach`, payload: {} });
+    await vi.advanceTimersByTimeAsync(5_100);
+    const res = await pending;
     expect(res.statusCode).toBe(202);
     expect(fake.sent[0]).toMatchObject({ type: 'hub:bg:attach', sessionId: SID });
   });

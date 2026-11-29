@@ -328,6 +328,25 @@ export async function sessionRoutes(
   const bgAttachBody = z.object({
     cols: z.number().int().min(20).max(500).optional(),
     rows: z.number().int().min(5).max(200).optional(),
+    mode: z.enum(['control', 'readonly']).optional(),
+  });
+
+  const BG_ATTACH_TIMEOUT_MS = 5_000;
+  /** Last attach mode per session; cleared when the agent reports the session detached. */
+  const attachModes = new Map<string, 'control' | 'readonly'>();
+  const detachListener = (msg: Record<string, unknown>): void => {
+    if (msg.type === 'agent:bg:detached' && typeof msg.sessionId === 'string') {
+      attachModes.delete(msg.sessionId);
+    }
+  };
+  let detachListening = false;
+  const ensureDetachListener = (): void => {
+    if (detachListening) return;
+    detachListening = true;
+    agentHandler.bgEvents.on('bg', detachListener);
+  };
+  app.addHook('onClose', async () => {
+    if (detachListening) agentHandler.bgEvents.off('bg', detachListener);
   });
 
   const BG_START_TIMEOUT_MS = 30_000;
@@ -417,14 +436,74 @@ export async function sessionRoutes(
           'This session runs in a terminal and cannot be attached. Type /bg in that terminal to hand it to the background, or continue it as a copy.',
       });
     }
+    ensureDetachListener();
+    const mode = parsed.data.mode ?? 'control';
+    type Out =
+      | { kind: 'attached'; sharedSize: boolean }
+      | { kind: 'error'; message: string }
+      | { kind: 'timeout' };
+    let listener: ((msg: Record<string, unknown>) => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let finish: (o: Out) => void = () => undefined;
+    const cleanup = (): void => {
+      if (timer) clearTimeout(timer);
+      if (listener) agentHandler.bgEvents.off('bg', listener);
+      cleanups.delete(cleanup);
+    };
+    const outcome = new Promise<Out>((resolve) => {
+      finish = resolve;
+      listener = (msg) => {
+        if (msg.sessionId !== session.id) return;
+        if (msg.type === 'agent:bg:attached') {
+          resolve({ kind: 'attached', sharedSize: msg.sharedSize === true });
+        } else if (msg.type === 'agent:bg:error' && msg.op === 'attach') {
+          resolve({ kind: 'error', message: typeof msg.message === 'string' ? msg.message : 'Agent error' });
+        }
+      };
+      agentHandler.bgEvents.on('bg', listener);
+      timer = setTimeout(() => resolve({ kind: 'timeout' }), BG_ATTACH_TIMEOUT_MS);
+    });
+    cleanups.add(cleanup);
+    cleanups.add(() => finish({ kind: 'error', message: 'Hub shutting down' }));
     const sent = agentHandler.sendToAgent(session.machine_id, {
       type: 'hub:bg:attach',
       sessionId: session.id,
       cols: parsed.data.cols,
       rows: parsed.data.rows,
+      mode: parsed.data.mode,
+    });
+    if (!sent) {
+      cleanup();
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+    const result = await outcome;
+    cleanup();
+    if (result.kind === 'attached') {
+      attachModes.set(session.id, mode);
+      return reply.code(200).send({ status: 'attached', sharedSize: result.sharedSize, mode });
+    }
+    if (result.kind === 'error') return reply.code(502).send({ error: result.message });
+    attachModes.set(session.id, mode);
+    return reply.code(202).send({ status: 'attaching' });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/fit', async (req, reply) => {
+    const session = dal.getSession(req.params.id);
+    if (!session || session.source !== 'agent_view') {
+      return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    if (!agentHandler.getConnectedAgentIds().includes(session.machine_id)) {
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+    if (attachModes.get(session.id) === 'readonly') {
+      return reply.code(409).send({ error: 'Session is attached read-only; fit-to-screen needs a control attach' });
+    }
+    const sent = agentHandler.sendToAgent(session.machine_id, {
+      type: 'hub:session:fit',
+      sessionId: session.id,
     });
     if (!sent) return reply.code(409).send({ error: 'Agent is not connected' });
-    return reply.code(202).send({ status: 'attaching' });
+    return reply.code(202).send({ status: 'fitting' });
   });
 
   app.post<{ Params: { id: string } }>('/api/sessions/:id/detach', async (req, reply) => {
