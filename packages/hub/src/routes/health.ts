@@ -19,6 +19,8 @@ declare module 'fastify' {
 
 /** Retention window for machine_health_history in seconds (24h). */
 const MACHINE_HEALTH_RETENTION_SECONDS = 24 * 3600;
+/** Max hours accepted by the read endpoint (7 days). */
+const MACHINE_HEALTH_MAX_HOURS = 168;
 /** Prune cadence (10 minutes). */
 const MACHINE_HEALTH_PRUNE_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -42,9 +44,12 @@ export async function healthHistoryRoutes(app: FastifyInstance, db: Database.Dat
   app.get<{
     Params: { id: string };
     Querystring: { hours?: string };
-  }>('/api/machines/:id/health', async (req) => {
-    const hours = req.query.hours ? parseInt(req.query.hours, 10) : 24;
-    const since = Math.floor(Date.now() / 1000) - hours * 3600;
+  }>('/api/machines/:id/health', async (req, reply) => {
+    const hours = req.query.hours === undefined ? 24 : Number(req.query.hours);
+    if (!Number.isFinite(hours) || hours <= 0) {
+      return reply.code(400).send({ error: 'hours must be a positive number' });
+    }
+    const since = Math.floor(Date.now() / 1000) - Math.min(hours, MACHINE_HEALTH_MAX_HOURS) * 3600;
     return getHealthHistoryStmt.all(req.params.id, since);
   });
 

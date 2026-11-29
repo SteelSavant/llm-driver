@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import Fastify from 'fastify';
+import { healthHistoryRoutes } from '../routes/health.js';
 import Database from 'better-sqlite3';
 import { initDatabase } from '../db.js';
 
@@ -93,5 +95,36 @@ describe('machine_health_history', () => {
       .prepare('SELECT COUNT(*) AS n FROM machine_health_history WHERE machine_id = ?')
       .get('pc-1') as { n: number };
     expect(remaining.n).toBe(2);
+  });
+});
+
+describe('GET /api/machines/:id/health hours window', () => {
+  async function build(): Promise<ReturnType<typeof Fastify>> {
+    const app = Fastify();
+    await healthHistoryRoutes(app, db);
+    await app.ready();
+    return app;
+  }
+
+  it('honours fractional hours=0.5', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const insert = db.prepare(
+      `INSERT INTO machine_health_history (machine_id, cpu_percent, mem_percent, disk_percent, active_sessions, recorded_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+    insert.run('pc-1', 11, 20, null, 1, now - 10 * 60);
+    insert.run('pc-1', 22, 30, null, 1, now - 40 * 60);
+    const app = await build();
+    const res = await app.inject({ method: 'GET', url: '/api/machines/pc-1/health?hours=0.5' });
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as Array<{ cpu_percent: number }>).map((r) => r.cpu_percent)).toEqual([11]);
+    await app.close();
+  });
+
+  it.each(['abc', '0', '-1'])('rejects hours=%s with 400', async (h) => {
+    const app = await build();
+    const res = await app.inject({ method: 'GET', url: `/api/machines/pc-1/health?hours=${h}` });
+    expect(res.statusCode).toBe(400);
+    await app.close();
   });
 });
