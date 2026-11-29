@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { useAttentionStore, type AttentionEntry } from '../../stores/attention';
+import {
+  useAttentionStore,
+  type AttentionEntry,
+  type AttentionFilter,
+} from '../../stores/attention';
+import { useApprovalsStore } from '../../stores/approvals';
 
 definePageMeta({ layout: 'default' });
 
-type TabKey = 'reply' | 'approvals' | 'errors' | 'done';
-
 const store = useAttentionStore();
-const tab = ref<TabKey>('reply');
+const approvals = useApprovalsStore();
 const started = ref(false);
+const busy = ref(false);
+const confirmingKillId = ref<string | null>(null);
 const drafts = ref<Record<string, string>>({});
+const remember = ref<Record<string, boolean>>({});
+const respondErrors = ref<Record<string, string>>({});
 const now = ref(Math.floor(Date.now() / 1000));
 let tick: ReturnType<typeof setInterval> | null = null;
 
@@ -27,45 +34,204 @@ onUnmounted(() => {
   if (tick) clearInterval(tick);
 });
 
-const tabItems = computed<AttentionEntry[]>(() => {
-  switch (tab.value) {
-    case 'reply':
-      return store.needsReply;
-    case 'approvals':
-      return store.approvals;
-    case 'errors':
-      return store.problems;
+const filterTabs = computed(() => [
+  { key: 'all', label: 'All', count: store.counts.all },
+  { key: 'questions', label: 'Questions', count: store.counts.questions },
+  { key: 'approvals', label: 'Approvals', count: store.counts.approvals },
+  { key: 'faults', label: 'Faults', count: store.counts.faults },
+]);
+
+const showState = computed(
+  () => !started.value || (store.loading && store.items.length === 0) || !!store.error,
+);
+const loadingState = computed(() => !started.value || (store.loading && store.items.length === 0));
+
+const focused = computed<AttentionEntry | null>(() => store.focused);
+const confirming = computed(() => !!focused.value && confirmingKillId.value === focused.value.id);
+
+const focusedError = computed<string | null>(() => {
+  const item = focused.value;
+  return item ? (respondErrors.value[item.id] ?? store.actionErrors[item.id] ?? null) : null;
+});
+
+type BarKind = 'approval' | 'approval-missing' | 'question' | 'fault';
+const barKind = computed<BarKind | null>(() => {
+  const item = focused.value;
+  if (!item) return null;
+  if (item.state === 'awaiting_approval') return item.approval ? 'approval' : 'approval-missing';
+  if (item.state === 'awaiting_reply') return 'question';
+  return 'fault';
+});
+
+const bar = computed<{
+  primary: string;
+  secondary?: string;
+  tone: 'default' | 'fault';
+  disabled: boolean;
+}>(() => {
+  const item = focused.value;
+  const draft = item ? (drafts.value[item.id] ?? '').trim() : '';
+  switch (barKind.value) {
+    case 'approval':
+      return { primary: 'Approve', secondary: 'Deny', tone: 'default', disabled: false };
+    case 'question':
+      return {
+        primary: 'Send',
+        secondary: 'Skip',
+        tone: 'default',
+        disabled:
+          !draft || !item?.session.isBackground || !!(item && store.pendingReplies[item.id]),
+      };
+    case 'fault':
+      return { primary: 'Nudge', secondary: 'Kill', tone: 'fault', disabled: false };
     default:
-      return store.done;
+      return { primary: 'Skip', tone: 'default', disabled: false };
   }
 });
 
-const emptyText: Record<TabKey, string> = {
-  reply: 'Nothing is waiting for your reply.',
-  approvals: 'No pending approvals.',
-  errors: 'No errored or stalled sessions.',
-  done: 'No finished sessions to review.',
-};
-
-function age(createdAt: number): string {
-  const s = Math.max(0, now.value - createdAt);
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
+function titleOf(item: AttentionEntry): string {
+  return item.session.name ?? item.session.prompt?.slice(0, 80) ?? item.sessionId;
 }
 
-function title(item: AttentionEntry): string {
-  return item.session.name ?? item.session.prompt?.slice(0, 80) ?? item.sessionId;
+function kindLabel(item: AttentionEntry): string {
+  switch (item.state) {
+    case 'awaiting_approval':
+      return 'Approval';
+    case 'awaiting_reply':
+      return 'Question';
+    case 'stalled':
+      return 'Stalled';
+    case 'errored':
+      return 'Errored';
+    default:
+      return 'Finished';
+  }
+}
+
+function tone(item: AttentionEntry): 'amber' | 'ice' | 'fault' | 'mid' {
+  switch (item.state) {
+    case 'awaiting_approval':
+      return 'amber';
+    case 'awaiting_reply':
+      return 'ice';
+    case 'stalled':
+    case 'errored':
+      return 'fault';
+    default:
+      return 'mid';
+  }
+}
+
+function openSession(item: AttentionEntry): void {
+  void navigateTo(`/sessions/${item.sessionId}`);
+}
+
+async function decide(item: AttentionEntry, decision: 'approve' | 'deny'): Promise<void> {
+  if (!item.approval) return;
+  busy.value = true;
+  const { [item.id]: _cleared, ...rest } = respondErrors.value;
+  respondErrors.value = rest;
+  try {
+    await approvals.respond(
+      item.approval.id,
+      decision,
+      undefined,
+      decision === 'approve' ? (remember.value[item.id] ?? false) : false,
+    );
+    await store.fetchItems();
+  } catch (e) {
+    respondErrors.value = {
+      ...respondErrors.value,
+      [item.id]: e instanceof Error ? e.message : 'Failed to respond',
+    };
+  } finally {
+    busy.value = false;
+  }
 }
 
 async function send(item: AttentionEntry): Promise<void> {
   const text = (drafts.value[item.id] ?? '').trim();
   if (!text) return;
-  if (await store.reply(item.id, text)) {
-    const { [item.id]: _removed, ...rest } = drafts.value;
-    drafts.value = rest;
+  busy.value = true;
+  try {
+    if (await store.reply(item.id, text)) {
+      const { [item.id]: _removed, ...rest } = drafts.value;
+      drafts.value = rest;
+    }
+  } finally {
+    busy.value = false;
   }
+}
+
+async function nudge(item: AttentionEntry): Promise<void> {
+  busy.value = true;
+  try {
+    await store.nudge(item);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function kill(item: AttentionEntry): Promise<void> {
+  busy.value = true;
+  try {
+    await store.kill(item);
+    confirmingKillId.value = null;
+    await store.fetchItems();
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function onPrimary(): Promise<void> {
+  const item = focused.value;
+  if (!item) return;
+  switch (barKind.value) {
+    case 'approval':
+      await decide(item, 'approve');
+      break;
+    case 'question':
+      await send(item);
+      break;
+    case 'fault':
+      await nudge(item);
+      break;
+    default:
+      store.skip();
+  }
+}
+
+async function onSecondary(): Promise<void> {
+  const item = focused.value;
+  if (!item) return;
+  switch (barKind.value) {
+    case 'approval':
+      await decide(item, 'deny');
+      break;
+    case 'fault':
+      confirmingKillId.value = item.id;
+      break;
+    default:
+      store.skip();
+  }
+}
+
+function setFilter(key: string): void {
+  confirmingKillId.value = null;
+  store.filter = key as AttentionFilter;
+}
+
+function setDraft(item: AttentionEntry, value: string): void {
+  drafts.value = { ...drafts.value, [item.id]: value };
+}
+
+function setRemember(item: AttentionEntry, value: boolean): void {
+  remember.value = { ...remember.value, [item.id]: value };
+}
+
+function pick(item: AttentionEntry): void {
+  confirmingKillId.value = null;
+  store.bringToFront(item.id);
 }
 
 async function retry(): Promise<void> {
@@ -74,175 +240,221 @@ async function retry(): Promise<void> {
 </script>
 
 <template>
-  <div>
-    <h1 class="text-h5 mb-3">Inbox</h1>
+  <div class="inbox">
+    <header class="inbox__header">
+      <h1 class="inbox__title">Inbox</h1>
+      <span class="inbox__total">{{ store.counts.all }} waiting on you</span>
+    </header>
 
-    <v-tabs v-model="tab" grow show-arrows class="mb-3">
-      <v-tab value="reply">
-        Needs reply
-        <v-badge
-          v-if="store.needsReply.length"
-          inline
-          color="error"
-          :content="store.needsReply.length"
-        />
-      </v-tab>
-      <v-tab value="approvals">
-        Approvals
-        <v-badge
-          v-if="store.approvals.length"
-          inline
-          color="warning"
-          :content="store.approvals.length"
-        />
-      </v-tab>
-      <v-tab value="errors">
-        Errors/Stalled
-        <v-badge
-          v-if="store.problems.length"
-          inline
-          color="error"
-          :content="store.problems.length"
-        />
-      </v-tab>
-      <v-tab value="done">
-        Done
-        <v-badge v-if="store.done.length" inline color="info" :content="store.done.length" />
-      </v-tab>
-    </v-tabs>
-
-    <v-skeleton-loader
-      v-if="!started || (store.loading && store.items.length === 0)"
-      type="card, card"
+    <ConsoleUnderlineTabs
+      :model-value="store.filter"
+      :items="filterTabs"
+      label="Inbox filter"
+      @update:model-value="setFilter"
     />
 
-    <v-alert v-else-if="store.error" type="error" variant="tonal">
-      Failed to load inbox: {{ store.error }}
-      <template #append>
-        <v-btn variant="outlined" min-height="44" @click="retry">Retry</v-btn>
-      </template>
-    </v-alert>
+    <ConsoleRowList
+      v-if="showState"
+      :loading="loadingState"
+      :error="store.error ? `Failed to load inbox: ${store.error}` : null"
+      @retry="retry"
+    />
 
     <template v-else>
-      <v-btn
-        v-if="tab === 'approvals'"
-        to="/approvals"
-        color="primary"
-        block
-        min-height="44"
-        class="mb-3"
-        prepend-icon="mdi-shield-check"
-      >
-        Open approvals page
-      </v-btn>
+      <ConsoleInboxFocusCard
+        v-if="focused"
+        :item="focused"
+        :now="now"
+        :remember-as-rule="remember[focused.id] ?? false"
+        :draft="drafts[focused.id] ?? ''"
+        :pending-reply="!!store.pendingReplies[focused.id]"
+        :action-error="focusedError"
+        @update:remember-as-rule="(v: boolean) => focused && setRemember(focused, v)"
+        @update:draft="(v: string) => focused && setDraft(focused, v)"
+        @open-session="focused && openSession(focused)"
+        @resolve="focused && store.resolve(focused.id)"
+      />
+      <p v-else class="inbox__empty">Queue clear. Nothing is waiting on you.</p>
 
-      <v-alert v-if="tabItems.length === 0" type="info" variant="tonal">
-        {{ emptyText[tab] }}
-      </v-alert>
+      <section v-if="store.upNext.length" class="inbox__section">
+        <h2 class="inbox__heading">Up next</h2>
+        <ul class="inbox__list" role="list">
+          <li v-for="item in store.upNext" :key="item.id">
+            <button type="button" class="inbox__row" @click="pick(item)">
+              <ConsoleStatusWord :label="kindLabel(item)" :tone="tone(item)" />
+              <span class="inbox__row-title">{{ titleOf(item) }}</span>
+              <span class="inbox__row-sub">{{ item.machineId }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
 
-      <div class="d-flex flex-column ga-3">
-        <v-card v-for="item in tabItems" :key="item.id" variant="outlined">
-          <v-card-title class="text-wrap text-body-1 font-weight-bold">
-            {{ title(item) }}
-          </v-card-title>
-          <v-card-subtitle class="text-wrap">
-            {{ item.machineId }} &middot; {{ item.session.cwd ?? 'unknown cwd' }} &middot;
-            {{ age(item.createdAt) }}
-          </v-card-subtitle>
-
-          <v-card-text>
-            <p class="text-body-1 mb-2">{{ item.summary }}</p>
-            <div
-              v-if="item.lastAssistantMessage"
-              class="text-body-2 pa-2 rounded bg-surface-variant message"
-            >
-              {{ item.lastAssistantMessage }}
+      <section v-if="store.done.length" class="inbox__section">
+        <h2 class="inbox__heading">Finished</h2>
+        <ul class="inbox__list" role="list">
+          <li v-for="item in store.done" :key="item.id" class="inbox__done">
+            <div class="inbox__done-text">
+              <a :href="`/sessions/${item.sessionId}`" @click.prevent="openSession(item)">
+                {{ titleOf(item) }}
+              </a>
+              <span class="inbox__row-sub">{{ item.machineId }} / {{ item.summary }}</span>
+              <span v-if="store.actionErrors[item.id]" class="inbox__error" role="alert">
+                {{ store.actionErrors[item.id] }}
+              </span>
             </div>
+            <button type="button" class="inbox__dismiss" @click="store.resolve(item.id)">
+              Dismiss
+            </button>
+          </li>
+        </ul>
+      </section>
 
-            <v-alert v-if="item.error" type="error" variant="tonal" density="compact" class="mt-3">
-              {{ item.error }}
-            </v-alert>
-            <v-alert
-              v-if="store.actionErrors[item.id]"
-              type="error"
-              variant="tonal"
-              density="compact"
-              class="mt-3"
-            >
-              {{ store.actionErrors[item.id] }}
-            </v-alert>
-
-            <template v-if="item.state === 'awaiting_reply'">
-              <v-alert
-                v-if="store.pendingReplies[item.id]"
-                type="info"
-                variant="tonal"
-                density="compact"
-                class="mt-3"
-                icon="mdi-progress-clock"
-              >
-                Reply sent, waiting for the agent to confirm...
-              </v-alert>
-              <div v-else-if="item.session.isBackground" class="mt-3">
-                <v-textarea
-                  v-model="drafts[item.id]"
-                  label="Reply"
-                  rows="2"
-                  auto-grow
-                  hide-details
-                  variant="outlined"
-                />
-                <v-btn
-                  color="primary"
-                  block
-                  min-height="44"
-                  class="mt-2"
-                  prepend-icon="mdi-send"
-                  :disabled="!(drafts[item.id] ?? '').trim()"
-                  @click="send(item)"
-                >
-                  Send
-                </v-btn>
-              </div>
-              <v-alert v-else type="info" variant="tonal" density="compact" class="mt-3">
-                Started in a terminal: reply there.
-              </v-alert>
-            </template>
-          </v-card-text>
-
-          <v-card-actions class="flex-column ga-2 px-4 pb-4 align-stretch">
-            <v-btn
-              :to="`/sessions/${item.sessionId}`"
-              variant="tonal"
-              block
-              min-height="44"
-              prepend-icon="mdi-console"
-              class="ml-0"
-            >
-              Open session
-            </v-btn>
-            <v-btn
-              variant="text"
-              block
-              min-height="44"
-              prepend-icon="mdi-check"
-              class="ml-0"
-              @click="store.resolve(item.id)"
-            >
-              Resolve
-            </v-btn>
-          </v-card-actions>
-        </v-card>
+      <div v-if="focused && barKind" class="inbox__bar">
+        <ConsoleConfirmStrip
+          v-if="confirming"
+          :message="`Kill this session on ${focused.machineId}? It ends now and cannot be resumed.`"
+          cancel-label="Cancel"
+          confirm-label="Kill session"
+          :busy="busy"
+          @cancel="confirmingKillId = null"
+          @confirm="kill(focused)"
+        />
+        <ConsoleActionBar
+          v-else
+          :primary-label="bar.primary"
+          :secondary-label="bar.secondary"
+          :secondary-tone="bar.tone"
+          :primary-disabled="bar.disabled"
+          :busy="busy"
+          @primary="onPrimary"
+          @secondary="onSecondary"
+        />
       </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.message {
-  white-space: pre-wrap;
+.inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+.inbox__header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.inbox__title {
+  flex-grow: 1;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.inbox__total {
+  font-size: 13px;
+  opacity: 0.7;
+}
+.inbox__empty {
+  margin: 0;
+  padding: 40px 16px;
+  border: 1px solid var(--v-border-color, currentColor);
+  text-align: center;
+  opacity: 0.8;
+}
+.inbox__section {
+  display: flex;
+  flex-direction: column;
+}
+.inbox__heading {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+.inbox__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inbox__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.inbox__row-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inbox__row-sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.inbox__done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--v-border-color, currentColor);
+}
+.inbox__done-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.inbox__done-text a {
+  color: inherit;
   overflow-wrap: anywhere;
-  max-height: 14rem;
-  overflow-y: auto;
+}
+.inbox__error {
+  color: rgb(var(--v-theme-error));
+  font-size: 13px;
+}
+.inbox__dismiss {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.inbox__bar {
+  position: sticky;
+  bottom: calc(56px + env(safe-area-inset-bottom));
+  z-index: 1;
+}
+@media (min-width: 960px) {
+  .inbox__bar {
+    bottom: 0;
+  }
 }
 </style>
