@@ -104,6 +104,10 @@ export async function approvalRoutes(
     VALUES (?, ?, 1, 45, ?, ?, ?, 'auto_approve', ?)
   `);
   const deletePolicyRuleStmt = db.prepare('DELETE FROM approval_policy_rules WHERE id = ?');
+  const setPolicyRuleEnabledStmt = db.prepare(
+    'UPDATE approval_policy_rules SET enabled = ? WHERE id = ?',
+  );
+  const getPolicyRuleStmt = db.prepare('SELECT * FROM approval_policy_rules WHERE id = ?');
 
   // POST /hooks/permission-request — receives PermissionRequest hook
   const hookPayloadSchema = z.object({
@@ -704,6 +708,26 @@ export async function approvalRoutes(
     });
 
     return { id, ...body };
+  });
+
+  const toggleRuleBody = z.object({ enabled: z.boolean() }).strict();
+
+  app.patch<{ Params: { id: string } }>('/api/approval-policies/:id', async (req, reply) => {
+    const parsed = toggleRuleBody.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: 'Invalid body', details: parsed.error.issues });
+    }
+    const result = setPolicyRuleEnabledStmt.run(parsed.data.enabled ? 1 : 0, req.params.id);
+    if (result.changes === 0) return reply.code(404).send({ error: 'Rule not found' });
+    audit.append({
+      action: 'approval_policy.update',
+      entityType: 'approval_policy_rule',
+      entityId: req.params.id,
+      actor: 'user',
+      details: { enabled: parsed.data.enabled },
+    });
+    const rule = getPolicyRuleStmt.get(req.params.id) as Record<string, unknown>;
+    return { ...rule, enabled: rule.enabled === 1 };
   });
 
   app.delete<{ Params: { id: string } }>('/api/approval-policies/:id', async (req, reply) => {
