@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agentConfigSchema, hubConfigSchema } from '../config.js';
+import { agentConfigSchema, hubConfigSchema, loadConfig } from '../config.js';
 
 describe('HubConfig schema', () => {
   it('applies defaults for all optional fields', () => {
@@ -52,5 +52,32 @@ describe('AgentConfig schema', () => {
         maxConcurrentSessions: 0,
       }),
     ).toThrow();
+  });
+});
+
+describe('AgentConfig exposeDefaultTmuxSocket', () => {
+  const base = { machineId: 'pc', hubUrl: 'ws://localhost:7700' };
+
+  it('defaults to false', () => {
+    expect(agentConfigSchema.parse(base).exposeDefaultTmuxSocket).toBe(false);
+  });
+
+  it('is true when set in the config object', () => {
+    expect(agentConfigSchema.parse({ ...base, exposeDefaultTmuxSocket: true }).exposeDefaultTmuxSocket).toBe(true);
+  });
+
+  it('maps CHQ_AGENT_EXPOSE_DEFAULT_TMUX_SOCKET=true via loadConfig', () => {
+    const prev = { ...process.env };
+    try {
+      process.env.CHQ_AGENT_MACHINE_ID = 'pc';
+      process.env.CHQ_AGENT_HUB_URL = 'ws://localhost:7700';
+      process.env.CHQ_AGENT_EXPOSE_DEFAULT_TMUX_SOCKET = 'true';
+      expect(loadConfig(agentConfigSchema, undefined, 'CHQ_AGENT_').exposeDefaultTmuxSocket).toBe(true);
+      process.env.CHQ_AGENT_EXPOSE_DEFAULT_TMUX_SOCKET = 'false';
+      expect(loadConfig(agentConfigSchema, undefined, 'CHQ_AGENT_').exposeDefaultTmuxSocket).toBe(false);
+    } finally {
+      for (const k of Object.keys(process.env)) if (!(k in prev)) delete process.env[k];
+      Object.assign(process.env, prev);
+    }
   });
 });

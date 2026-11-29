@@ -13,6 +13,9 @@ export const agentConfigSchema = z.object({
   recordingChunkIntervalMs: z.number().default(100),
   recordingUploadIntervalMs: z.number().default(5000),
   recordingRetentionDays: z.number().default(7),
+  // Exposing the user's own tmux server turns a dashboard login into a shell on every
+  // pane in the project root; opt in per machine.
+  exposeDefaultTmuxSocket: z.boolean().default(false),
 });
 export type AgentConfig = z.infer<typeof agentConfigSchema>;
 

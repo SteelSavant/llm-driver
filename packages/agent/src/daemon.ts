@@ -19,6 +19,8 @@ import {
 import { BgReplier } from './bg-reply.js';
 import {
   listTmuxPanes,
+  TMUX_SOCKETS,
+  type TmuxSocket,
   findPaneForPid,
   tmuxPaneSessionId,
   tmuxAttachCommand,
@@ -114,6 +116,10 @@ export class Daemon {
 
   async start(): Promise<void> {
     log.info({ machineId: this.config.machineId }, 'Starting agent daemon');
+    log.info(
+      { sockets: this.exposedTmuxSockets(), exposeDefaultTmuxSocket: this.config.exposeDefaultTmuxSocket },
+      'tmux sockets exposed',
+    );
 
     // Hub rejects agents without x-agent-token (T-003); fail fast instead of reconnect-looping on 401.
     if (!process.env.CHQ_AGENT_TOKEN && process.env.CHQ_INSECURE_DEV !== '1') {
@@ -605,6 +611,11 @@ export class Daemon {
     this.bgSyncTimer = null;
   }
 
+  /** The chq socket is always exposed; the user's default tmux server only with the per-machine opt-in. */
+  private exposedTmuxSockets(): readonly TmuxSocket[] {
+    return this.config.exposeDefaultTmuxSocket ? TMUX_SOCKETS : ['chq'];
+  }
+
   private async syncBgSessions(): Promise<void> {
     if (this.bgSyncInFlight) return;
     this.bgSyncInFlight = true;
@@ -612,7 +623,7 @@ export class Daemon {
       const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
       // `--all` keeps failed/stopped sessions listed; omit them so the hub marks them ended.
       // `done` sessions stay: they are idle/dormant and resumable with `claude attach`.
-      const panes = await listTmuxPanes();
+      const panes = await listTmuxPanes({ sockets: this.exposedTmuxSockets() });
       const paneMap = new Map<string, { pane: TmuxPane; terminal: boolean }>();
       const claudePaneIds = new Set<string>();
       const sessions: AgentViewSessionInfo[] = listed.filter((s) => !isEndedAgentSession(s)).map((s) => {
@@ -737,6 +748,15 @@ export class Daemon {
       let attachOpts = opts;
       let state: { readonly: boolean; socket: string; paneId: string } | undefined;
       if (entry) {
+        if (entry.pane.socket === 'default' && !this.config.exposeDefaultTmuxSocket) {
+          log.warn({ sessionId: msg.sessionId }, 'Attach rejected: default tmux socket not exposed');
+          this.sendBgError(
+            'attach',
+            'This machine does not expose its own tmux server; set exposeDefaultTmuxSocket in the agent config',
+            { sessionId: msg.sessionId },
+          );
+          return;
+        }
         const verdict = await checkPaneRoot({ readPanePath: readTmuxPanePath }, entry.pane, this.config.defaultCwd);
         if (!verdict.ok) {
           log.warn({ sessionId: msg.sessionId }, 'Attach rejected: pane outside project root');
