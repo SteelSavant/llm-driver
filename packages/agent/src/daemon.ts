@@ -781,7 +781,8 @@ export class Daemon {
   /** Adds the tmux attach command when the session lives in a tmux pane. */
   private withTmuxOverride(sessionId: string, opts: AttachOptions): AttachOptions {
     const entry = this.tmuxPanes.get(sessionId);
-    return entry ? { ...opts, override: tmuxAttachCommand(entry.pane) } : opts;
+    // Replier attaches are short-lived and must never resize a window someone is watching.
+    return entry ? { ...opts, override: tmuxAttachCommand(entry.pane, { ignoreSize: true }) } : opts;
   }
 
   private async handleBgStop(sessionId: string): Promise<void> {
