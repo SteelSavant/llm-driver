@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "console-redesign",
-  "updated": "2026-11-29T04:56:45Z",
+  "updated": "2026-11-29T05:03:12Z",
   "tasks": [
     {
       "id": "T-001",
@@ -663,11 +663,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:57:15Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'defineProps' packages/dashboard/app/components/console/StatusWord.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:57:14Z"
+          },
+          {
+            "cmd": "grep -q '<dl' packages/dashboard/app/components/console/Readout.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:57:14Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|<v-|mdi-' packages/dashboard/app/components/console/StatusWord.vue packages/dashboard/app/components/console/Readout.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:57:14Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/status-readout.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 781,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m3 passed\u001b[39m\u001b[22m\u001b[90m (3)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:57:15\n\u001b[2m   Duration \u001b[22m 342ms\u001b[2m (transform 67ms, setup 0ms, import 112ms, tests 15ms, environment 138ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:57:15Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research Analysis: shared parts let each page be rewritten against the same pieces. Plain HTML and scoped CSS using Vuetify theme CSS variables (rgb(var(--v-theme-*))); no Vuetify components, so they mount without a Vuetify harness. StatusWord: 8px square plus a coloured word, prop tone = accent|amber|ice|fault|mid; the word carries the meaning, colour is never the only signal. Readout: label/value pairs as a dl, large light value over a small label (see PhoneReview.dc.html totals)."
     },
@@ -701,11 +736,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:57:55Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'defineEmits' packages/dashboard/app/components/console/ConfirmStrip.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:57:54Z"
+          },
+          {
+            "cmd": "grep -qE 'role=\"(alertdialog|group)\"' packages/dashboard/app/components/console/ConfirmStrip.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:57:54Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|<v-|mdi-' packages/dashboard/app/components/console/ConfirmStrip.vue packages/dashboard/app/components/console/ActionBar.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:57:54Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/confirm-action.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 803,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:57:54\n\u001b[2m   Duration \u001b[22m 357ms\u001b[2m (transform 70ms, setup 0ms, import 112ms, tests 26ms, environment 147ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:57:55Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §8: confirm only serious, irreversible actions and label the button with the outcome. ConfirmStrip: message, cancel label, confirm label, emits cancel and confirm, moves focus to Cancel when shown, Escape cancels. ActionBar: secondary and primary buttons 52px high, primary filled with the accent, disabled and busy states. Test: confirm is not emitted on first render, Escape emits cancel, busy disables both buttons."
     },
@@ -739,11 +809,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:58:37Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'role=\"tablist\"' packages/dashboard/app/components/console/UnderlineTabs.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:58:36Z"
+          },
+          {
+            "cmd": "grep -q 'aria-selected' packages/dashboard/app/components/console/UnderlineTabs.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:58:36Z"
+          },
+          {
+            "cmd": "! grep -nE 'TODO|<v-|mdi-' packages/dashboard/app/components/console/UnderlineTabs.vue packages/dashboard/app/components/console/RowList.vue",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:58:36Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/tabs-rows.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 778,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:58:37\n\u001b[2m   Duration \u001b[22m 351ms\u001b[2m (transform 70ms, setup 0ms, import 115ms, tests 25ms, environment 138ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:58:37Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "UnderlineTabs: v-model of the active key, items {key,label,count?}, arrow keys move between tabs, 44px targets, active tab has a 2px accent underline. RowList: slot-driven list with hairline separators, each row a link or button at least 56px high, plus loading, empty and error slots (nuxt-patterns rule: every data view handles three states)."
     },
@@ -775,11 +880,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:59:24Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'export function explainRisk' packages/hub/src/approvals/risk-classifier.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:59:20Z"
+          },
+          {
+            "cmd": "grep -qE 'reason: string' packages/hub/src/approvals/engine.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:59:20Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2011,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-29T04:59:22Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/approvals/__tests__/held-reason.test.ts src/approvals/__tests__/default-rules.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1249,
+            "tail": "[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m89 passed\u001b[39m\u001b[22m\u001b[90m (89)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:59:23\n\u001b[2m   Duration \u001b[22m 870ms\u001b[2m (transform 93ms, setup 0ms, import 177ms, tests 688ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:59:24Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §6-7: 'Held because' is absent; PolicyResult is action and ruleId only (engine.ts:51-55) and Claude Code supplies no such field, so the hub writes the sentence, including the no-rule-matched case. Add reason to PolicyResult (for example 'No rule matched; medium risk: writes outside the working directory' or 'Rule \"<name>\" requires approval'). docs/solutions/inbox-and-top-fixes.md: do not change matching semantics or any stored pattern literal; this task only adds explanation. default-rules.test.ts must stay green."
     },
@@ -815,11 +955,53 @@
           "timeout": 180
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T04:59:55Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'held_reason' packages/hub/src/migrations/021_approval_held_reason.sql",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:59:53Z"
+          },
+          {
+            "cmd": "grep -q 'held_reason' packages/shared/src/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:59:53Z"
+          },
+          {
+            "cmd": "grep -q 'held_reason' packages/shared/src/__tests__/approvals.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T04:59:53Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/shared exec vitest run src/__tests__/approvals.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 516,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m56 passed\u001b[39m\u001b[22m\u001b[90m (56)\u001b[39m\n\u001b[2m   Start at \u001b[22m 23:59:53\n\u001b[2m   Duration \u001b[22m 156ms\u001b[2m (transform 34ms, setup 0ms, import 67ms, tests 13ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T04:59:53Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/shared build",
+            "exit": 0,
+            "duration_ms": 1681,
+            "tail": "\n> @chq/shared@1.0.0 build /home/lasswellt/Projects/claudeHQ/packages/shared\n> tsup\n\nCLI Building entry: src/browser.ts, src/index.ts\nCLI Using tsconfig: tsconfig.json\nCLI tsup v8.5.1\nCLI Using tsup config: /home/lasswellt/Projects/claudeHQ/packages/shared/tsup.config.ts\nCLI Target: es2022\nCLI Cleaning output folder\nESM Build start\nESM dist/browser.js            2.70 KB\nESM dist/index.js              7.30 KB\nESM dist/chunk-MZW6IQIE.js     24.43 KB\nESM dist/browser.js.map        71.00 B\nESM dist/index.js.map          5.90 KB\nESM dist/chunk-MZW6IQIE.js.map 49.72 KB\nESM ⚡️ Build success in 12ms\nDTS Build start\nDTS ⚡️ Build success in 1099ms\nDTS dist/index.d.ts            5.89 KB\nDTS dist/browser.d.ts          2.57 KB\nDTS dist/browser-BwaNVomL.d.ts 60.60 KB",
+            "recorded_at": "2026-11-29T04:59:55Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "ALTER TABLE approval_requests ADD COLUMN held_reason TEXT. approvalRequestSchema gains held_reason: z.string().max(500).optional(). Hub and dashboard read @chq/shared from dist, so the build is part of verify."
     },
@@ -853,13 +1035,48 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:01:36Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'held_reason' packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:01:33Z"
+          },
+          {
+            "cmd": "grep -q 'records an auto-approved request' packages/hub/src/__tests__/approval-held-reason.test.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:01:33Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 1980,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-29T05:01:35Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/approval-held-reason.test.ts src/__tests__/approval-longpoll.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 963,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m9 passed\u001b[39m\u001b[22m\u001b[90m (9)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:01:35\n\u001b[2m   Duration \u001b[22m 600ms\u001b[2m (transform 135ms, setup 0ms, import 298ms, tests 458ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:01:36Z"
+          }
+        ]
+      },
       "origin": "plan",
-      "notes": "Research §6: hook-path auto decisions return before any insert (routes/approvals.ts:139-156), so History cannot show 'by policy'. Insert a resolved row (status approved or denied, resolved_by 'policy', policy_rule_id, resolved_at) for auto decisions, and write held_reason on pending rows on both the hook and the SDK path. The insert must not delay or change the hook response. Solution pitfall: build fixtures from the columns real rows use (read one production-shaped row first)."
+      "notes": "scope+packages/hub/src/__tests__/approval-longpoll.test.ts"
     },
     {
       "id": "T-015",
@@ -886,11 +1103,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:02:22Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE \"app\\.patch.*'/api/approval-policies/:id'\" packages/hub/src/routes/approvals.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:02:19Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2036,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-29T05:02:21Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/approval-policy-toggle.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 700,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:02:21\n\u001b[2m   Duration \u001b[22m 339ms\u001b[2m (transform 59ms, setup 0ms, import 128ms, tests 139ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:02:22Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §6: the enabled column exists and the engine filters on it, but there is no update route. PATCH body validated with Zod: { enabled: boolean }; 404 for an unknown id; returns the updated rule. Test: a disabled auto-approve rule no longer auto-approves a matching hook request, and re-enabling restores it. Depends on T-014 only because both edit routes/approvals.ts."
     },
@@ -927,11 +1172,53 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-29T05:03:12Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -q 'lastActivityAt' packages/hub/src/routes/attention.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:03:10Z"
+          },
+          {
+            "cmd": "grep -q 'heldReason' packages/hub/src/routes/attention.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:03:10Z"
+          },
+          {
+            "cmd": "grep -q 'heldReason' packages/hub/src/__tests__/attention-routes.test.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-29T05:03:10Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2007,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-29T05:03:12Z"
+          },
+          {
+            "cmd": "pnpm --filter @chq/hub exec vitest run src/__tests__/attention-routes.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 709,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 00:03:12\n\u001b[2m   Duration \u001b[22m 352ms\u001b[2m (transform 93ms, setup 0ms, import 182ms, tests 94ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-29T05:03:12Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "Research §5: attention items carry no approval id or tool input, so the inbox cannot approve in place. GET /api/attention: for awaiting_approval entries add approval { id, toolName, toolInput, riskLevel, heldReason } from the newest pending approval_requests row of that session (null when none); add source and lastActivityAt to the session context (for the Kill route choice and 'no output for 9m'). Prepared statements only."
     },
