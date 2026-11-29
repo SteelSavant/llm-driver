@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
 import { dashboardToHubSchema, type HubToAgentMessage, type SessionResizeMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
+import { AttachViewers } from './attach-viewers.js';
 
 
 interface ConnectedDashboard {
@@ -16,9 +17,20 @@ export class DashboardHandler {
 
   private sendToAgent: ((machineId: string, msg: HubToAgentMessage) => boolean) | null = null;
 
+  /** Detaches an agent attach once its last session viewer has left. */
+  readonly attachViewers: AttachViewers;
+
   constructor(app: FastifyInstance, dal: DAL) {
     this.app = app;
     this.dal = dal;
+    this.attachViewers = new AttachViewers({
+      detach: (sessionId) => {
+        const session = this.dal.getSession(sessionId);
+        if (!session || !this.sendToAgent) return;
+        this.sendToAgent(session.machine_id, { type: 'hub:bg:detach', sessionId });
+      },
+      log: (msg, sessionId) => this.app.log.info({ sessionId }, msg),
+    });
   }
 
   setAgentSender(fn: (machineId: string, msg: HubToAgentMessage) => boolean): void {
@@ -56,6 +68,7 @@ export class DashboardHandler {
 
     socket.on('close', () => {
       this.clients.delete(client);
+      this.attachViewers.clientGone(client);
       this.app.log.info('Dashboard client disconnected');
     });
   }
@@ -109,6 +122,7 @@ export class DashboardHandler {
   ): void {
     const key = msg.id ? `${msg.resource}:${msg.id}` : `${msg.resource}:*`;
     client.subscriptions.add(key);
+    if (msg.resource === 'session' && msg.id) this.attachViewers.viewerJoined(client, msg.id);
 
     // Send initial state
     this.sendInitialState(client, msg.resource, msg.id);
@@ -120,6 +134,7 @@ export class DashboardHandler {
   ): void {
     const key = msg.id ? `${msg.resource}:${msg.id}` : `${msg.resource}:*`;
     client.subscriptions.delete(key);
+    if (msg.resource === 'session' && msg.id) this.attachViewers.viewerLeft(client, msg.id);
   }
 
   private sendInitialState(client: ConnectedDashboard, resource: string, id?: string): void {
@@ -163,5 +178,6 @@ export class DashboardHandler {
       client.socket.terminate();
     }
     this.clients.clear();
+    this.attachViewers.dispose();
   }
 }

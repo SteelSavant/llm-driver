@@ -164,6 +164,11 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   };
   agentHandler.setDashboardBroadcast(broadcastToDashboard);
   dashboardHandler.setAgentSender((machineId, msg) => agentHandler.sendToAgent(machineId, msg));
+  agentHandler.bgEvents.on('bg', (msg: { type: string; sessionId?: string }) => {
+    if (!msg.sessionId) return;
+    if (msg.type === 'agent:bg:attached') dashboardHandler.attachViewers.markAttached(msg.sessionId);
+    else if (msg.type === 'agent:bg:detached') dashboardHandler.attachViewers.markDetached(msg.sessionId);
+  });
 
   // Container orchestrator for dynamic agent spawning
   const features = resolveFeatures(config);
