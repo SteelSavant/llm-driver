@@ -476,7 +476,10 @@ async function resumeSession(): Promise<void> {
           <v-window-item v-if="hasConversationTab" value="conversation" eager>
             <ConversationPanel :session-id="sessionId" :active="activeTab === 'conversation'" />
           </v-window-item>
-          <v-window-item value="terminal" eager>
+          <!-- Not eager: xterm measures its cells at open, and a hidden (display:none) container gives
+               0x0. v-window mounts this item on first show and keeps it, so tab switches never
+               re-attach; a phone that opens on Conversation attaches only when it opens the terminal. -->
+          <v-window-item value="terminal">
             <div class="terminal-wrapper" data-terminal-wrapper :data-reserve="viewOnly ? 0 : 150">
               <TerminalView
                 ref="terminalRef"
