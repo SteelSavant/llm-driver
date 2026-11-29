@@ -87,6 +87,8 @@ const transcriptQuery = z.object({ limit: z.coerce.number().int().min(1).max(500
 
 const TRANSCRIPT_TIMEOUT_MS = 10_000;
 const CONTINUE_TIMEOUT_MS = 60_000;
+const REHOST_TIMEOUT_MS = 30_000;
+const rehostBody = z.object({ interrupt: z.boolean().optional() }).strict();
 
 export async function sessionRoutes(
   app: FastifyInstance,
@@ -595,6 +597,71 @@ export async function sessionRoutes(
     if (result.kind === 'timeout') return reply.code(504).send({ error: 'Agent did not confirm in time' });
     if (!result.ok) return reply.code(502).send({ error: result.error ?? 'Agent failed to deliver' });
     return reply.code(200).send({ ok: true, ...(result.forkedSessionId ? { forkedSessionId: result.forkedSessionId } : {}) });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/rehost', async (req, reply) => {
+    const session = dal.getSession(req.params.id);
+    if (!session || session.source !== 'agent_view') {
+      return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    const parsed = rehostBody.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues.map((i) => i.message).join('; ') });
+    }
+    const interrupt = parsed.data.interrupt === true;
+    if (isTerminalSession(session)) {
+      return reply.code(409).send({ error: 'Terminals already live in tmux and cannot be restarted from claudeHQ' });
+    }
+    if (session.agent_status === 'working' && !interrupt) {
+      return reply
+        .code(409)
+        .send({ error: 'Session is working; restarting interrupts the running turn', code: 'session_working' });
+    }
+    if (!agentHandler.getConnectedAgentIds().includes(session.machine_id)) {
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+    const requestId = randomUUID();
+    type Out = { kind: 'rehosted'; ok: boolean; error?: string } | { kind: 'timeout' };
+    let listener: ((msg: Record<string, unknown>) => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let finish: (o: Out) => void = () => undefined;
+    const cleanup = (): void => {
+      if (timer) clearTimeout(timer);
+      if (listener) agentHandler.bgEvents.off('bg', listener);
+      cleanups.delete(cleanup);
+    };
+    const outcome = new Promise<Out>((resolve) => {
+      finish = resolve;
+      listener = (msg) => {
+        if (msg.type !== 'agent:session:rehosted' || msg.requestId !== requestId) return;
+        resolve({ kind: 'rehosted', ok: msg.ok === true, error: typeof msg.error === 'string' ? msg.error : undefined });
+      };
+      agentHandler.bgEvents.on('bg', listener);
+      timer = setTimeout(() => resolve({ kind: 'timeout' }), REHOST_TIMEOUT_MS);
+    });
+    cleanups.add(cleanup);
+    cleanups.add(() => finish({ kind: 'rehosted', ok: false, error: 'Hub shutting down' }));
+    const sent = agentHandler.sendToAgent(session.machine_id, {
+      type: 'hub:session:rehost',
+      requestId,
+      sessionId: session.id,
+    });
+    if (!sent) {
+      cleanup();
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+    audit.append({
+      action: 'session.rehost',
+      entityType: 'session',
+      entityId: session.id,
+      actor: 'dashboard',
+      details: { interrupt },
+    });
+    const result = await outcome;
+    cleanup();
+    if (result.kind === 'timeout') return reply.code(504).send({ error: 'Agent did not answer in time' });
+    if (!result.ok) return reply.code(502).send({ error: result.error ?? 'Agent failed to restart the session' });
+    return reply.code(200).send({ ok: true });
   });
 
   const uuidSchema = z.string().uuid();
