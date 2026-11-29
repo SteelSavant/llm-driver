@@ -20,6 +20,9 @@ export class AgentHandler {
   /** Emits 'bg' with agent:bg:* messages (T-012 awaits agent:bg:started by requestId). */
   readonly bgEvents = new EventEmitter();
   private dashboardBroadcast: ((msg: unknown) => void) | null = null;
+  private subscriberBroadcast:
+    | ((resource: string, id: string | undefined, msg: unknown) => void)
+    | null = null;
   private orchestrator: ContainerOrchestrator | null = null;
   private attentionEngine: AttentionEngine | null = null;
   /** Last `state|waitingFor` fed to the engine per session, so unchanged snapshots do not re-broadcast. */
@@ -44,6 +47,12 @@ export class AgentHandler {
 
   setDashboardBroadcast(fn: (msg: unknown) => void): void {
     this.dashboardBroadcast = fn;
+  }
+
+  setSubscriberBroadcast(
+    fn: (resource: string, id: string | undefined, msg: unknown) => void,
+  ): void {
+    this.subscriberBroadcast = fn;
   }
 
   handleConnection(socket: WebSocket): void {
@@ -309,8 +318,8 @@ export class AgentHandler {
       lastActivityAt: Math.floor(Date.now() / 1000),
     });
 
-    // Forward to dashboard subscribers
-    this.broadcastToDashboard({
+    // Only dashboards subscribed to this session (or session:*) get raw output
+    this.broadcastToSubscribers('session', msg.sessionId, {
       type: 'session:output',
       sessionId: msg.sessionId,
       chunks: msg.chunks,
@@ -517,6 +526,10 @@ export class AgentHandler {
       { jobId: msg.jobId, containerId: msg.containerId, error: msg.error, phase: msg.phase },
       'Container error',
     );
+  }
+
+  private broadcastToSubscribers(resource: string, id: string | undefined, msg: unknown): void {
+    this.subscriberBroadcast?.(resource, id, msg);
   }
 
   private broadcastToDashboard(msg: unknown): void {

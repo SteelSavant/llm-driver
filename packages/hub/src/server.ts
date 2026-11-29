@@ -163,6 +163,9 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     dashboardHandler.broadcast(msg);
   };
   agentHandler.setDashboardBroadcast(broadcastToDashboard);
+  agentHandler.setSubscriberBroadcast((resource, id, msg) => {
+    dashboardHandler.broadcastToSubscribers(resource, id, msg);
+  });
   dashboardHandler.setAgentSender((machineId, msg) => agentHandler.sendToAgent(machineId, msg));
   agentHandler.bgEvents.on('bg', (msg: { type: string; sessionId?: string }) => {
     if (!msg.sessionId) return;
