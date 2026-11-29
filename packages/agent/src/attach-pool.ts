@@ -122,6 +122,15 @@ export class AttachPool extends EventEmitter {
     this.sessions.get(sessionId)?.resize(cols, rows);
   }
 
+  /** Pause or resume PTY reads. @returns false if not attached. */
+  setPaused(sessionId: string, paused: boolean): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
+    if (paused) session.pause();
+    else session.resume();
+    return true;
+  }
+
   /** Kill the attach PTY only. @returns false if not attached. */
   detach(sessionId: string): boolean {
     const session = this.sessions.get(sessionId);

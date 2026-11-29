@@ -1,9 +1,15 @@
 import * as pty from 'node-pty';
 import type { OutputChunk } from '@chq/shared';
 import { EventEmitter } from 'node:events';
+import pino from 'pino';
 import { Scrubber } from './scrubber.js';
 
-const MAX_INPUT_LENGTH = 4096;
+const log = pino({ name: 'chq-agent-session' });
+
+const MAX_INPUT_LENGTH = 65536;
+
+/** A paused PTY auto-resumes after this long so a lost hub resume cannot freeze a session. */
+const MAX_PAUSE_MS = 30_000;
 
 // Strips OSC (\x1b]...\x07 or \x1b]...\x1b\), DCS (\x1bP...\x1b\), and
 // APC (\x1b_...\x1b\) sequences. These are vectors for title injection and
@@ -47,6 +53,8 @@ export class PtySession extends EventEmitter {
   private outputBuffer: OutputChunk[] = [];
   private bufferTimer: ReturnType<typeof setInterval> | null = null;
   private killTimer: ReturnType<typeof setTimeout> | null = null;
+  private pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  private _paused = false;
   private readonly options: PtySessionOptions;
 
   constructor(options: PtySessionOptions) {
@@ -66,6 +74,10 @@ export class PtySession extends EventEmitter {
 
   get claudeSessionId(): string | null {
     return this._claudeSessionId;
+  }
+
+  get paused(): boolean {
+    return this._paused;
   }
 
   get pid(): number | undefined {
@@ -123,6 +135,30 @@ export class PtySession extends EventEmitter {
     this.ptyProcess?.resize(cols, rows);
   }
 
+  /** Stop reading the PTY (backpressure). Idempotent; auto-resumes after 30 s. */
+  pause(): void {
+    if (this._paused || !this.ptyProcess || this._state !== 'running') return;
+    this.ptyProcess.pause();
+    this._paused = true;
+    this.pauseTimer = setTimeout(() => {
+      this.pauseTimer = null;
+      if (!this._paused) return;
+      log.warn({ sessionId: this.id }, 'PTY paused over 30s without resume; auto-resuming');
+      this.resume();
+    }, MAX_PAUSE_MS);
+  }
+
+  /** Resume PTY reads. Idempotent. */
+  resume(): void {
+    if (this.pauseTimer) {
+      clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
+    }
+    if (!this._paused) return;
+    this._paused = false;
+    this.ptyProcess?.resume();
+  }
+
   kill(): void {
     if (!this.ptyProcess) return;
 
@@ -158,6 +194,10 @@ export class PtySession extends EventEmitter {
     if (this.killTimer) {
       clearTimeout(this.killTimer);
       this.killTimer = null;
+    }
+    if (this.pauseTimer) {
+      clearTimeout(this.pauseTimer);
+      this.pauseTimer = null;
     }
   }
 

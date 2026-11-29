@@ -8,6 +8,8 @@ interface FakePty {
   args: string[];
   written: string[];
   killed: boolean;
+  paused: boolean;
+  pauseCalls: number;
   emitData: (d: string) => void;
   emitExit: (code: number) => void;
 }
@@ -22,6 +24,8 @@ vi.mock('node-pty', () => ({
       args,
       written: [],
       killed: false,
+      paused: false,
+      pauseCalls: 0,
       emitData: (d) => onData(d),
       emitExit: (code) => onExit({ exitCode: code }),
     };
@@ -33,6 +37,8 @@ vi.mock('node-pty', () => ({
       write: (d: string) => { fake.written.push(d); },
       resize: () => undefined,
       kill: () => { fake.killed = true; },
+      pause: () => { fake.paused = true; fake.pauseCalls++; },
+      resume: () => { fake.paused = false; },
     };
   },
 }));
@@ -119,6 +125,40 @@ describe('AttachPool', () => {
     pool.attach(ID, opts);
     expect(spawned).toHaveLength(1);
     expect(attached).toHaveBeenCalledTimes(1);
+    pool.disposeAll();
+  });
+
+  it('setPaused pauses and resumes the PTY, idempotently', () => {
+    const pool = new AttachPool('m1');
+    expect(pool.setPaused(ID, true)).toBe(false);
+    pool.attach(ID, opts);
+    expect(pool.setPaused(ID, true)).toBe(true);
+    pool.setPaused(ID, true);
+    expect(spawned[0]!.paused).toBe(true);
+    expect(spawned[0]!.pauseCalls).toBe(1);
+    pool.setPaused(ID, false);
+    expect(spawned[0]!.paused).toBe(false);
+    pool.disposeAll();
+  });
+
+  it('auto-resumes a PTY paused longer than 30s', () => {
+    const pool = new AttachPool('m1');
+    pool.attach(ID, opts);
+    pool.setPaused(ID, true);
+    vi.advanceTimersByTime(29_000);
+    expect(spawned[0]!.paused).toBe(true);
+    vi.advanceTimersByTime(2_000);
+    expect(spawned[0]!.paused).toBe(false);
+    pool.disposeAll();
+  });
+
+  it('writes a 64 KiB paste un-truncated and truncates beyond the cap', () => {
+    const pool = new AttachPool('m1');
+    pool.attach(ID, opts);
+    pool.write(ID, 'a'.repeat(65536));
+    pool.write(ID, 'b'.repeat(65537));
+    expect(spawned[0]!.written[0]).toHaveLength(65536);
+    expect(spawned[0]!.written[1]).toBe('b'.repeat(65536));
     pool.disposeAll();
   });
 

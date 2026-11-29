@@ -382,7 +382,10 @@ export class Daemon {
         void this.handleFit(msg.sessionId);
         break;
       case 'hub:session:flow':
-        log.debug({ sessionId: msg.sessionId, paused: msg.paused }, 'hub:session:flow ignored (not yet implemented)');
+        // Session ids are unique across pools; each call is a no-op for unknown ids.
+        this.attachPool.setPaused(msg.sessionId, msg.paused);
+        if (msg.paused) this.pool.get(msg.sessionId)?.pause();
+        else this.pool.get(msg.sessionId)?.resume();
         break;
       case 'hub:bg:reply':
         void this.handleBgReply(msg.sessionId, msg.text);
