@@ -51,6 +51,8 @@ export {
   attentionReasonSchema,
   attentionResolutionSchema,
   attentionItemSchema,
+  transcriptMessageSchema,
+  type TranscriptMessage,
   attentionUpsertedSchema,
   attentionResolvedSchema,
   agentBgRepliedSchema,

@@ -349,3 +349,28 @@ describe('Agent view (bg) protocol', () => {
     expect(() => hubToAgentSchema.parse({ type: 'hub:bg:stop', sessionId: 'nope' })).toThrow(ZodError);
   });
 });
+
+describe('session transcript protocol (SA-1)', () => {
+  const sid = '123e4567-e89b-42d3-a456-426614174000';
+  it('parses hub:session:transcript with default limit', () => {
+    const msg = hubToAgentSchema.parse({ type: 'hub:session:transcript', requestId: 'r1', sessionId: sid });
+    expect(msg.type).toBe('hub:session:transcript');
+    if (msg.type === 'hub:session:transcript') expect(msg.limit).toBe(100);
+  });
+  it('parses agent:session:transcript', () => {
+    const msg = agentToHubSchema.parse({
+      type: 'agent:session:transcript',
+      requestId: 'r1',
+      sessionId: sid,
+      ok: true,
+      messages: [{ role: 'user', text: 'hi', ts: 1700000000000 }, { role: 'tool', text: 'x', toolName: 'Bash' }],
+    });
+    expect(msg.type).toBe('agent:session:transcript');
+  });
+  it('rejects 501 messages and a non-uuid sessionId', () => {
+    const messages = Array.from({ length: 501 }, () => ({ role: 'user' as const, text: 'x' }));
+    expect(() => agentToHubSchema.parse({ type: 'agent:session:transcript', requestId: 'r', sessionId: sid, ok: true, messages })).toThrow(ZodError);
+    expect(() => agentToHubSchema.parse({ type: 'agent:session:transcript', requestId: 'r', sessionId: 'nope', ok: true })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:session:transcript', requestId: 'r', sessionId: 'nope' })).toThrow(ZodError);
+  });
+});
