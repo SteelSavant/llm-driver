@@ -1,32 +1,39 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useApprovalsStore } from '../../stores/approvals';
+import type { HistoryEntry } from '../../stores/approvals';
 import ApproveWithRememberDialog from '../../components/approval/ApproveWithRememberDialog.vue';
 import ApprovalDetailDrawer from '../../components/approval/ApprovalDetailDrawer.vue';
 import type { ApprovalRequest } from '@chq/shared/browser';
+import type { StatusTone } from '../../components/console/StatusWord.vue';
 
 definePageMeta({ layout: 'default' });
 
+const HISTORY_PAGE = 100;
+
 const store = useApprovalsStore();
 const actionError = ref<string | null>(null);
+const tab = ref('pending');
+const historyLimit = ref(HISTORY_PAGE);
+const confirmLowRisk = ref(false);
+const lowRiskBusy = ref(false);
 
 const route = useRoute();
 const router = useRouter();
 
-// Deep link (?action=approve|deny&id=): confirm sheet before acting.
+// Deep link (?action=approve|deny&id=): confirm strip before acting.
 const linkAction = ref<{ id: string; action: 'approve' | 'deny' } | null>(null);
-const linkSheetOpen = ref(false);
 const linkBusy = ref(false);
 
 onMounted(async () => {
+  void store.fetchRules();
   await store.fetchApprovals();
   const action = route.query.action;
   const id = route.query.id;
   if ((action === 'approve' || action === 'deny') && typeof id === 'string' && id) {
     if (store.approvals.some((a) => a.id === id && a.status === 'pending')) {
       linkAction.value = { id, action };
-      linkSheetOpen.value = true;
     } else {
       actionError.value = 'That approval is no longer pending.';
     }
@@ -40,14 +47,19 @@ async function confirmLinkAction(): Promise<void> {
   try {
     actionError.value = null;
     await store.respond(linkAction.value.id, linkAction.value.action);
-    linkSheetOpen.value = false;
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : 'Failed to resolve approval';
-    linkSheetOpen.value = false;
   } finally {
+    linkAction.value = null;
     linkBusy.value = false;
   }
 }
+
+const tabItems = computed(() => [
+  { key: 'pending', label: 'Pending', count: store.pendingCount },
+  { key: 'rules', label: 'Rules', count: store.rules.length },
+  { key: 'history', label: 'History', count: store.history.length },
+]);
 
 // CAP-027: three-way decision drawer state.
 const drawerOpen = ref(false);
@@ -70,21 +82,6 @@ async function onDrawerResolve(
     actionError.value = e instanceof Error ? e.message : 'Failed to resolve approval';
   }
 }
-
-const riskColor: Record<string, string> = {
-  low: 'info',
-  medium: 'warning',
-  high: 'error',
-  critical: 'error',
-};
-
-const statusColor: Record<string, string> = {
-  pending: 'warning',
-  approved: 'success',
-  denied: 'error',
-  timed_out: 'default',
-  cancelled: 'default',
-};
 
 // CAP-028: Approve-and-Remember dialog state.
 const approveDialogOpen = ref(false);
@@ -117,134 +114,172 @@ async function handleDeny(id: string): Promise<void> {
   }
 }
 
-async function bulkApproveAllLowRisk(): Promise<void> {
-  const lowRiskIds = store.pending
-    .filter((a) => a.risk_level === 'low' || a.risk_level === 'medium')
-    .map((a) => a.id);
-  if (lowRiskIds.length > 0) {
-    try {
-      actionError.value = null;
-      await store.bulkRespond(lowRiskIds, 'approve');
-    } catch (e) {
-      actionError.value = e instanceof Error ? e.message : 'Bulk approve failed';
-    }
+async function runApproveLowRisk(): Promise<void> {
+  lowRiskBusy.value = true;
+  try {
+    actionError.value = null;
+    await store.approveLowRisk();
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : 'Bulk approve failed';
+  } finally {
+    lowRiskBusy.value = false;
+    confirmLowRisk.value = false;
   }
 }
+
+function commandOf(a: ApprovalRequest): string {
+  const raw = a.tool_input ?? a.prompt_text ?? '';
+  if (!raw) return a.tool_name ?? a.request_type;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      const input = parsed as Record<string, unknown>;
+      for (const key of ['command', 'file_path', 'path']) {
+        const value = input[key];
+        if (typeof value === 'string' && value) return value.slice(0, 200);
+      }
+    }
+  } catch {
+    // not JSON: use the raw string
+  }
+  return raw.slice(0, 200);
+}
+
+function decisionWord(status: string): string {
+  return status === 'timed_out' ? 'timed out' : status;
+}
+
+function decisionTone(status: string): StatusTone {
+  if (status === 'approved') return 'accent';
+  if (status === 'denied') return 'fault';
+  return 'mid';
+}
+
+function actorLabel(actor: string): string {
+  if (actor === 'you') return 'by you';
+  if (actor === 'rule') return 'by rule';
+  if (actor === 'timeout') return 'timed out';
+  return actor ? `by ${actor}` : '';
+}
+
+function timeLabel(entry: HistoryEntry): string {
+  return new Date((entry.resolved_at ?? entry.created_at) * 1000).toLocaleString();
+}
+
+const shownHistory = computed(() => store.history.slice(0, historyLimit.value));
 </script>
 
 <template>
-  <div>
-    <div class="d-flex align-center justify-space-between mb-6">
-      <div class="d-flex align-center ga-3">
-        <h1 class="text-h4 font-weight-bold">Approvals</h1>
-        <v-chip v-if="store.pendingCount > 0" color="warning" size="small">
-          {{ store.pendingCount }} pending
-        </v-chip>
+  <div class="approvals">
+    <h1 class="approvals__title">Approvals</h1>
+
+    <p v-if="actionError" class="approvals__error" role="alert">
+      <span>{{ actionError }}</span>
+      <button type="button" class="approvals__btn" @click="actionError = null">Dismiss</button>
+    </p>
+
+    <ConsoleConfirmStrip
+      v-if="linkAction"
+      :message="`${linkAction.action === 'approve' ? 'Approve' : 'Deny'} request ${linkAction.id.slice(0, 8)}?`"
+      cancel-label="Cancel"
+      :confirm-label="linkAction.action === 'approve' ? 'Approve' : 'Deny'"
+      :busy="linkBusy"
+      @cancel="linkAction = null"
+      @confirm="confirmLinkAction"
+    />
+
+    <ConsoleUnderlineTabs v-model="tab" :items="tabItems" label="Approvals" />
+
+    <section v-if="tab === 'pending'" aria-label="Pending approvals">
+      <div v-if="store.lowRiskPending.length > 0" class="approvals__bulk">
+        <ConsoleConfirmStrip
+          v-if="confirmLowRisk"
+          :message="`Approve ${store.lowRiskPending.length} low-risk requests?`"
+          cancel-label="Cancel"
+          :confirm-label="`Approve ${store.lowRiskPending.length}`"
+          :busy="lowRiskBusy"
+          @cancel="confirmLowRisk = false"
+          @confirm="runApproveLowRisk"
+        />
+        <button v-else type="button" class="approvals__btn" @click="confirmLowRisk = true">
+          Approve {{ store.lowRiskPending.length }} low-risk
+        </button>
       </div>
-      <div class="d-flex ga-2">
-        <v-btn
-          v-if="store.pending.length > 0"
-          variant="tonal"
-          color="success"
-          size="small"
-          @click="bulkApproveAllLowRisk"
-        >
-          Approve All Safe
-        </v-btn>
-        <v-btn variant="text" size="small" @click="store.fetchApprovals()">
-          <v-icon>mdi-refresh</v-icon>
-        </v-btn>
-      </div>
-    </div>
+      <ConsoleRowList
+        :loading="store.loading"
+        :error="store.error"
+        :empty="store.pending.length === 0"
+        empty-text="No pending approvals."
+        @retry="store.fetchApprovals()"
+      >
+        <li v-for="a in store.pending" :key="a.id">
+          <ConsoleApprovalCard
+            :approval="a"
+            @approve="openApproveDialog(a)"
+            @deny="handleDeny(a.id)"
+            @open="openDrawer(a)"
+          />
+        </li>
+      </ConsoleRowList>
+    </section>
 
-    <v-alert v-if="actionError" type="error" variant="tonal" closable class="mb-4" @click:close="actionError = null">
-      {{ actionError }}
-    </v-alert>
-
-    <v-skeleton-loader v-if="store.loading" type="table" />
-    <v-alert v-else-if="store.error" type="error" variant="tonal">
-      {{ store.error }}
-    </v-alert>
-    <v-alert v-else-if="store.approvals.length === 0" type="info" variant="tonal">
-      No approval requests.
-    </v-alert>
-
-    <v-data-table
-      v-else
-      :items="store.approvals"
-      :headers="[
-        { title: 'Risk', key: 'risk_level', width: '80px' },
-        { title: 'Status', key: 'status', width: '100px' },
-        { title: 'Type', key: 'request_type', width: '120px' },
-        { title: 'Tool', key: 'tool_name', width: '100px' },
-        { title: 'Session', key: 'session_id', width: '120px' },
-        { title: 'Created', key: 'created_at', width: '150px' },
-        { title: 'Actions', key: 'actions', width: '180px', sortable: false },
-      ]"
-      density="comfortable"
-      hover
-      @click:row="(_: unknown, row: { item: ApprovalRequest }) => openDrawer(row.item)"
-    >
-      <template #item.risk_level="{ value }">
-        <v-chip :color="riskColor[value as string]" size="x-small" variant="flat">
-          {{ value }}
-        </v-chip>
-      </template>
-      <template #item.status="{ value }">
-        <v-chip :color="statusColor[value as string]" size="x-small">
-          {{ value }}
-        </v-chip>
-      </template>
-      <template #item.session_id="{ value }">
-        <code class="text-caption">{{ (value as string)?.slice(0, 8) }}</code>
-      </template>
-      <template #item.created_at="{ value }">
-        {{ new Date((value as number) * 1000).toLocaleTimeString() }}
-      </template>
-      <template #item.actions="{ item }">
-        <template v-if="(item as { status: string }).status === 'pending'">
-          <v-btn
-            size="x-small"
-            color="success"
-            variant="tonal"
-            class="mr-1"
-            @click.stop="openApproveDialog(item as ApprovalRequest)"
+    <section v-else-if="tab === 'rules'" aria-label="Approval rules">
+      <p v-if="store.rulesError && store.rules.length > 0" class="approvals__error" role="alert">
+        {{ store.rulesError }}
+      </p>
+      <ConsoleRowList
+        :loading="store.rulesLoading && store.rules.length === 0"
+        :error="store.rules.length === 0 ? store.rulesError : null"
+        :empty="store.rules.length === 0"
+        empty-text="No rules yet."
+        @retry="store.fetchRules()"
+      >
+        <li v-for="r in store.rules" :key="r.id" class="approvals__rule">
+          <span class="approvals__rule-text">
+            <span class="approvals__pattern">{{ r.pattern }}</span>
+            <span class="approvals__secondary">{{ r.name }} / {{ r.action }}</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            class="approvals__switch"
+            :aria-checked="r.enabled"
+            :aria-label="`Rule ${r.name}`"
+            @click="store.toggleRule(r.id, !r.enabled)"
           >
-            Approve
-          </v-btn>
-          <v-btn
-            size="x-small"
-            color="error"
-            variant="tonal"
-            @click.stop="handleDeny((item as { id: string }).id)"
-          >
-            Deny
-          </v-btn>
-        </template>
-        <span v-else class="text-caption text-medium-emphasis">—</span>
-      </template>
-    </v-data-table>
+            {{ r.enabled ? 'On' : 'Off' }}
+          </button>
+        </li>
+      </ConsoleRowList>
+      <NuxtLink to="/settings/approval-policies" class="approvals__link">Manage rules</NuxtLink>
+    </section>
 
-    <v-bottom-sheet v-model="linkSheetOpen">
-      <v-card v-if="linkAction" class="pa-4">
-        <v-card-title>
-          {{ linkAction.action === 'approve' ? 'Approve' : 'Deny' }} this request?
-        </v-card-title>
-        <v-card-text>Request <code>{{ linkAction.id.slice(0, 8) }}</code></v-card-text>
-        <v-card-actions>
-          <v-btn variant="text" @click="linkSheetOpen = false">Cancel</v-btn>
-          <v-spacer />
-          <v-btn
-            :color="linkAction.action === 'approve' ? 'success' : 'error'"
-            variant="flat"
-            :loading="linkBusy"
-            @click="confirmLinkAction"
-          >
-            {{ linkAction.action === 'approve' ? 'Approve' : 'Deny' }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-bottom-sheet>
+    <section v-else aria-label="Decision history">
+      <ConsoleRowList
+        :loading="store.loading"
+        :error="store.error"
+        :empty="store.history.length === 0"
+        empty-text="No decisions yet."
+        @retry="store.fetchApprovals()"
+      >
+        <li v-for="h in shownHistory" :key="h.id" class="approvals__hist">
+          <span class="approvals__hist-head">
+            <ConsoleStatusWord :label="decisionWord(h.status)" :tone="decisionTone(h.status)" />
+            <span class="approvals__secondary">{{ actorLabel(h.actor) }}</span>
+            <span class="approvals__secondary approvals__time">{{ timeLabel(h) }}</span>
+          </span>
+          <span class="approvals__cmd">{{ commandOf(h) }}</span>
+        </li>
+      </ConsoleRowList>
+      <button
+        v-if="store.history.length > historyLimit"
+        type="button"
+        class="approvals__btn approvals__more"
+        @click="historyLimit += HISTORY_PAGE"
+      >
+        Show more
+      </button>
+    </section>
 
     <!-- CAP-028: Approve-and-Remember flow -->
     <ApproveWithRememberDialog
@@ -261,3 +296,103 @@ async function bulkApproveAllLowRisk(): Promise<void> {
     />
   </div>
 </template>
+
+<style scoped>
+.approvals {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.approvals__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+}
+.approvals__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid rgb(var(--v-theme-error));
+  color: rgb(var(--v-theme-error));
+}
+.approvals__bulk {
+  padding: 8px 0;
+}
+.approvals__btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  cursor: pointer;
+}
+.approvals__rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.approvals__rule-text,
+.approvals__hist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.approvals__hist {
+  padding: 8px 16px;
+}
+.approvals__hist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.approvals__pattern,
+.approvals__cmd {
+  overflow-wrap: anywhere;
+}
+.approvals__secondary {
+  font-size: 14px;
+  opacity: 0.7;
+}
+.approvals__time {
+  margin-left: auto;
+}
+.approvals__switch {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font: inherit;
+  cursor: pointer;
+}
+.approvals__switch[aria-checked='true'] {
+  border-color: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-primary));
+}
+.approvals__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  color: rgb(var(--v-theme-primary));
+}
+.approvals__more {
+  align-self: stretch;
+}
+.approvals__btn:focus-visible,
+.approvals__switch:focus-visible,
+.approvals__link:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 2px;
+}
+</style>
