@@ -60,6 +60,12 @@ export class DashboardHandler {
           case 'session:resize':
             this.handleResize(client, msg);
             break;
+          case 'session:input':
+            this.handleInput(client, msg);
+            break;
+          case 'session:ack':
+            // Flow-control credit; consumed once T-012 lands.
+            break;
         }
       } catch (err) {
         this.app.log.warn({ err }, 'Failed to parse dashboard message');
@@ -98,6 +104,34 @@ export class DashboardHandler {
         client.socket.send(data);
       }
     }
+  }
+
+  /**
+   * Forward keystrokes to the agent. Read-only is a per-viewer client mode the hub
+   * does not track; the hub only drops input for view-only (non-attachable) or non-running sessions.
+   */
+  private handleInput(client: ConnectedDashboard, msg: { sessionId: string; input: string }): void {
+    const subscribed =
+      client.subscriptions.has(`session:${msg.sessionId}`) || client.subscriptions.has('session:*');
+    if (!subscribed || !this.sendToAgent) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Dropped session:input (not subscribed)');
+      return;
+    }
+    const session = this.dal.getSession(msg.sessionId);
+    const controllable = session
+      ? session.source === 'agent_view'
+        ? session.attachable !== false
+        : session.status === 'running'
+      : false;
+    if (!session || !controllable) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Dropped session:input (not controllable)');
+      return;
+    }
+    this.sendToAgent(session.machine_id, {
+      type: 'hub:session:input',
+      sessionId: msg.sessionId,
+      input: msg.input,
+    });
   }
 
   private handleResize(client: ConnectedDashboard, msg: SessionResizeMessage): void {

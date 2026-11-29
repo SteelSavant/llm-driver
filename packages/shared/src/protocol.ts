@@ -372,6 +372,27 @@ export const sessionResizeSchema = z.object({
 });
 export type SessionResizeMessage = z.infer<typeof sessionResizeSchema>;
 
+export const sessionInputSchema = z.object({
+  type: z.literal('session:input'),
+  sessionId: z.string(),
+  input: z.string().min(1).max(65536),
+});
+export type SessionInputMessage = z.infer<typeof sessionInputSchema>;
+
+export const sessionAckSchema = z.object({
+  type: z.literal('session:ack'),
+  sessionId: z.string(),
+  bytes: z.number().int().min(0).max(16 * 1024 * 1024),
+});
+export type SessionAckMessage = z.infer<typeof sessionAckSchema>;
+
+export const hubSessionFlowSchema = z.object({
+  type: z.literal('hub:session:flow'),
+  sessionId: z.string(),
+  paused: z.boolean(),
+});
+export type HubSessionFlowMessage = z.infer<typeof hubSessionFlowSchema>;
+
 export const agentToHubSchema = z.discriminatedUnion('type', [
   agentRegisterSchema,
   agentHeartbeatSchema,
@@ -477,6 +498,7 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubSessionRehostSchema,
   hubSessionResizeSchema,
   hubSessionFitSchema,
+  hubSessionFlowSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;
 
@@ -573,5 +595,7 @@ export const dashboardToHubSchema = z.discriminatedUnion('type', [
   subscribeSchema,
   unsubscribeSchema,
   sessionResizeSchema,
+  sessionInputSchema,
+  sessionAckSchema,
 ]);
 export type DashboardToHubMessage = z.infer<typeof dashboardToHubSchema>;

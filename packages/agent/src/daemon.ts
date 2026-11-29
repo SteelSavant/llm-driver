@@ -381,6 +381,9 @@ export class Daemon {
       case 'hub:session:fit':
         void this.handleFit(msg.sessionId);
         break;
+      case 'hub:session:flow':
+        log.debug({ sessionId: msg.sessionId, paused: msg.paused }, 'hub:session:flow ignored (not yet implemented)');
+        break;
       case 'hub:bg:reply':
         void this.handleBgReply(msg.sessionId, msg.text);
         break;
