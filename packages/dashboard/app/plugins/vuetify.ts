@@ -3,6 +3,7 @@ import * as components from 'vuetify/components';
 import * as directives from 'vuetify/directives';
 import '@mdi/font/css/materialdesignicons.css';
 import 'vuetify/styles';
+import { CONSOLE_COLORS } from '../theme/tokens';
 
 export default defineNuxtPlugin((nuxtApp) => {
   const vuetify = createVuetify({
@@ -14,37 +15,34 @@ export default defineNuxtPlugin((nuxtApp) => {
         dark: {
           dark: true,
           colors: {
-            primary: '#7C4DFF',
-            secondary: '#448AFF',
-            accent: '#FF6D00',
-            background: '#121212',
-            surface: '#1E1E1E',
-            'surface-variant': '#2A2A2A',
-            error: '#CF6679',
-            success: '#4CAF50',
-            warning: '#FB8C00',
-            info: '#2196F3',
+            background: CONSOLE_COLORS.ground,
+            surface: CONSOLE_COLORS.panel,
+            'surface-variant': CONSOLE_COLORS.inset,
+            'on-background': CONSOLE_COLORS.ink,
+            'on-surface': CONSOLE_COLORS.ink,
+            primary: CONSOLE_COLORS.accent,
+            'on-primary': CONSOLE_COLORS.onAccent,
+            warning: CONSOLE_COLORS.amber,
+            info: CONSOLE_COLORS.ice,
+            error: CONSOLE_COLORS.fault,
+            success: CONSOLE_COLORS.add,
+            'diff-add': CONSOLE_COLORS.add,
+            'diff-del': CONSOLE_COLORS.del,
+            'line-strong': CONSOLE_COLORS.lineStrong,
+            'text-mid': CONSOLE_COLORS.mid,
           },
-        },
-        light: {
-          dark: false,
-          colors: {
-            primary: '#651FFF',
-            secondary: '#2979FF',
-            accent: '#FF6D00',
-            background: '#FAFAFA',
-            surface: '#FFFFFF',
-            error: '#B00020',
-            success: '#4CAF50',
-            warning: '#FB8C00',
-            info: '#2196F3',
+          variables: {
+            'border-color': CONSOLE_COLORS.line,
+            'border-opacity': 1,
           },
         },
       },
     },
     defaults: {
-      VCard: { elevation: 2, rounded: 'lg' },
-      VBtn: { rounded: 'lg' },
+      global: { rounded: 0, elevation: 0, ripple: false },
+      VBtn: { variant: 'flat', height: 44 },
+      VCard: { border: true, flat: true },
+      VTabs: { sliderColor: 'primary' },
       VTextField: { variant: 'outlined', density: 'comfortable' },
       VSelect: { variant: 'outlined', density: 'comfortable' },
       VDataTable: { density: 'comfortable' },
