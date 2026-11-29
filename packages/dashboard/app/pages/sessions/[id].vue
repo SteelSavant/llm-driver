@@ -5,6 +5,7 @@ import { useSessionsStore } from '../../stores/sessions';
 import TerminalView from '../../components/terminal/TerminalView.vue';
 import TerminalInput from '../../components/terminal/TerminalInput.vue';
 import TerminalKeyBar from '../../components/terminal/TerminalKeyBar.vue';
+import { stopMode } from '../../utils/stopMode';
 import SessionEventsTab from '../../components/session/SessionEventsTab.vue';
 
 definePageMeta({ layout: 'default' });
@@ -14,8 +15,9 @@ const router = useRouter();
 const sessionsStore = useSessionsStore();
 const sessionId = computed(() => route.params.id as string);
 const session = computed(() => sessionsStore.sessionById.get(sessionId.value));
-const showKillConfirm = ref(false);
-const showResume = ref(false);
+type Panel = 'stop' | 'kill' | 'resume' | null;
+// Only one confirm strip or panel is open at a time.
+const openPanel = ref<Panel>(null);
 const resumePrompt = ref('');
 const killing = ref(false);
 const resuming = ref(false);
@@ -29,7 +31,6 @@ const isCompleted = computed(
 
 const isAgentView = computed(() => session.value?.source === 'agent_view');
 const viewOnly = computed(() => isAgentView.value && session.value?.attachable === false);
-const showStopConfirm = ref(false);
 const stopping = ref(false);
 let attached = false;
 // Fitted terminal size (from TerminalView); attach waits for it so the PTY gets the real size.
@@ -71,16 +72,41 @@ onBeforeUnmount(() => {
   }
 });
 
-async function stopSession(): Promise<void> {
+function closePanel(): void {
+  if (stopping.value || killing.value || resuming.value) return;
+  openPanel.value = null;
+}
+
+async function deleteSession(): Promise<void> {
+  const res = await fetch(`/api/sessions/${sessionId.value}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(`Kill failed: HTTP ${res.status}`);
+}
+
+async function performStop(): Promise<void> {
+  if (!session.value) return;
   stopping.value = true;
   actionError.value = null;
   try {
-    await sessionsStore.stopBgSession(sessionId.value);
-    showStopConfirm.value = false;
+    if (stopMode(session.value).method === 'POST') {
+      await sessionsStore.stopBgSession(sessionId.value);
+    } else {
+      await deleteSession();
+    }
+    openPanel.value = null;
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : 'Failed to stop session';
   } finally {
     stopping.value = false;
+  }
+}
+
+function requestStop(): void {
+  if (!session.value) return;
+  if (stopMode(session.value).confirm) {
+    openPanel.value = 'stop';
+  } else {
+    openPanel.value = null;
+    void performStop();
   }
 }
 
@@ -97,9 +123,8 @@ async function killSession(): Promise<void> {
   killing.value = true;
   actionError.value = null;
   try {
-    const res = await fetch(`/api/sessions/${sessionId.value}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error(`Kill failed: HTTP ${res.status}`);
-    showKillConfirm.value = false;
+    await deleteSession();
+    openPanel.value = null;
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : 'Failed to kill session';
   } finally {
@@ -124,7 +149,7 @@ async function resumeSession(): Promise<void> {
     actionError.value = e instanceof Error ? e.message : 'Failed to resume session';
   } finally {
     resuming.value = false;
-    showResume.value = false;
+    openPanel.value = null;
     resumePrompt.value = '';
   }
 }
@@ -153,16 +178,17 @@ async function resumeSession(): Promise<void> {
         color="primary"
         variant="tonal"
         prepend-icon="mdi-message-reply"
-        @click="showResume = true"
+        @click="openPanel = 'resume'"
       >
         Resume
       </v-btn>
       <v-btn
-        v-if="isAgentView && !viewOnly"
+        v-if="!viewOnly && (isAgentView || isRunning)"
+        :disabled="stopping"
         color="error"
         variant="tonal"
         prepend-icon="mdi-stop"
-        @click="showStopConfirm = true"
+        @click="requestStop"
       >
         Stop
       </v-btn>
@@ -171,11 +197,57 @@ async function resumeSession(): Promise<void> {
         color="error"
         variant="tonal"
         prepend-icon="mdi-stop"
-        @click="showKillConfirm = true"
+        @click="openPanel = 'kill'"
       >
         Kill
       </v-btn>
       </div>
+    </div>
+
+    <div class="mb-4" @keydown.esc="closePanel">
+      <ConsoleConfirmStrip
+        v-if="openPanel === 'stop'"
+        message="Stop this session? The process is ended and cannot be resumed."
+        cancel-label="Keep running"
+        confirm-label="Stop session"
+        :busy="stopping"
+        @cancel="closePanel"
+        @confirm="performStop"
+      />
+      <ConsoleConfirmStrip
+        v-else-if="openPanel === 'kill'"
+        :message="`Kill this session on ${session?.machine_id ?? 'this machine'}? It ends now and cannot be resumed.`"
+        cancel-label="Cancel"
+        confirm-label="Kill session"
+        :busy="killing"
+        @cancel="closePanel"
+        @confirm="killSession"
+      />
+      <section v-else-if="openPanel === 'resume'" class="resume-panel" aria-label="Resume session">
+        <p class="text-body-2 text-medium-emphasis mb-3">
+          Continue this conversation with a follow-up prompt. A new session will be created linked
+          to this one.
+        </p>
+        <v-textarea
+          v-model="resumePrompt"
+          label="Follow-up prompt"
+          placeholder="Now add tests for the fix..."
+          rows="3"
+          autofocus
+        />
+        <div class="d-flex ga-2">
+          <v-btn variant="text" :disabled="resuming" @click="closePanel">Cancel</v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            :loading="resuming"
+            :disabled="!resumePrompt"
+            @click="resumeSession"
+          >
+            Resume
+          </v-btn>
+        </div>
+      </section>
     </div>
 
     <v-alert
@@ -259,68 +331,15 @@ async function resumeSession(): Promise<void> {
       <!-- Input -->
       <TerminalInput :session-id="sessionId" :disabled="!isRunning || viewOnly" />
     </template>
-
-    <!-- Stop confirmation -->
-    <v-dialog v-model="showStopConfirm" max-width="400">
-      <v-card>
-        <v-card-title>Stop Session?</v-card-title>
-        <v-card-text>This will stop the background session on the agent.</v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="showStopConfirm = false">Cancel</v-btn>
-          <v-btn color="error" variant="flat" :loading="stopping" @click="stopSession">Stop</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <!-- Kill confirmation -->
-    <v-dialog v-model="showKillConfirm" max-width="400">
-      <v-card>
-        <v-card-title>Kill Session?</v-card-title>
-        <v-card-text>This will terminate the Claude Code process.</v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="showKillConfirm = false">Cancel</v-btn>
-          <v-btn color="error" variant="flat" :loading="killing" @click="killSession">Kill</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <!-- Resume dialog -->
-    <v-dialog v-model="showResume" max-width="500">
-      <v-card>
-        <v-card-title>Resume Session</v-card-title>
-        <v-card-text>
-          <p class="text-body-2 text-medium-emphasis mb-3">
-            Continue this conversation with a follow-up prompt. A new session will be created linked
-            to this one.
-          </p>
-          <v-textarea
-            v-model="resumePrompt"
-            label="Follow-up prompt"
-            placeholder="Now add tests for the fix..."
-            rows="3"
-          />
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="showResume = false">Cancel</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="resuming"
-            :disabled="!resumePrompt"
-            @click="resumeSession"
-          >
-            Resume
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 
 <style scoped>
+.resume-panel {
+  padding: 12px 16px;
+  border: 1px solid var(--v-border-color, currentColor);
+  background: rgb(var(--v-theme-surface));
+}
 .min-w-0 {
   min-width: 0;
 }
