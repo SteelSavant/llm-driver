@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@chq/shared": "workspace:*",
+    "@fontsource-variable/intel-one-mono": "^5.3.0",
     "@mdi/font": "^7.4.0",
     "@pinia/nuxt": "^0.11.3",
     "@xterm/addon-fit": "^0.11.0",

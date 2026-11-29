@@ -1,0 +1,14 @@
+/* Unlayered, so these rules win over Vuetify 4 layers. */
+:root {
+  --v-font-body: 'Intel One Mono Variable', ui-monospace, monospace;
+  --v-font-heading: 'Intel One Mono Variable', ui-monospace, monospace;
+}
+
+html,
+body {
+  font-family: 'Intel One Mono Variable', ui-monospace, monospace;
+}
+
+.v-btn {
+  letter-spacing: 0;
+}

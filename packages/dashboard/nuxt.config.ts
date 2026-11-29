@@ -15,6 +15,8 @@ export default defineNuxtConfig({
   css: [
     'vuetify/styles',
     '@mdi/font/css/materialdesignicons.css',
+    '@fontsource-variable/intel-one-mono/index.css',
+    '~/assets/console.css',
   ],
 
   build: {
