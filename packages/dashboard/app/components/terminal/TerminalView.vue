@@ -18,17 +18,36 @@ const INPUT_BATCH_MS = 20;
 let inputBuffer = '';
 let inputTimer: ReturnType<typeof setTimeout> | null = null;
 
+const MAX_INPUT_CHARS = 65536;
+const NOTICE_MS = 3000;
+const notice = ref<string | null>(null);
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showNotice(text: string): void {
+  notice.value = text;
+  if (noticeTimer) clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => {
+    notice.value = null;
+    noticeTimer = null;
+  }, NOTICE_MS);
+}
+
 function flushInput(): void {
   inputTimer = null;
   const text = inputBuffer;
   inputBuffer = '';
   if (!text) return;
-  // Same API as TerminalInput.vue
-  fetch(`/api/sessions/${props.sessionId}/input`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ input: text }),
-  }).catch(() => undefined);
+  if (ws.state.value !== 'connected') {
+    showNotice('Not connected — input not sent');
+    return;
+  }
+  for (let i = 0; i < text.length; i += MAX_INPUT_CHARS) {
+    ws.send({
+      type: 'session:input',
+      sessionId: props.sessionId,
+      input: text.slice(i, i + MAX_INPUT_CHARS),
+    });
+  }
 }
 
 function onData(data: string): void {
@@ -36,8 +55,6 @@ function onData(data: string): void {
   inputBuffer += data;
   if (!inputTimer) inputTimer = setTimeout(flushInput, INPUT_BATCH_MS);
 }
-
-defineExpose({ sendInput: onData });
 
 function sendResize(cols: number, rows: number): void {
   emit('fit', { cols, rows });
@@ -47,6 +64,47 @@ function sendResize(cols: number, rows: number): void {
 }
 
 const { write, clear, currentSize } = useTerminal(containerRef, { onData, onResize: sendResize });
+
+function claimSize(): void {
+  if (props.readonly) return;
+  const size = currentSize();
+  if (size) {
+    ws.send({
+      type: 'session:resize',
+      sessionId: props.sessionId,
+      cols: size.cols,
+      rows: size.rows,
+      claim: true,
+    });
+  }
+}
+
+defineExpose({ sendInput: onData, claimSize });
+
+// Flow control: ACK bytes (string length) only once xterm has written them.
+const ACK_BYTES = 64 * 1024;
+const ACK_IDLE_MS = 250;
+let ackPending = 0;
+let ackTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flushAck(): void {
+  if (ackTimer) clearTimeout(ackTimer);
+  ackTimer = null;
+  if (ackPending <= 0) return;
+  const bytes = ackPending;
+  ackPending = 0;
+  ws.send({ type: 'session:ack', sessionId: props.sessionId, bytes });
+}
+
+function onWritten(length: number): void {
+  ackPending += length;
+  if (ackPending >= ACK_BYTES) {
+    flushAck();
+    return;
+  }
+  if (ackTimer) clearTimeout(ackTimer);
+  ackTimer = setTimeout(flushAck, ACK_IDLE_MS);
+}
 
 // Re-send the size once the socket (re)connects and re-subscribes.
 watch(
@@ -69,7 +127,8 @@ onMounted(() => {
   unsubscribeOutput = ws.onMessage('session:output', (msg: HubToDashboardMessage) => {
     if (msg.type === 'session:output' && msg.sessionId === props.sessionId) {
       for (const chunk of msg.chunks) {
-        write(chunk.data);
+        const length = chunk.data.length;
+        write(chunk.data, () => onWritten(length));
       }
     }
   });
@@ -78,6 +137,10 @@ onMounted(() => {
 onUnmounted(() => {
   if (inputTimer) clearTimeout(inputTimer);
   flushInput();
+  if (ackTimer) clearTimeout(ackTimer);
+  ackTimer = null;
+  ackPending = 0;
+  if (noticeTimer) clearTimeout(noticeTimer);
   ws.unsubscribe('session', props.sessionId);
   unsubscribeOutput?.();
 });
@@ -87,6 +150,7 @@ watch(
   (newId, oldId) => {
     if (oldId) ws.unsubscribe('session', oldId);
     clear();
+    ackPending = 0;
     ws.subscribe('session', newId);
     const size = currentSize();
     if (size)
@@ -96,10 +160,28 @@ watch(
 </script>
 
 <template>
-  <div ref="containerRef" class="terminal-container" />
+  <div class="terminal-wrap">
+    <div ref="containerRef" class="terminal-container" />
+    <div v-if="notice" class="terminal-notice" role="status">{{ notice }}</div>
+  </div>
 </template>
 
 <style scoped>
+.terminal-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.terminal-notice {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 8px 12px;
+  font-size: 16px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  border: 1px solid rgb(var(--v-border-color));
+}
 .terminal-container {
   width: 100%;
   height: 100%;

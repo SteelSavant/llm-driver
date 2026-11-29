@@ -64,6 +64,7 @@ async function maybeAttach(): Promise<void> {
   try {
     const res = await sessionsStore.attachSession(sessionId.value, termSize.value, attachMode.value);
     sharedSize.value = res.sharedSize;
+    if (attachMode.value === 'control') terminalRef.value?.claimSize();
   } catch (e) {
     attached = false;
     actionError.value = e instanceof Error ? e.message : 'Failed to attach';
@@ -77,6 +78,7 @@ async function fitToScreen(): Promise<void> {
   try {
     await sessionsStore.fitSession(sessionId.value);
     sharedSize.value = false;
+    terminalRef.value?.claimSize();
   } catch (e) {
     fitError.value = e instanceof Error ? e.message : 'Failed to fit the terminal';
   } finally {

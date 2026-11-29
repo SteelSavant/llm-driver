@@ -14,6 +14,11 @@ export interface UseTerminalOptions {
   onResize?: (cols: number, rows: number) => void;
 }
 
+interface PendingWrite {
+  data: string;
+  onWritten?: () => void;
+}
+
 const RESIZE_DEBOUNCE_MS = 150;
 const TERMINAL_FONT_FAMILY =
   "'Intel One Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace";
@@ -49,7 +54,7 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
   let viewportCleanup: (() => void) | null = null;
   const disposables: Array<{ dispose(): void }> = [];
   let disposed = false;
-  let pendingWrites: string[] = [];
+  let pendingWrites: PendingWrite[] = [];
 
   function currentSize(): { cols: number; rows: number } | null {
     const t = terminal.value;
@@ -134,13 +139,13 @@ export function useTerminal(containerRef: Ref<HTMLElement | null>, options?: Use
     terminal.value = term;
     fitAddon.value = fit;
     trackVisualViewport(containerRef.value);
-    for (const chunk of pendingWrites.splice(0)) term.write(chunk);
+    for (const w of pendingWrites.splice(0)) term.write(w.data, w.onWritten);
     emitSizeNow();
   }
 
-  function write(data: string): void {
-    if (terminal.value) terminal.value.write(data);
-    else if (!disposed) pendingWrites.push(data);
+  function write(data: string, onWritten?: () => void): void {
+    if (terminal.value) terminal.value.write(data, onWritten);
+    else if (!disposed) pendingWrites.push({ data, onWritten });
   }
 
   function clear(): void {
