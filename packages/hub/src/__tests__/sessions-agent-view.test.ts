@@ -125,7 +125,7 @@ describe('agent-view session routes', () => {
   it('attach -> 409 when attachable=false', async () => {
     const res = await app.inject({ method: 'POST', url: `/api/sessions/${SID2}/attach`, payload: {} });
     expect(res.statusCode).toBe(409);
-    expect(res.json().error).toContain("can't be attached");
+    expect(res.json().error).toContain("cannot be attached");
   });
 
   it('attach -> 409 when agent offline', async () => {

@@ -65,6 +65,24 @@ const sessionInputBody = z.object({
   input: z.string(),
 });
 
+const replyLockSets = new WeakMap<object, Set<string>>();
+
+/** Session ids with an in-flight hub:bg:reply, shared by the continue and attention-reply flows. */
+export function replyLocks(agentHandler: object): Set<string> {
+  let set = replyLockSets.get(agentHandler);
+  if (!set) {
+    set = new Set();
+    replyLockSets.set(agentHandler, set);
+  }
+  return set;
+}
+
+const continueBody = z.object({ text: z.string().min(1).max(65536) }).strict();
+const transcriptQuery = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100) });
+
+const TRANSCRIPT_TIMEOUT_MS = 10_000;
+const CONTINUE_TIMEOUT_MS = 60_000;
+
 export async function sessionRoutes(
   app: FastifyInstance,
   dal: DAL,
@@ -385,7 +403,8 @@ export async function sessionRoutes(
     }
     if (session.attachable === false) {
       return reply.code(409).send({
-        error: "interactive sessions started outside claudeHQ can't be attached; use the terminal",
+        error:
+          'This session runs in a terminal and cannot be attached. Type /bg in that terminal to hand it to the background, or continue it as a copy.',
       });
     }
     const sent = agentHandler.sendToAgent(session.machine_id, {
@@ -428,6 +447,141 @@ export async function sessionRoutes(
       actor: 'dashboard',
     });
     return reply.code(202).send({ status: 'stopping' });
+  });
+
+  // Teardown for in-flight transcript/continue waits (cleared on every path and on close).
+  const cleanups = new Set<() => void>();
+  app.addHook('onClose', async () => {
+    for (const fn of [...cleanups]) fn();
+  });
+  const locks = replyLocks(agentHandler);
+
+  app.get<{ Params: { id: string }; Querystring: { limit?: string } }>(
+    '/api/sessions/:id/transcript',
+    async (req, reply) => {
+      const session = dal.getSession(req.params.id);
+      if (!session || session.source !== 'agent_view') {
+        return reply.code(404).send({ error: 'Agent-view session not found' });
+      }
+      const q = transcriptQuery.safeParse(req.query);
+      if (!q.success) return reply.code(400).send({ error: 'Invalid limit' });
+      if (!agentHandler.getConnectedAgentIds().includes(session.machine_id)) {
+        return reply.code(409).send({ error: 'Agent is not connected' });
+      }
+      const requestId = randomUUID();
+      type Out =
+        | { kind: 'ok'; messages: unknown[]; truncated: boolean }
+        | { kind: 'error'; message: string }
+        | { kind: 'timeout' };
+      let listener: ((msg: Record<string, unknown>) => void) | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let finish: (o: Out) => void = () => undefined;
+      const cleanup = (): void => {
+        if (timer) clearTimeout(timer);
+        if (listener) agentHandler.bgEvents.off('bg', listener);
+        cleanups.delete(cleanup);
+      };
+      const outcome = new Promise<Out>((resolve) => {
+        finish = resolve;
+        listener = (msg) => {
+          if (msg.type !== 'agent:session:transcript' || msg.requestId !== requestId) return;
+          if (msg.ok === true) {
+            resolve({
+              kind: 'ok',
+              messages: Array.isArray(msg.messages) ? msg.messages : [],
+              truncated: msg.truncated === true,
+            });
+          } else {
+            resolve({ kind: 'error', message: typeof msg.error === 'string' ? msg.error : 'Agent error' });
+          }
+        };
+        agentHandler.bgEvents.on('bg', listener);
+        timer = setTimeout(() => resolve({ kind: 'timeout' }), TRANSCRIPT_TIMEOUT_MS);
+      });
+      cleanups.add(cleanup);
+      cleanups.add(() => finish({ kind: 'error', message: 'Hub shutting down' }));
+      const sent = agentHandler.sendToAgent(session.machine_id, {
+        type: 'hub:session:transcript',
+        requestId,
+        sessionId: session.id,
+        limit: q.data.limit,
+      });
+      const result: Out = sent ? await outcome : { kind: 'error', message: 'Failed to reach agent' };
+      cleanup();
+      if (result.kind === 'ok') return reply.code(200).send({ messages: result.messages, truncated: result.truncated });
+      if (result.kind === 'error') return reply.code(502).send({ error: result.message });
+      return reply.code(504).send({ error: 'Agent did not answer in time' });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>('/api/sessions/:id/continue', async (req, reply) => {
+    const session = dal.getSession(req.params.id);
+    if (!session || session.source !== 'agent_view') {
+      return reply.code(404).send({ error: 'Agent-view session not found' });
+    }
+    const parsed = continueBody.safeParse(req.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: parsed.error.issues.map((i) => i.message).join('; ') });
+    }
+    if (!agentHandler.getConnectedAgentIds().includes(session.machine_id)) {
+      return reply.code(409).send({ error: 'Agent is not connected' });
+    }
+    if (locks.has(session.id)) {
+      return reply.code(409).send({ error: 'A reply is already pending for this session' });
+    }
+    type Out = { kind: 'replied'; ok: boolean; forkedSessionId?: string; error?: string } | { kind: 'timeout' };
+    let listener: ((msg: Record<string, unknown>) => void) | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let finish: (o: Out) => void = () => undefined;
+    const cleanup = (): void => {
+      if (timer) clearTimeout(timer);
+      if (listener) agentHandler.bgEvents.off('bg', listener);
+      locks.delete(session.id);
+      cleanups.delete(cleanup);
+    };
+    const outcome = new Promise<Out>((resolve) => {
+      finish = resolve;
+      listener = (msg) => {
+        if (msg.type !== 'agent:bg:replied' || msg.sessionId !== session.id) return;
+        resolve({
+          kind: 'replied',
+          ok: msg.ok === true,
+          forkedSessionId: typeof msg.forkedSessionId === 'string' ? msg.forkedSessionId : undefined,
+          error: typeof msg.error === 'string' ? msg.error : undefined,
+        });
+      };
+      agentHandler.bgEvents.on('bg', listener);
+      timer = setTimeout(() => resolve({ kind: 'timeout' }), CONTINUE_TIMEOUT_MS);
+    });
+    locks.add(session.id);
+    cleanups.add(cleanup);
+    cleanups.add(() => finish({ kind: 'replied', ok: false, error: 'Hub shutting down' }));
+    const sent = agentHandler.sendToAgent(session.machine_id, {
+      type: 'hub:bg:reply',
+      sessionId: session.id,
+      text: parsed.data.text,
+    });
+    const result: Out = sent
+      ? await outcome
+      : { kind: 'replied', ok: false, error: 'Failed to reach agent' };
+    cleanup();
+
+    audit.append({
+      action: 'session.continue',
+      entityType: 'session',
+      entityId: session.id,
+      actor: 'dashboard',
+      details: {
+        sessionId: session.id,
+        machineId: session.machine_id,
+        length: parsed.data.text.length,
+        result: result.kind === 'timeout' ? 'timeout' : result.ok ? 'ok' : 'error',
+      },
+    });
+
+    if (result.kind === 'timeout') return reply.code(504).send({ error: 'Agent did not confirm in time' });
+    if (!result.ok) return reply.code(502).send({ error: result.error ?? 'Agent failed to deliver' });
+    return reply.code(200).send({ ok: true, ...(result.forkedSessionId ? { forkedSessionId: result.forkedSessionId } : {}) });
   });
 
   const uuidSchema = z.string().uuid();

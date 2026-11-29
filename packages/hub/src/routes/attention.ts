@@ -5,6 +5,7 @@ import { attentionItemSchema, type AttentionItem, type AttentionUpsertedMessage 
 import type { AttentionEngine } from '../attention/engine.js';
 import type { AuditLogger } from '../audit-log.js';
 import type { AgentHandler } from '../ws/agent-handler.js';
+import { replyLocks } from './sessions.js';
 
 const REPLY_TIMEOUT_MS = 60_000;
 
@@ -226,6 +227,7 @@ export async function attentionRoutes(
     });
   };
   /** Pending reply per sessionId (the protocol carries no requestId). */
+  const locks = replyLocks(agentHandler);
   const pending = new Map<string, { itemId: string; machineId: string; timer: ReturnType<typeof setTimeout> }>();
 
   const onBg = (msg: { type: string; sessionId?: string; ok?: boolean; forkedSessionId?: string; error?: string }): void => {
@@ -234,6 +236,7 @@ export async function attentionRoutes(
     if (!entry) return;
     clearTimeout(entry.timer);
     pending.delete(msg.sessionId);
+    locks.delete(msg.sessionId);
     if (msg.ok) {
       engine.resolve(entry.itemId, 'replied');
       if (msg.forkedSessionId) {
@@ -259,6 +262,7 @@ export async function attentionRoutes(
   app.addHook('onClose', async () => {
     agentHandler.bgEvents.off('bg', onBg);
     for (const e of pending.values()) clearTimeout(e.timer);
+    for (const sid of pending.keys()) locks.delete(sid);
     pending.clear();
   });
 
@@ -276,7 +280,7 @@ export async function attentionRoutes(
     if (!isReplyableSession(row.s_source, row.s_attachable)) {
       return reply.code(422).send({ error: 'Reply is only supported for background sessions' });
     }
-    if (pending.has(row.session_id)) {
+    if (pending.has(row.session_id) || locks.has(row.session_id)) {
       return reply.code(409).send({ error: 'A reply is already pending for this session' });
     }
     const sent = agentHandler.sendToAgent(row.machine_id, {
@@ -289,11 +293,13 @@ export async function attentionRoutes(
     const timer = setTimeout(() => {
       if (pending.get(row.session_id)?.itemId !== id) return;
       pending.delete(row.session_id);
+      locks.delete(row.session_id);
       failReply(id, 'Agent did not confirm the reply in time');
       app.log.warn({ sessionId: row.session_id, itemId: id }, 'Reply timed out');
     }, REPLY_TIMEOUT_MS);
     timer.unref();
     pending.set(row.session_id, { itemId: id, machineId: row.machine_id, timer });
+    locks.add(row.session_id);
 
     audit.append({
       action: 'attention.reply',
