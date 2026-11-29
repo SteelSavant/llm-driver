@@ -52,6 +52,8 @@ for a in -p --print agents attach daemon stop mcp config --version -v -h --help 
   check "$a -> claude direct" $?
 done
 
+run CHQ_CLAUDE_FORCE_TTY=1 -- --model opus -p "q" ; [ "$(first)" = claude ]
+check "-p after other options -> claude direct" $?
 run CHQ_CLAUDE_FORCE_TTY=1 TERM_PROGRAM=vscode -- ; [ "$(first)" = claude ]
 check "TERM_PROGRAM=vscode -> claude direct" $?
 run CHQ_CLAUDE_FORCE_TTY=1 TERMINAL_EMULATOR=JetBrains-JediTerm -- ; [ "$(first)" = claude ]

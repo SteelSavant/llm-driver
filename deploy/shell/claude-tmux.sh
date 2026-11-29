@@ -23,9 +23,18 @@ claude() {
   else
     # Non-interactive subcommands and flags never need a terminal multiplexer.
     case "${1:-}" in
-      -p|--print|agents|attach|daemon|stop|mcp|config|--version|-v|-h|--help|update|doctor|install|setup-token|migrate-installer)
+      agents|attach|daemon|stop|mcp|config|update|doctor|install|setup-token|migrate-installer)
         passthrough=1 ;;
     esac
+    # Print/version/help flags may follow other options (`claude --model x -p "q"`); a tmux
+    # session would close as soon as the command finished and take its output with it.
+    local arg
+    for arg in "$@"; do
+      case "$arg" in
+        -p|--print|--version|-v|-h|--help) passthrough=1; break ;;
+        --) break ;;
+      esac
+    done
   fi
 
   if [ "$passthrough" -eq 1 ]; then
