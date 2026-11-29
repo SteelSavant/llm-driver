@@ -1,6 +1,7 @@
 import { posix } from 'node:path';
 import type Database from 'better-sqlite3';
 import type { ApprovalPolicyRule } from '@chq/shared';
+import { explainRisk } from './risk-classifier.js';
 
 // Prepared statement cache keyed by Database instance — compiled once per db
 const listRulesStmtCache = new WeakMap<Database.Database, Database.Statement>();
@@ -52,6 +53,7 @@ export interface PolicyResult {
   action: 'auto_approve' | 'auto_deny' | 'require_approval';
   ruleId: string | null;
   timeoutOverride: number | null;
+  reason: string;
 }
 
 export function evaluatePolicy(
@@ -72,11 +74,29 @@ export function evaluatePolicy(
         action: row.action as 'auto_approve' | 'auto_deny' | 'require_approval',
         ruleId: row.id as string,
         timeoutOverride: (row.timeout_override_seconds as number) ?? null,
+        reason: ruleReason(row),
       };
     }
   }
 
-  return { action: 'require_approval', ruleId: null, timeoutOverride: null };
+  return {
+    action: 'require_approval',
+    ruleId: null,
+    timeoutOverride: null,
+    reason: `No rule matched; ${explainRisk(request.requestType, request.toolName, request.toolInput)}`,
+  };
+}
+
+const ACTION_PHRASE: Record<string, string> = {
+  auto_approve: 'auto-approves',
+  auto_deny: 'auto-denies',
+  require_approval: 'requires approval',
+};
+
+function ruleReason(row: Record<string, unknown>): string {
+  const name = typeof row.name === 'string' && row.name ? row.name : String(row.id);
+  const action = ACTION_PHRASE[String(row.action)] ?? String(row.action);
+  return `Rule "${name}" ${action}`.slice(0, 200);
 }
 
 function matchesRule(
