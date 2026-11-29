@@ -30,6 +30,8 @@ export const sessionRecordSchema = z.object({
   display_name: z.string().optional(),
   agent_status: z.string().optional(),
   attachable: z.boolean().optional(),
+  // Attention engine state (sessions.attention_state); omitted when NULL
+  attention_state: z.string().optional(),
   created_at: z.number(),
 });
 export type SessionRecord = z.infer<typeof sessionRecordSchema>;

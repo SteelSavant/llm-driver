@@ -513,6 +513,7 @@ function parseSessionRow(row: Record<string, unknown>): SessionRecord {
     display_name: (row.display_name as string) ?? undefined,
     agent_status: (row.agent_status as string) ?? undefined,
     attachable: row.attachable == null ? undefined : row.attachable === 1,
+    ...(typeof row.attention_state === 'string' ? { attention_state: row.attention_state } : {}),
     created_at: row.created_at as number,
   };
 }

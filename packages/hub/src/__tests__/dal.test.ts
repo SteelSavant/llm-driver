@@ -265,3 +265,19 @@ describe('Agent-view session ingest', () => {
     expect(dal.getSession('hub-1')!.source).toBe('hub');
   });
 });
+
+describe('Session attention_state', () => {
+  it('omits attention_state when the column is NULL', () => {
+    dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 1 });
+    dal.insertSession({ id: 'att-1', machineId: 'm1', prompt: 'p', cwd: '/x', status: 'running' });
+    expect('attention_state' in dal.getSession('att-1')!).toBe(false);
+  });
+
+  it('exposes attention_state from get and list', () => {
+    dal.upsertMachine({ id: 'm1', lastSeen: 1, status: 'online', maxSessions: 1 });
+    dal.insertSession({ id: 'att-2', machineId: 'm1', prompt: 'p', cwd: '/x', status: 'running' });
+    db.prepare('UPDATE sessions SET attention_state = ? WHERE id = ?').run('waiting', 'att-2');
+    expect(dal.getSession('att-2')!.attention_state).toBe('waiting');
+    expect(dal.listSessions().find((s) => s.id === 'att-2')!.attention_state).toBe('waiting');
+  });
+});
