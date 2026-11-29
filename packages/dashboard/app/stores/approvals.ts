@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
-import type { ApprovalRequest } from '@chq/shared/browser';
+import type { ApprovalRequest, ApprovalStatus } from '@chq/shared/browser';
 
 export const useApprovalsStore = defineStore('approvals', () => {
   const approvals = ref<ApprovalRequest[]>([]);
@@ -66,5 +66,32 @@ export const useApprovalsStore = defineStore('approvals', () => {
     await fetchApprovals();
   }
 
-  return { approvals, loading, error, pending, pendingCount, fetchApprovals, respond, bulkRespond };
+  function handleRequested(approval: ApprovalRequest): void {
+    if (approvals.value.some((a) => a.id === approval.id)) return;
+    approvals.value.unshift(approval);
+  }
+
+  function handleResolved(approvalId: string, status: ApprovalStatus, resolvedBy?: string): void {
+    const idx = approvals.value.findIndex((a) => a.id === approvalId);
+    if (idx < 0) return;
+    approvals.value[idx] = {
+      ...approvals.value[idx]!,
+      status,
+      resolved_by: resolvedBy ?? approvals.value[idx]!.resolved_by,
+      resolved_at: Math.floor(Date.now() / 1000),
+    };
+  }
+
+  return {
+    approvals,
+    loading,
+    error,
+    pending,
+    pendingCount,
+    fetchApprovals,
+    respond,
+    bulkRespond,
+    handleRequested,
+    handleResolved,
+  };
 });

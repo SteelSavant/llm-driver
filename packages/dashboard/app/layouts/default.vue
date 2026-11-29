@@ -7,6 +7,9 @@ import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
 import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
 import { useAttentionStore } from '../stores/attention';
+import { useSessionsStore } from '../stores/sessions';
+import { useMachinesStore } from '../stores/machines';
+import { useApprovalsStore } from '../stores/approvals';
 
 const { mdAndUp } = useDisplay();
 const drawer = ref(mdAndUp.value);
@@ -76,6 +79,17 @@ const attention = useAttentionStore();
 // WS wiring lives here, not in the store.
 const offUpserted = ws.onMessage('attention:upserted', () => attention.handleUpserted());
 const offResolved = ws.onMessage('attention:resolved', (msg) => attention.handleResolved(msg.id));
+const sessionsStore = useSessionsStore();
+const machinesStore = useMachinesStore();
+const approvalsStore = useApprovalsStore();
+const offSession = ws.onMessage('session:updated', (msg) => sessionsStore.handleWsMessage(msg));
+const offMachine = ws.onMessage('machine:updated', (msg) => machinesStore.handleWsMessage(msg));
+const offApprovalRequested = ws.onMessage('approval:requested', (msg) =>
+  approvalsStore.handleRequested(msg.approval),
+);
+const offApprovalResolved = ws.onMessage('approval:resolved', (msg) =>
+  approvalsStore.handleResolved(msg.approvalId, msg.status, msg.resolvedBy),
+);
 // Refetch on every (re)connect so missed events are recovered.
 watch(
   () => ws.state.value,
@@ -92,6 +106,10 @@ onMounted(() => {
 onUnmounted(() => {
   offUpserted();
   offResolved();
+  offSession();
+  offMachine();
+  offApprovalRequested();
+  offApprovalResolved();
 });
 
 const navItems = computed(() =>
