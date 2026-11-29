@@ -43,7 +43,9 @@ const sharedSize = ref<boolean | null>(null);
 const attachMode = ref<'control' | 'readonly'>('control');
 const fitting = ref(false);
 const fitError = ref<string | null>(null);
-const showFit = computed(() => sharedSize.value === true && attachMode.value === 'control');
+// Shown on every confirmed control-mode attach: Fit takes the size from another viewer (tmux client
+// or another dashboard). sharedSize === null means the attach result is not known yet.
+const showFit = computed(() => sharedSize.value !== null && attachMode.value === 'control');
 // Fitted terminal size (from TerminalView); attach waits for it so the PTY gets the real size.
 const termSize = ref<{ cols: number; rows: number } | null>(null);
 
@@ -64,7 +66,7 @@ async function maybeAttach(): Promise<void> {
   try {
     const res = await sessionsStore.attachSession(sessionId.value, termSize.value, attachMode.value);
     sharedSize.value = res.sharedSize;
-    if (attachMode.value === 'control') terminalRef.value?.claimSize();
+    // No size claim here: a second viewer opening the page must not take the size; only Fit claims.
   } catch (e) {
     attached = false;
     actionError.value = e instanceof Error ? e.message : 'Failed to attach';
