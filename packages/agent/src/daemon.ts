@@ -15,6 +15,7 @@ import {
   AgentViewError,
 } from './agent-view.js';
 import { BgReplier } from './bg-reply.js';
+import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -351,6 +352,9 @@ export class Daemon {
       case 'hub:bg:reply':
         void this.handleBgReply(msg.sessionId, msg.text);
         break;
+      case 'hub:session:transcript':
+        void this.handleTranscript(msg.requestId, msg.sessionId, msg.limit);
+        break;
       // Workspace messages handled elsewhere (workspace-provisioner)
       case 'hub:workspace:provision':
       case 'hub:workspace:cleanup':
@@ -668,11 +672,39 @@ export class Daemon {
     const reply = (r: { ok: boolean; forkedSessionId?: string; error?: string }): void =>
       this.wsClient.send({ type: 'agent:bg:replied', sessionId, ...r });
     try {
-      const res = await this.bgReplier.reply(sessionId, text);
+      // An interactive session can never be attached; fork directly.
+      const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const target = listed.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+      const res =
+        target?.kind === 'interactive'
+          ? await this.forkReply(sessionId, text)
+          : await this.bgReplier.reply(sessionId, text);
       reply({ ok: true, forkedSessionId: res.forkedSessionId });
     } catch (err) {
       log.error({ sessionId, err }, 'Background reply failed');
       reply({ ok: false, error: (err instanceof Error ? err.message : 'reply failed').slice(0, 500) });
+    }
+  }
+
+  private async handleTranscript(requestId: string, sessionId: string, limit: number): Promise<void> {
+    const send = (r: { ok: boolean; messages?: TranscriptMessage[]; truncated?: boolean; error?: string }): void => {
+      try {
+        this.wsClient.send({ type: 'agent:session:transcript', requestId, sessionId, messages: [], ...r });
+      } catch (err) {
+        log.error({ sessionId, err }, 'Transcript reply failed to send');
+      }
+    };
+    try {
+      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+      const root = this.config.defaultCwd;
+      if (!target) throw new Error('session not found');
+      if (!root || !isWithinRoot(root, target.cwd)) throw new Error('session cwd is outside the allowed project root');
+      const res = await readTranscript(sessionId, { limit });
+      send({ ok: true, messages: res.messages, truncated: res.truncated });
+    } catch (err) {
+      log.warn({ sessionId, err }, 'Transcript read failed');
+      send({ ok: false, error: (err instanceof Error ? err.message : 'transcript failed').slice(0, 500) });
     }
   }
 
