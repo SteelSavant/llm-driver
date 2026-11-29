@@ -171,8 +171,8 @@ const routeDisabled = computed(() => {
           :to="item.to"
           rounded="lg"
         >
-          <template v-if="item.to === '/inbox' && attention.openCount > 0" #append>
-            <v-badge inline color="error" :content="attention.openCount" aria-label="Open inbox items" />
+          <template v-if="item.to === '/inbox' && attention.counts.all > 0" #append>
+            <v-badge inline color="error" :content="attention.counts.all" aria-label="Open inbox items" />
           </template>
         </v-list-item>
       </v-list>
@@ -198,8 +198,8 @@ const routeDisabled = computed(() => {
     <nav v-if="!mdAndUp" class="bottom-nav" aria-label="Primary">
       <NuxtLink v-for="item in visibleBottomNav" :key="item.to" :to="item.to" class="bottom-nav__item">
         {{ item.title }}
-        <span v-if="item.to === '/inbox' && attention.openCount > 0" class="bottom-nav__count">
-          {{ attention.openCount }}
+        <span v-if="item.to === '/inbox' && attention.counts.all > 0" class="bottom-nav__count">
+          {{ attention.counts.all }}
         </span>
       </NuxtLink>
     </nav>

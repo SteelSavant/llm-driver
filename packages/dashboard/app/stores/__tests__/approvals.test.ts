@@ -182,4 +182,35 @@ describe('approvals store rules, history and low-risk', () => {
     expect(call[0]).toBe('/api/approvals/bulk/respond');
     expect(JSON.parse(call[1].body as string)).toEqual({ approvalIds: ['l'], decision: 'approve' });
   });
+
+  it('fetchApprovals keeps pending requests when history is crowded', async () => {
+    const history = Array.from({ length: 100 }, (_, i) =>
+      approval(`h${i}`, { status: 'approved', resolved_by: 'policy', resolved_at: 1500 - i }),
+    );
+    const pendingRows = [approval('p1'), approval('p2')];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => jsonRes(url === '/api/approvals?status=pending' ? pendingRows : history)),
+    );
+    const store = useApprovalsStore();
+    await store.fetchApprovals();
+    expect(store.pending.length).toBe(2);
+    expect(store.pendingCount).toBe(2);
+    expect(store.approvals).toHaveLength(102);
+    expect(store.approvals[0]?.id).toBe('p1');
+    expect(store.error).toBeNull();
+  });
+
+  it('fetchApprovals sets error but keeps the half that loaded', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/approvals?status=pending' ? jsonRes([approval('p1')]) : jsonRes({}, false, 500),
+      ),
+    );
+    const store = useApprovalsStore();
+    await store.fetchApprovals();
+    expect(store.error).toBe('HTTP 500');
+    expect(store.pendingCount).toBe(1);
+  });
 });

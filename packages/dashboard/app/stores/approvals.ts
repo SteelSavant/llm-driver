@@ -128,14 +128,39 @@ export const useApprovalsStore = defineStore('approvals', () => {
     await bulkRespond(ids, 'approve');
   }
 
+  async function fetchList(url: string): Promise<ApprovalRequest[]> {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as ApprovalRequest[];
+  }
+
   async function fetchApprovals(status?: string): Promise<void> {
     loading.value = true;
     error.value = null;
     try {
-      const url = status ? `/api/approvals?status=${status}` : '/api/approvals';
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      approvals.value = (await res.json()) as ApprovalRequest[];
+      if (status) {
+        approvals.value = await fetchList(`/api/approvals?status=${status}`);
+        return;
+      }
+      // The unfiltered list is capped at the newest rows, so pending requests
+      // can be crowded out by policy history; always load them explicitly.
+      const [pendingRes, allRes] = await Promise.allSettled([
+        fetchList('/api/approvals?status=pending'),
+        fetchList('/api/approvals'),
+      ]);
+      const failed = [pendingRes, allRes].find((r) => r.status === 'rejected');
+      if (failed && failed.status === 'rejected') {
+        error.value = failed.reason instanceof Error ? failed.reason.message : 'Failed to fetch approvals';
+      }
+      if (pendingRes.status === 'rejected' && allRes.status === 'rejected') return;
+      const pendingRows = pendingRes.status === 'fulfilled' ? pendingRes.value : [];
+      const allRows = allRes.status === 'fulfilled' ? allRes.value : [];
+      const seen = new Set(pendingRows.map((a) => a.id));
+      const merged = [...pendingRows];
+      const rest = allRows.filter((a) => !seen.has(a.id));
+      merged.push(...rest.filter((a) => a.status === 'pending'));
+      merged.push(...rest.filter((a) => a.status !== 'pending'));
+      approvals.value = merged;
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to fetch approvals';
     } finally {
