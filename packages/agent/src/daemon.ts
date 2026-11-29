@@ -16,6 +16,7 @@ import {
 } from './agent-view.js';
 import { BgReplier } from './bg-reply.js';
 import { listTmuxPanes, findPaneForPid, tmuxPaneSessionId, tmuxAttachCommand, type TmuxPane } from './tmux.js';
+import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
 import { Recorder } from './recorder.js';
@@ -366,6 +367,9 @@ export class Daemon {
         break;
       case 'hub:session:transcript':
         void this.handleTranscript(msg.requestId, msg.sessionId, msg.limit);
+        break;
+      case 'hub:session:rehost':
+        void this.handleRehost(msg.requestId, msg.sessionId);
         break;
       // Workspace messages handled elsewhere (workspace-provisioner)
       case 'hub:workspace:provision':
@@ -768,6 +772,30 @@ export class Daemon {
     } catch (err) {
       log.warn({ sessionId, err }, 'Transcript read failed');
       send({ ok: false, error: (err instanceof Error ? err.message : 'transcript failed').slice(0, 500) });
+    }
+  }
+
+  private async handleRehost(requestId: string, sessionId: string): Promise<void> {
+    const send = (ok: boolean, error?: string): void => {
+      try {
+        this.wsClient.send({ type: 'agent:session:rehosted', requestId, sessionId, ok, ...(error ? { error } : {}) });
+      } catch (err) {
+        log.error({ sessionId, err }, 'Rehost reply failed to send');
+      }
+    };
+    try {
+      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+      await rehostSession(
+        target && { sessionId: target.sessionId, pid: target.pid, cwd: target.cwd, kind: target.kind },
+        defaultRehostDeps({ projectRoot: this.config.defaultCwd, claudeBinary: this.config.claudeBinary }),
+      );
+      log.info({ sessionId }, 'Session restarted in claudeHQ');
+      void this.syncBgSessions();
+      send(true);
+    } catch (err) {
+      log.warn({ sessionId, err: err instanceof Error ? err.message : 'rehost failed' }, 'Rehost failed');
+      send(false, (err instanceof Error ? err.message : 'restart failed').slice(0, 500));
     }
   }
 

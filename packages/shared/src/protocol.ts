@@ -317,6 +317,22 @@ export const agentSessionTranscriptSchema = z.object({
 });
 export type AgentSessionTranscriptMessage = z.infer<typeof agentSessionTranscriptSchema>;
 
+export const hubSessionRehostSchema = z.object({
+  type: z.literal('hub:session:rehost'),
+  requestId: z.string().min(1).max(100),
+  sessionId: z.string().uuid(),
+});
+export type HubSessionRehostMessage = z.infer<typeof hubSessionRehostSchema>;
+
+export const agentSessionRehostedSchema = z.object({
+  type: z.literal('agent:session:rehosted'),
+  requestId: z.string().min(1).max(100),
+  sessionId: z.string().uuid(),
+  ok: z.boolean(),
+  error: z.string().max(500).optional(),
+});
+export type AgentSessionRehostedMessage = z.infer<typeof agentSessionRehostedSchema>;
+
 export const hubSessionResizeSchema = z.object({
   type: z.literal('hub:session:resize'),
   sessionId: z.string(),
@@ -374,6 +390,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentBgErrorSchema,
   agentBgRepliedSchema,
   agentSessionTranscriptSchema,
+  agentSessionRehostedSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 
@@ -447,6 +464,7 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubBgStopSchema,
   hubBgReplySchema,
   hubSessionTranscriptSchema,
+  hubSessionRehostSchema,
   hubSessionResizeSchema,
 ]);
 export type HubToAgentMessage = z.infer<typeof hubToAgentSchema>;

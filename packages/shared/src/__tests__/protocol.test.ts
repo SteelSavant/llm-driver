@@ -374,3 +374,21 @@ describe('session transcript protocol (SA-1)', () => {
     expect(() => hubToAgentSchema.parse({ type: 'hub:session:transcript', requestId: 'r', sessionId: 'nope' })).toThrow(ZodError);
   });
 });
+
+describe('session rehost protocol (TP-2)', () => {
+  const sid = '123e4567-e89b-42d3-a456-426614174000';
+  it('parses hub:session:rehost', () => {
+    const msg = hubToAgentSchema.parse({ type: 'hub:session:rehost', requestId: 'r1', sessionId: sid });
+    expect(msg.type).toBe('hub:session:rehost');
+  });
+  it('parses agent:session:rehosted with and without error', () => {
+    expect(agentToHubSchema.parse({ type: 'agent:session:rehosted', requestId: 'r1', sessionId: sid, ok: true }).type).toBe('agent:session:rehosted');
+    expect(agentToHubSchema.parse({ type: 'agent:session:rehosted', requestId: 'r1', sessionId: sid, ok: false, error: 'nope' }).type).toBe('agent:session:rehosted');
+  });
+  it('rejects bad ids, empty requestId and long errors', () => {
+    expect(() => hubToAgentSchema.parse({ type: 'hub:session:rehost', requestId: 'r', sessionId: 'nope' })).toThrow(ZodError);
+    expect(() => hubToAgentSchema.parse({ type: 'hub:session:rehost', requestId: '', sessionId: sid })).toThrow(ZodError);
+    expect(() => agentToHubSchema.parse({ type: 'agent:session:rehosted', requestId: 'r', sessionId: sid, ok: false, error: 'x'.repeat(501) })).toThrow(ZodError);
+    expect(() => agentToHubSchema.parse({ type: 'agent:session:rehosted', requestId: 'r', sessionId: 'nope', ok: true })).toThrow(ZodError);
+  });
+});
