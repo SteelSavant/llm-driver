@@ -6,6 +6,7 @@
     "build": "nuxt generate",
     "type-check": "nuxt typecheck",
     "dev": "nuxt dev",
+    "test": "vitest run",
     "clean": "rm -rf .output .nuxt"
   },
   "dependencies": {
@@ -17,12 +18,17 @@
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "pinia": "^3.0.0",
+    "vue": "^3.5.46",
     "vuetify": "^4.0.0"
   },
   "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.11",
+    "@vue/test-utils": "^2.6.0",
+    "happy-dom": "^21.0.4",
     "nuxt": "^4.0.0",
     "sass": "^1.86.0",
     "vite-plugin-vuetify": "^2.1.0",
+    "vitest": "^4.1.0",
     "vue-tsc": "^3.0.0"
   }
 }
