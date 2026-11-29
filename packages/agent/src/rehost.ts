@@ -6,10 +6,14 @@
  */
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, readlinkSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pino from 'pino';
 import { isWithinRoot } from './attach-pool.js';
 import { findPaneForPid, listTmuxPanes, readProcPpid, type TmuxPane } from './tmux.js';
+
+const log = pino({ name: 'rehost' });
 
 export interface RehostTarget {
   sessionId: string;
@@ -33,6 +37,9 @@ export interface RehostDeps {
   listPanes?: () => Promise<TmuxPane[]>;
   readPpid?: (pid: number) => number | null;
   randomSuffix?: () => string;
+  /** tmux config for the chq server; defaults to deploy/tmux/chq.conf of the install, or CHQ_TMUX_CONF. */
+  tmuxConfPath?: string;
+  fileExists?: (p: string) => boolean;
 }
 
 const EXIT_POLL_MS = 250;
@@ -40,13 +47,8 @@ const EXIT_TIMEOUT_MS = 15_000;
 const APPEAR_TIMEOUT_MS = 5_000;
 const STABLE_MS = 2_000;
 
-const TMUX_OPTIONS: string[][] = [
-  ['-g', 'status', 'off'],
-  ['-g', 'mouse', 'on'],
-  ['-s', 'escape-time', '0'],
-  ['-g', 'history-limit', '50000'],
-  ['-g', 'default-terminal', 'tmux-256color'],
-];
+// Resolves from both src/ and dist/ (install-agent.sh copies the repo, so deploy/ sits beside packages/).
+const DEFAULT_TMUX_CONF = fileURLToPath(new URL('../../../deploy/tmux/chq.conf', import.meta.url));
 
 /** Default dependency set bound to the real process table, /proc and tmux. */
 export function defaultRehostDeps(opts: {
@@ -57,6 +59,7 @@ export function defaultRehostDeps(opts: {
     projectRoot: opts.projectRoot,
     claudeBinary: opts.claudeBinary,
     env: process.env,
+    tmuxConfPath: process.env.CHQ_TMUX_CONF || DEFAULT_TMUX_CONF,
     kill: (pid, signal) => process.kill(pid, signal),
     isAlive: (pid) => {
       try {
@@ -154,10 +157,21 @@ export async function rehostSession(
     .then(() => true)
     .catch(() => false);
   if (exists) name = `${base}-${(deps.randomSuffix ?? (() => randomBytes(2).toString('hex')))()}`;
+  // `-f` only applies when the server starts; an already-running server gets the file sourced once.
+  const conf = deps.tmuxConfPath ?? DEFAULT_TMUX_CONF;
+  const hasConf = (deps.fileExists ?? existsSync)(conf);
+  if (!hasConf) log.warn({ conf }, 'tmux config missing; starting chq tmux server without it');
+  const serverUp = hasConf
+    ? await deps
+        .runTmux(['-L', 'chq', 'list-sessions'], env)
+        .then(() => true)
+        .catch(() => false)
+    : false;
   await deps.runTmux(
     [
       '-L',
       'chq',
+      ...(hasConf ? ['-f', conf] : []),
       'new-session',
       '-d',
       '-s',
@@ -171,8 +185,10 @@ export async function rehostSession(
     ],
     env,
   );
-  for (const opt of TMUX_OPTIONS) {
-    await deps.runTmux(['-L', 'chq', 'set-option', ...opt], env).catch(() => undefined);
+  if (serverUp) {
+    await deps.runTmux(['-L', 'chq', 'source-file', conf], env).catch((err: unknown) => {
+      log.warn({ conf, err: String(err) }, 'could not source tmux config into running server');
+    });
   }
 
   // Confirm the pane appears and stays alive.

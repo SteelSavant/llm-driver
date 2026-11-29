@@ -7,6 +7,7 @@ const ROOT = '/work';
 const CWD = '/work/proj';
 const PID = 4242;
 const SESSION = 'chq-123e4567';
+const CONF = '/opt/chq/deploy/tmux/chq.conf';
 
 const target: RehostTarget = { sessionId: SID, pid: PID, cwd: CWD, kind: 'interactive' };
 
@@ -41,6 +42,8 @@ function harness(
     cmdline?: string | null;
     procCwd?: string | null;
     root?: string | undefined;
+    serverUp?: boolean;
+    confMissing?: boolean;
   } = {},
 ): Harness {
   const kills: Array<[number, string]> = [];
@@ -80,13 +83,19 @@ function harness(
         if (o.existingNames?.includes(n)) return '';
         throw new Error('no session');
       }
-      if (args[2] === 'new-session') {
-        created = args[5] ?? null;
+      if (args[2] === 'list-sessions') {
+        if (o.serverUp) return '';
+        throw new Error('no server');
+      }
+      if (args.includes('new-session')) {
+        created = args[args.indexOf('-s') + 1] ?? null;
         if (o.newDies) newAlive = false;
       }
       if (args[2] === 'kill-session') created = null;
       return '';
     },
+    tmuxConfPath: CONF,
+    fileExists: () => !o.confMissing,
     sleep: async () => undefined,
     listPanes: async () => o.panes ?? (created && !o.newDies ? [pane(created, 9001)] : []),
     readPpid: () => null,
@@ -150,6 +159,8 @@ describe('rehostSession flow', () => {
     expect(create?.args).toEqual([
       '-L',
       'chq',
+      '-f',
+      CONF,
       'new-session',
       '-d',
       '-s',
@@ -170,16 +181,8 @@ describe('rehostSession flow', () => {
       expect(c.env.LANG).toBe('C');
       expect(c.env.TERM).toBe('xterm-256color');
     }
-    const opts = h.tmux
-      .filter((c) => c.args[2] === 'set-option')
-      .map((c) => c.args.slice(3).join(' '));
-    expect(opts).toEqual([
-      '-g status off',
-      '-g mouse on',
-      '-s escape-time 0',
-      '-g history-limit 50000',
-      '-g default-terminal tmux-256color',
-    ]);
+    expect(h.tmux.some((c) => c.args.includes('set-option'))).toBe(false);
+    expect(h.tmux.some((c) => c.args.includes('source-file'))).toBe(false);
     expect(h.tmux.some((c) => c.args.includes('kill-session'))).toBe(false);
   });
 
@@ -187,7 +190,22 @@ describe('rehostSession flow', () => {
     const h = harness({ existingNames: [SESSION] });
     await rehostSession(target, h.deps);
     const create = h.tmux.find((c) => c.args.includes('new-session'));
-    expect(create?.args[5]).toBe(`${SESSION}-ab12`);
+    expect(create?.args[create.args.indexOf('-s') + 1]).toBe(`${SESSION}-ab12`);
+  });
+
+  it('sources the config once when the chq server is already running', async () => {
+    const h = harness({ serverUp: true });
+    await rehostSession(target, h.deps);
+    const sources = h.tmux.filter((c) => c.args.includes('source-file'));
+    expect(sources.map((c) => c.args)).toEqual([['-L', 'chq', 'source-file', CONF]]);
+  });
+
+  it('a missing config still restarts, without -f or source-file', async () => {
+    const h = harness({ confMissing: true, serverUp: true });
+    await expect(rehostSession(target, h.deps)).resolves.toBeUndefined();
+    const create = h.tmux.find((c) => c.args.includes('new-session'));
+    expect(create?.args).not.toContain('-f');
+    expect(h.tmux.some((c) => c.args.includes('source-file'))).toBe(false);
   });
 
   it('immediate exit after restart is reported and the tmux session is cleaned up', async () => {
