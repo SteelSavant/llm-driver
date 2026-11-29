@@ -12,6 +12,8 @@ export interface AttachOptions {
   cwd?: string;
   cols?: number;
   rows?: number;
+  /** Run this instead of `claude attach <ref>` (e.g. a tmux client). Detach kills only this process. */
+  override?: { command: string; args: string[] };
 }
 
 /** realpath of `p`; when it does not exist, realpath of the nearest existing ancestor plus the remainder. */
@@ -73,8 +75,8 @@ export class AttachPool extends EventEmitter {
 
     const session = new PtySession({
       id: sessionId,
-      command: opts.claudeBinary,
-      args: ['attach', cliSessionRef(sessionId)],
+      command: opts.override?.command ?? opts.claudeBinary,
+      args: opts.override?.args ?? ['attach', cliSessionRef(sessionId)],
       cwd: opts.cwd ?? process.cwd(),
       machineId: this.machineId,
       cols: opts.cols,

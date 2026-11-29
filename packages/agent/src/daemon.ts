@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { type AgentConfig, type HubToAgentMessage, type AgentViewSessionInfo } from '@chq/shared';
 import { PtyPool } from './pty-pool.js';
-import { AttachPool, isWithinRoot, type DetachReason } from './attach-pool.js';
+import { AttachPool, isWithinRoot, type AttachOptions, type DetachReason } from './attach-pool.js';
 import {
   listAgentSessions,
   startBackgroundSession,
@@ -15,6 +15,7 @@ import {
   AgentViewError,
 } from './agent-view.js';
 import { BgReplier } from './bg-reply.js';
+import { listTmuxPanes, findPaneForPid, tmuxPaneSessionId, tmuxAttachCommand, type TmuxPane } from './tmux.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
 import { Recorder } from './recorder.js';
@@ -57,6 +58,9 @@ export class Daemon {
   private readonly containerMeta = new Map<string, ContainerMeta>();
   private readonly attachPool: AttachPool;
   private readonly bgReplier: BgReplier;
+  /** sessionId -> tmux pane, refreshed on every bg sync (Claude-in-tmux and terminal panes). */
+  private readonly tmuxPanes = new Map<string, { pane: TmuxPane; terminal: boolean }>();
+  private readonly tmuxFirstSeen = new Map<string, number>();
   private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
   private bgSyncInFlight = false;
   private lastListErrorAt = 0;
@@ -68,7 +72,15 @@ export class Daemon {
     this.containerPool = new ContainerPool();
     this.attachPool = new AttachPool(config.machineId);
     this.bgReplier = new BgReplier({
-      pool: this.attachPool,
+      // Attach through tmux when the session lives in a pane; the replier knows only the id.
+      pool: {
+        has: (id) => this.attachPool.has(id),
+        attach: (id, opts) => this.attachPool.attach(id, this.withTmuxOverride(id, opts)),
+        write: (id, input) => this.attachPool.write(id, input),
+        detach: (id) => this.attachPool.detach(id),
+        on: (event, listener) => this.attachPool.on(event, listener),
+        off: (event, listener) => this.attachPool.off(event, listener),
+      },
       attachOpts: () => ({ claudeBinary: this.config.claudeBinary, cwd: this.config.defaultCwd }),
       fallback: (id, text) => this.forkReply(id, text),
     });
@@ -570,7 +582,16 @@ export class Daemon {
       const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
       // `--all` keeps failed/stopped sessions listed; omit them so the hub marks them ended.
       // `done` sessions stay: they are idle/dormant and resumable with `claude attach`.
-      const sessions: AgentViewSessionInfo[] = listed.filter((s) => !isEndedAgentSession(s)).map((s) => ({
+      const panes = await listTmuxPanes();
+      const paneMap = new Map<string, { pane: TmuxPane; terminal: boolean }>();
+      const claudePaneIds = new Set<string>();
+      const sessions: AgentViewSessionInfo[] = listed.filter((s) => !isEndedAgentSession(s)).map((s) => {
+        const pane = s.pid !== undefined ? findPaneForPid(s.pid, panes) : null;
+        if (pane) {
+          paneMap.set(s.sessionId, { pane, terminal: false });
+          claudePaneIds.add(`${pane.socket}:${pane.paneId}`);
+        }
+        return {
         sessionId: s.sessionId,
         kind: s.kind,
         status: agentDisplayStatus(s),
@@ -579,10 +600,38 @@ export class Daemon {
         startedAt: s.startedAt,
         pid: s.pid,
         // Best guess: agent view attaches background sessions; interactive ones may not be attachable.
-        attachable: s.kind !== 'interactive',
+        attachable: pane !== null || s.kind !== 'interactive',
         state: s.state ?? undefined,
         waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
-      }));
+        };
+      });
+      const root = this.config.defaultCwd;
+      const seen = new Set<string>();
+      for (const pane of panes) {
+        if (claudePaneIds.has(`${pane.socket}:${pane.paneId}`)) continue;
+        if (pane.socket !== 'chq' && !(root && isWithinRoot(root, pane.cwd))) continue;
+        const sessionId = tmuxPaneSessionId(this.config.machineId, pane.socket, pane.paneId, pane.sessionName);
+        seen.add(sessionId);
+        let startedAt = pane.createdAt;
+        if (startedAt === 0) {
+          startedAt = this.tmuxFirstSeen.get(sessionId) ?? Date.now();
+          this.tmuxFirstSeen.set(sessionId, startedAt);
+        }
+        paneMap.set(sessionId, { pane, terminal: true });
+        sessions.push({
+          sessionId,
+          kind: 'terminal',
+          status: 'running',
+          name: `${pane.sessionName}:${pane.windowIndex}.${pane.paneIndex} ${pane.command}`.slice(0, 120),
+          cwd: pane.cwd,
+          startedAt,
+          pid: pane.panePid,
+          attachable: true,
+        });
+      }
+      for (const id of this.tmuxFirstSeen.keys()) if (!seen.has(id)) this.tmuxFirstSeen.delete(id);
+      this.tmuxPanes.clear();
+      for (const [id, v] of paneMap) this.tmuxPanes.set(id, v);
       this.wsClient.send({
         type: 'agent:bgsessions',
         machineId: this.config.machineId,
@@ -642,12 +691,15 @@ export class Daemon {
   private handleBgAttach(msg: { sessionId: string; cols?: number; rows?: number }): void {
     this.bgReplier.release(msg.sessionId);
     try {
-      this.attachPool.attach(msg.sessionId, {
-        claudeBinary: this.config.claudeBinary,
-        cwd: this.config.defaultCwd,
-        cols: msg.cols,
-        rows: msg.rows,
-      });
+      this.attachPool.attach(
+        msg.sessionId,
+        this.withTmuxOverride(msg.sessionId, {
+          claudeBinary: this.config.claudeBinary,
+          cwd: this.config.defaultCwd,
+          cols: msg.cols,
+          rows: msg.rows,
+        }),
+      );
       this.wsClient.send({ type: 'agent:bg:attached', sessionId: msg.sessionId });
     } catch (err) {
       log.error({ sessionId: msg.sessionId, err }, 'Attach failed');
@@ -657,7 +709,17 @@ export class Daemon {
     }
   }
 
+  /** Adds the tmux attach command when the session lives in a tmux pane. */
+  private withTmuxOverride(sessionId: string, opts: AttachOptions): AttachOptions {
+    const entry = this.tmuxPanes.get(sessionId);
+    return entry ? { ...opts, override: tmuxAttachCommand(entry.pane) } : opts;
+  }
+
   private async handleBgStop(sessionId: string): Promise<void> {
+    if (this.tmuxPanes.get(sessionId)?.terminal) {
+      this.sendBgError('stop', 'Terminals are not stopped from claudeHQ; close them in tmux', { sessionId });
+      return;
+    }
     this.attachPool.detach(sessionId);
     try {
       await stopAgentSession(sessionId, { claudeBinary: this.config.claudeBinary });
@@ -675,8 +737,9 @@ export class Daemon {
       // An interactive session can never be attached; fork directly.
       const listed = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
       const target = listed.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
+      // An interactive session inside tmux is replied to through its tmux attach PTY.
       const res =
-        target?.kind === 'interactive'
+        target?.kind === 'interactive' && !this.tmuxPanes.has(sessionId)
           ? await this.forkReply(sessionId, text)
           : await this.bgReplier.reply(sessionId, text);
       reply({ ok: true, forkedSessionId: res.forkedSessionId });
