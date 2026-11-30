@@ -68,3 +68,15 @@ Ruling: accept; tests cover the extracted resolveAttachState helper, not Daemon.
 ## 2026-11-30T04:58:24Z build complete 24/24 done
 ## 2026-11-30T05:06:27Z check CONDITIONAL check-report.md
 Ruling: cannot-verify; spec manual checks (rehost, desk+phone sizing, large cat) and the chq tmux env token check need a person on real hosts
+## 2026-11-30T05:40:34Z build T-025 start (attempt 1)
+## 2026-11-30T05:41:17Z verify T-025 ok=true
+Ruling: accept; PostToolUse formatter reformatted [id].vue (64+/43-), behaviour unchanged (T-025, round 1)
+## 2026-11-30T05:41:17Z build T-026 start (attempt 1)
+## 2026-11-30T05:42:42Z verify T-026 ok=true
+## 2026-11-30T05:42:42Z build T-027 start (attempt 1)
+## 2026-11-30T05:43:44Z verify T-027 ok=true
+Ruling: accept; no dashboard test covers the viewer-mode sends (role frontend, tests off-limits); ws.send drops while disconnected, the reconnect watcher re-sends after re-subscribe (T-027, round 1)
+## 2026-11-30T05:43:44Z build T-028 start (attempt 1)
+## 2026-11-30T05:45:09Z verify T-028 ok=true
+Ruling: accept; after a stall resume a client that keeps overflowing is bounded only by the 8 MiB socket cap until it ACKs again (T-028, round 1)
+## 2026-11-30T05:45:09Z build complete 28/28 done
