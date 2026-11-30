@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import TriagePanel from '../TriagePanel.vue';
 import type { AttentionEntry } from '../../../stores/attention';
@@ -41,6 +41,8 @@ const approval = entry(0, {
     heldReason: null,
   },
 } as Partial<AttentionEntry>);
+
+enableAutoUnmount(afterEach);
 
 const fetchMock = vi.fn();
 
@@ -115,6 +117,67 @@ describe('TriagePanel', () => {
     expect(JSON.parse((call![1] as RequestInit).body as string)).toMatchObject({
       decision: 'approve',
       rememberAsRule: true,
+    });
+  });
+
+  describe('keyboard shortcuts', () => {
+    function press(key: string): void {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    }
+    const respondCalls = (): unknown[] =>
+      fetchMock.mock.calls.filter((c) => String(c[0]).includes('/respond'));
+
+    afterEach(() => localStorage.removeItem('chq.shortcuts'));
+
+    it('A approves an approval when keys are on', async () => {
+      const { useShortcuts } = await import('../../../composables/useShortcuts');
+      serve([approval]);
+      const wrapper = mount(TriagePanel);
+      await flushPromises();
+      useShortcuts({}).setEnabled(true);
+      press('a');
+      await flushPromises();
+      expect(respondCalls()).toHaveLength(1);
+      useShortcuts({}).setEnabled(false);
+      wrapper.unmount();
+    });
+
+    it('A does nothing for a question item and nothing when keys are off', async () => {
+      const { useShortcuts } = await import('../../../composables/useShortcuts');
+      serve([entry(1)]);
+      const wrapper = mount(TriagePanel);
+      await flushPromises();
+      useShortcuts({}).setEnabled(true);
+      press('a');
+      await flushPromises();
+      expect(respondCalls()).toHaveLength(0);
+      useShortcuts({}).setEnabled(false);
+      serve([approval]);
+      wrapper.unmount();
+      const w2 = mount(TriagePanel);
+      await flushPromises();
+      press('a');
+      await flushPromises();
+      expect(respondCalls()).toHaveLength(0);
+      w2.unmount();
+    });
+
+    it('J focuses next and K goes back', async () => {
+      const { useShortcuts } = await import('../../../composables/useShortcuts');
+      serve([approval, entry(1), entry(2)]);
+      const wrapper = mount(TriagePanel);
+      await flushPromises();
+      useShortcuts({}).setEnabled(true);
+      const first = wrapper.find('.focus-card__title').text();
+      press('j');
+      await flushPromises();
+      const second = wrapper.find('.focus-card__title').text();
+      expect(second).not.toBe(first);
+      press('k');
+      await flushPromises();
+      expect(wrapper.find('.focus-card__title').text()).toBe(first);
+      useShortcuts({}).setEnabled(false);
+      wrapper.unmount();
     });
   });
 });

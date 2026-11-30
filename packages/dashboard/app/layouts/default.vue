@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import ConsoleCommandBar from '../components/console/CommandBar.vue';
 import ConsoleStatusStrip from '../components/console/StatusStrip.vue';
 import type { StripConnection } from '../components/console/StatusStrip.vue';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
+import { useShortcuts } from '../composables/useShortcuts';
 import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
 import { useFeaturesStore, requiredFeatureFor } from '../stores/features';
@@ -52,6 +54,18 @@ const bottomNavPaths = ['/inbox', '/review', '/sessions', '/approvals', '/machin
 
 const features = useFeaturesStore();
 const route = useRoute();
+const router = useRouter();
+
+const commandOpen = ref(false);
+const { enabled: keysEnabled, setEnabled: setKeysEnabled } = useShortcuts(
+  { 'mod+k': () => (commandOpen.value = true) },
+  { allowWhenDisabled: ['mod+k'] },
+);
+const modKeyLabel = ref('Ctrl K');
+onMounted(() => {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  if (/mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform ?? nav.platform ?? '')) modKeyLabel.value = '⌘K';
+});
 
 const attention = useAttentionStore();
 // WS wiring lives here, not in the store.
@@ -108,6 +122,20 @@ const navItems = computed(() =>
     return key === null || features.isEnabled(key);
   }),
 );
+
+const commandItems = computed(() => [
+  ...navItems.value.map((i) => ({ id: `nav-${i.to}`, label: i.title, hint: i.to, to: i.to })),
+  ...sessionsStore.sessions.map((s) => ({
+    id: `session-${s.id}`,
+    label: s.display_name ?? s.prompt.slice(0, 80),
+    hint: [s.machine_id, s.branch].filter(Boolean).join(' / '),
+    to: `/sessions/${s.id}`,
+  })),
+]);
+
+function onCommandNavigate(to: string): void {
+  void router.push(to);
+}
 
 const visibleBottomNav = computed(() => navItems.value.filter((item) => bottomNavPaths.includes(item.to)));
 
@@ -192,6 +220,19 @@ const routeDisabled = computed(() => {
           >
             Enable alerts
           </button>
+          <button
+            type="button"
+            class="strip-btn"
+            data-test="keys-toggle"
+            :aria-pressed="keysEnabled"
+            title="Single-key shortcuts: A approve, D deny, J next, K previous"
+            @click="setKeysEnabled(!keysEnabled)"
+          >
+            Keys: {{ keysEnabled ? 'on' : 'off' }}
+          </button>
+          <button type="button" class="strip-btn" data-test="command-open" @click="commandOpen = true">
+            {{ modKeyLabel }}
+          </button>
           <NotificationFeed />
         </ConsoleStatusStrip>
 
@@ -228,6 +269,8 @@ const routeDisabled = computed(() => {
         <button type="button" class="sheet__item sheet__close" @click="closeMore">Close</button>
       </div>
     </template>
+
+    <ConsoleCommandBar v-model:open="commandOpen" :items="commandItems" @navigate="onCommandNavigate" />
   </v-app>
 </template>
 

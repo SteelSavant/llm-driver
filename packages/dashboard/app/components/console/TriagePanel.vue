@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useShortcuts } from '../../composables/useShortcuts';
 import { useAttentionStore, type AttentionEntry } from '../../stores/attention';
 import { useApprovalsStore } from '../../stores/approvals';
 import InboxFocusCard from './InboxFocusCard.vue';
@@ -195,6 +196,48 @@ function pick(item: AttentionEntry): void {
   store.bringToFront(item.id);
 }
 
+const history = ref<string[]>([]);
+
+function approveFocused(): void {
+  const item = focused.value;
+  if (busy.value || !item || barKind.value !== 'approval') return;
+  void decide(item, 'approve');
+}
+
+function denyFocused(): void {
+  const item = focused.value;
+  if (busy.value || !item || barKind.value !== 'approval') return;
+  void decide(item, 'deny');
+}
+
+function nextItem(): void {
+  const item = focused.value;
+  const next = store.upNext[0];
+  if (busy.value || !item || !next) return;
+  history.value = [...history.value, item.id];
+  pick(next);
+}
+
+function previousItem(): void {
+  if (busy.value) return;
+  while (history.value.length) {
+    const id = history.value[history.value.length - 1]!;
+    history.value = history.value.slice(0, -1);
+    const target = store.upNext.find((i) => i.id === id);
+    if (target) {
+      pick(target);
+      return;
+    }
+  }
+}
+
+const { enabled: keysEnabled } = useShortcuts({
+  a: approveFocused,
+  d: denyFocused,
+  j: nextItem,
+  k: previousItem,
+});
+
 function setDraft(item: AttentionEntry, value: string): void {
   drafts.value = { ...drafts.value, [item.id]: value };
 }
@@ -268,6 +311,9 @@ async function retry(): Promise<void> {
           {{ moreCount }} more in Inbox
         </a>
       </div>
+      <p v-if="keysEnabled" class="triage__hint" data-test="keys-hint">
+        A approve · D deny · J next · K previous
+      </p>
     </template>
   </section>
 </template>
@@ -306,6 +352,11 @@ async function retry(): Promise<void> {
   color: inherit;
   font-family: inherit;
   cursor: pointer;
+}
+.triage__hint {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.7;
 }
 .triage__list {
   margin: 0;
