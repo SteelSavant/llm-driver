@@ -66,6 +66,10 @@ function goToSession(id: string): void {
   router.push(`/sessions/${id}`);
 }
 
+function goToReplay(id: string): void {
+  router.push(`/sessions/${id}/replay`);
+}
+
 function onSessionCreated(id: string): void {
   router.push(`/sessions/${id}`);
 }
@@ -134,7 +138,12 @@ const statusColor: Record<string, string> = {
     </v-alert>
     <v-row v-else>
       <v-col v-for="machine in machinesStore.machines" :key="machine.id" cols="12" sm="6" md="4" lg="3">
-        <MachineCard :machine="machine" @select="goToMachine" />
+        <MachineCard
+          :machine="machine"
+          @select="goToMachine"
+          @open-session="goToSession"
+          @replay-session="goToReplay"
+        />
       </v-col>
     </v-row>
 

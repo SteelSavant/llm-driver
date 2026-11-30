@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import type { MachineRecord, SessionRecord } from '@chq/shared/browser';
 import { useMachinesStore } from '../../stores/machines';
 import { useSessionsStore } from '../../stores/sessions';
@@ -20,6 +20,11 @@ const machines = useMachinesStore();
 const sessionsStore = useSessionsStore();
 const activity = useActivityStore();
 const { derive, headline } = useMachineConditions();
+
+onMounted(() => {
+  if (props.machine.status === 'online') void machines.fetchLoad(props.machine.id);
+  void activity.fetchLanes({ minutes: 60, machineId: props.machine.id });
+});
 
 const name = computed<string>(() => props.machine.display_name || props.machine.id);
 const online = computed<boolean>(() => props.machine.status === 'online');

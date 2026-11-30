@@ -17,10 +17,6 @@ const onlineCount = computed<number>(() => store.machines.filter((m) => m.status
 
 async function load(): Promise<void> {
   await Promise.all([store.fetchMachines(), sessionsStore.fetchSessions()]);
-  await Promise.all([
-    store.fetchAllLoad(),
-    ...store.machines.map((m) => activity.fetchLanes({ minutes: 60, machineId: m.id })),
-  ]);
 }
 
 onMounted(() => {
