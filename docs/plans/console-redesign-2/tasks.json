@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "console-redesign-2",
-  "updated": "2026-11-30T06:00:40Z",
+  "updated": "2026-11-30T06:19:14Z",
   "tasks": [
     {
       "id": "T-001",
@@ -31,11 +31,46 @@
           "timeout": 180
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:12:35Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared exec vitest run src/__tests__/session-facts.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 566,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/shared\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m7 passed\u001b[39m\u001b[22m\u001b[90m (7)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:12:34\n\u001b[2m   Duration \u001b[22m 177ms\u001b[2m (transform 49ms, setup 0ms, import 98ms, tests 5ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:12:34Z"
+          },
+          {
+            "cmd": "grep -qE \"'agent:session:facts'\" packages/shared/src/protocol.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:12:34Z"
+          },
+          {
+            "cmd": "grep -qE 'reviewed_at' packages/shared/src/types.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:12:34Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared type-check",
+            "exit": 0,
+            "duration_ms": 886,
+            "tail": "\n> @chq/shared@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/shared\n> tsc --noEmit",
+            "recorded_at": "2026-11-30T06:12:35Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 rows Session branch/Diff stats/Outcome/PR link/Reviewed. sessionRecordSchema optional: branch, head_sha, diff_files, diff_insertions, diff_deletions, outcome_summary, pr_url, reviewed_at. agentSessionFactsSchema {type:'agent:session:facts', sessionId, branch?, headSha?, diff?{filesChanged,insertions,deletions}} in the agent->hub union"
     },
@@ -69,11 +104,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:13:42Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/session-facts-dal.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 622,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:13:39\n\u001b[2m   Duration \u001b[22m 248ms\u001b[2m (transform 66ms, setup 0ms, import 122ms, tests 51ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:13:40Z"
+          },
+          {
+            "cmd": "grep -qE 'reviewed_at' packages/hub/src/migrations/022_session_facts.sql",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:13:40Z"
+          },
+          {
+            "cmd": "grep -qE 'updateSessionFacts' packages/hub/src/dal.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:13:40Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2132,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-30T06:13:42Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "migration adds columns; dal.updateSessionFacts(id, facts), dal.markSessionReviewed(id, ts), dal.listFinishedUnreviewed(sinceTs); prepared statements only"
     },
@@ -107,11 +177,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:15:18Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/agent exec vitest run src/__tests__/session-facts.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 584,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/agent\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:15:17\n\u001b[2m   Duration \u001b[22m 215ms\u001b[2m (transform 34ms, setup 0ms, import 51ms, tests 84ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:15:17Z"
+          },
+          {
+            "cmd": "grep -qE \"'agent:session:facts'\" packages/agent/src/daemon.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:15:17Z"
+          },
+          {
+            "cmd": "grep -qE 'getDiffSummary' packages/agent/src/session-facts.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:15:17Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/agent type-check",
+            "exit": 0,
+            "duration_ms": 1323,
+            "tail": "\n> @chq/agent@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/agent\n> tsc --noEmit",
+            "recorded_at": "2026-11-30T06:15:18Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 'getDiffSummary has no caller'. git rev-parse --abbrev-ref HEAD / HEAD sha via execFile in cwd (null outside a repo); end: getDiffSummary(cwd, startSha). Send agent:session:facts for hub sessions (daemon.ts ~172/196) and agent-view sessions where cwd is known. Test with a real temp git repo"
     },
@@ -145,11 +250,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:16:55Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/session-facts-ingest.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 713,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:16:52\n\u001b[2m   Duration \u001b[22m 352ms\u001b[2m (transform 94ms, setup 0ms, import 185ms, tests 96ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:16:52Z"
+          },
+          {
+            "cmd": "grep -qE \"'agent:session:facts'\" packages/hub/src/ws/agent-handler.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:16:52Z"
+          },
+          {
+            "cmd": "grep -qE 'outcome_summary|updateSessionOutcome|outcome' packages/hub/src/routes/hooks.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:16:52Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2133,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-30T06:16:55Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §7 outcome from Stop hook last_assistant_message (hooks.ts:83). pr_url from jobs.pr_url where the session belongs to a job; null otherwise"
     },
@@ -187,11 +327,53 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:18:01Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/review-routes.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 675,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:17:58\n\u001b[2m   Duration \u001b[22m 298ms\u001b[2m (transform 56ms, setup 0ms, import 122ms, tests 101ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:17:59Z"
+          },
+          {
+            "cmd": "grep -qE \"'/api/sessions/:id/reviewed'\" packages/hub/src/routes/review.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:17:59Z"
+          },
+          {
+            "cmd": "grep -qE \"'/api/sessions/:id/events'\" packages/hub/src/routes/review.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:17:59Z"
+          },
+          {
+            "cmd": "grep -qE 'reviewRoutes' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:17:59Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2257,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-30T06:18:01Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 'Replay event markers: dal.listSessionEvents has no route; recording time is relative, events are epoch seconds'. POST /api/sessions/:id/reviewed (201/404), GET /api/review?since=<epoch s> (finished, unreviewed, facts included), GET /api/sessions/:id/events -> [{...event, offset_ms}] from sessions.started_at. Zod-validate params/query"
     },
@@ -223,11 +405,46 @@
           "timeout": 240
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:19:14Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/activity-lanes.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 666,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/hub\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:19:12\n\u001b[2m   Duration \u001b[22m 297ms\u001b[2m (transform 44ms, setup 0ms, import 104ms, tests 111ms, environment 0ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:19:12Z"
+          },
+          {
+            "cmd": "grep -qE \"'/api/activity/lanes'\" packages/hub/src/routes/activity.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:19:12Z"
+          },
+          {
+            "cmd": "grep -qE 'activityRoutes' packages/hub/src/server.ts",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:19:12Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+            "exit": 0,
+            "duration_ms": 2118,
+            "tail": "\n> @chq/hub@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/hub\n> tsc --noEmit",
+            "recorded_at": "2026-11-30T06:19:14Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 '60-minute lanes: derive from sessions and attention history'. GET /api/activity/lanes?minutes=60&machineId= -> [{sessionId, machineId, label, segments:[{from,to,state: running|waiting|done|failed}]}]; waiting spans from attention_items created_at..resolved_at; minutes capped 5..240"
     },
@@ -257,7 +474,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
