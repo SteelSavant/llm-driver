@@ -403,6 +403,21 @@ export const hubSessionFlowSchema = z.object({
 });
 export type HubSessionFlowMessage = z.infer<typeof hubSessionFlowSchema>;
 
+export const agentSessionFactsSchema = z.object({
+  type: z.literal('agent:session:facts'),
+  sessionId: z.string(),
+  branch: z.string().nullable().optional(),
+  headSha: z.string().nullable().optional(),
+  diff: z
+    .object({
+      filesChanged: z.number().int().nonnegative(),
+      insertions: z.number().int().nonnegative(),
+      deletions: z.number().int().nonnegative(),
+    })
+    .optional(),
+});
+export type AgentSessionFactsMessage = z.infer<typeof agentSessionFactsSchema>;
+
 export const agentToHubSchema = z.discriminatedUnion('type', [
   agentRegisterSchema,
   agentHeartbeatSchema,
@@ -432,6 +447,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentBgRepliedSchema,
   agentSessionTranscriptSchema,
   agentSessionRehostedSchema,
+  agentSessionFactsSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 

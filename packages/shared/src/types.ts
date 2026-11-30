@@ -32,6 +32,15 @@ export const sessionRecordSchema = z.object({
   attachable: z.boolean().optional(),
   // Attention engine state (sessions.attention_state); omitted when NULL
   attention_state: z.string().optional(),
+  // Session facts (agent:session:facts): branch, diff stats, outcome, PR link, review time
+  branch: z.string().optional(),
+  head_sha: z.string().optional(),
+  diff_files: z.number().int().optional(),
+  diff_insertions: z.number().int().optional(),
+  diff_deletions: z.number().int().optional(),
+  outcome_summary: z.string().optional(),
+  pr_url: z.string().optional(),
+  reviewed_at: z.number().optional(),
   created_at: z.number(),
 });
 export type SessionRecord = z.infer<typeof sessionRecordSchema>;
