@@ -127,6 +127,25 @@ describe('review store', () => {
     expect(store.error).toBeNull();
   });
 
+  it('markReviewed POSTs for an id outside the list and returns true', async () => {
+    const store = useReviewStore();
+    store.sessions = [session('a')];
+    fetchMock.mockResolvedValue(jsonRes(200, { id: 'z', reviewed_at: 1 }));
+    expect(await store.markReviewed('z')).toBe(true);
+    expect(fetchMock.mock.calls[0]![0]).toBe('/api/sessions/z/reviewed');
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'POST' });
+    expect(store.sessions.map((s) => s.id)).toEqual(['a']);
+  });
+
+  it('markReviewed for an id outside the list returns false and sets error on 500', async () => {
+    const store = useReviewStore();
+    store.sessions = [session('a')];
+    fetchMock.mockResolvedValue(jsonRes(500, { error: 'x' }));
+    expect(await store.markReviewed('z')).toBe(false);
+    expect(store.sessions.map((s) => s.id)).toEqual(['a']);
+    expect(store.error).toBe('HTTP 500');
+  });
+
   it('markAllSeen sets since to now, persists, and clears the list', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(5_000_000 * 1000));

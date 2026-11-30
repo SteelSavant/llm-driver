@@ -55,11 +55,11 @@ export const useReviewStore = defineStore('review', () => {
     }
   }
 
-  async function markReviewed(id: string): Promise<void> {
+  /** POSTs the reviewed mark. Returns true on success (404 counts as done). */
+  async function markReviewed(id: string): Promise<boolean> {
     const idx = sessions.value.findIndex((s) => s.id === id);
-    if (idx < 0) return;
-    const removed = sessions.value[idx]!;
-    sessions.value.splice(idx, 1);
+    const removed = idx >= 0 ? sessions.value[idx]! : null;
+    if (idx >= 0) sessions.value.splice(idx, 1);
     error.value = null;
     try {
       const res = await fetch(`/api/sessions/${encodeURIComponent(id)}/reviewed`, {
@@ -67,9 +67,11 @@ export const useReviewStore = defineStore('review', () => {
       });
       // 404: already gone, stays removed
       if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
+      return true;
     } catch (e) {
-      sessions.value.splice(Math.min(idx, sessions.value.length), 0, removed);
+      if (removed) sessions.value.splice(Math.min(idx, sessions.value.length), 0, removed);
       error.value = e instanceof Error ? e.message : 'Failed to mark session reviewed';
+      return false;
     }
   }
 

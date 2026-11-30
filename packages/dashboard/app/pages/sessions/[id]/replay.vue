@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useTerminal } from '../../../composables/useTerminal';
 import { useReplay } from '../../../composables/useReplay';
 import { useSessionsStore } from '../../../stores/sessions';
+import { useReviewStore } from '../../../stores/review';
 import type { StatusTone } from '../../../components/console/StatusWord.vue';
 
 definePageMeta({ layout: 'default' });
@@ -11,6 +12,7 @@ definePageMeta({ layout: 'default' });
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
+const reviewStore = useReviewStore();
 const sessionId = computed(() => route.params.id as string);
 const session = computed(() => sessionsStore.sessionById.get(sessionId.value));
 const containerRef = ref<HTMLElement | null>(null);
@@ -46,17 +48,9 @@ onUnmounted(() => replay.dispose());
 async function markReviewed(): Promise<void> {
   reviewing.value = true;
   reviewError.value = null;
-  try {
-    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId.value)}/reviewed`, {
-      method: 'POST',
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    reviewedNow.value = true;
-  } catch (e) {
-    reviewError.value = e instanceof Error ? e.message : 'Failed to mark reviewed';
-  } finally {
-    reviewing.value = false;
-  }
+  if (await reviewStore.markReviewed(sessionId.value)) reviewedNow.value = true;
+  else reviewError.value = reviewStore.error ?? 'Failed to mark reviewed';
+  reviewing.value = false;
 }
 
 function onScrub(event: Event): void {
