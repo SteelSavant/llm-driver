@@ -529,7 +529,7 @@ async function resumeSession(): Promise<void> {
       />
 
       <!-- Input -->
-      <TerminalInput v-if="!viewOnly" :session-id="sessionId" :disabled="!isRunning" />
+      <TerminalInput v-if="!viewOnly && attachMode !== 'readonly'" :session-id="sessionId" :disabled="!isRunning" />
     </template>
   </div>
 </template>
