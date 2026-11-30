@@ -1,7 +1,7 @@
 ---
-result: FAIL
-ts: 2026-11-30T04:52:11Z
-ref: b7d57ed
+result: CONDITIONAL
+ts: 2026-11-30T05:06:27Z
+ref: 6e598a2
 scope: plan
 plan: terminal-passthrough
 ---
@@ -10,23 +10,32 @@ plan: terminal-passthrough
 
 ## Summary
 
-All deterministic gates pass and all 21 tasks verify. The survey lenses found one unmet spec outcome and two
-confirmed correctness defects. All three are logic errors, which `--fix` must not auto-fix, so they are added as
-T-022, T-023 and T-024. The reject critic was not spawned because confirmed findings already fail the check
-(same ruling as inbox-and-top-fixes).
+Re-check after T-022..T-024. Every deterministic gate passes, all 24 tasks verify, all 24 critic held-out checks
+pass, and the reject critic returns LGTM. The verdict is CONDITIONAL, not PASS, because the spec's manual checks
+and three survey cannot-verify items need a person on real hosts, and the advisory findings below remain open.
 
 ## Gates
 
 | Gate | Result |
 |---|---|
-| type-check (`pnpm type-check`) | pass |
-| lint (`pnpm lint`) | pass, 0 errors, 8 warnings |
-| tests (full, per package, Node 24) | pass: shared 198, agent 325, hub 708, dashboard 113 |
-| build (`pnpm build`) | pass |
+| type-check | pass |
+| lint | pass, 0 errors, 8 warnings |
+| tests (full, per package, Node 24) | pass: shared 198, agent 330, hub 711, dashboard 113 |
+| build | pass |
 
 ## Tasks (plan scope)
 
-T-001..T-021 verify ok (21/21). T-022..T-024 added open by this check.
+T-001..T-024 verify ok (24/24).
+
+## Held-out checks (critic-authored, plan scope)
+
+24/24 ok. T-013's held-out is thin (64 KiB cap covered by the verify grep only). T-023's daemon side was checked by reading code.
+
+## Cannot verify (survey)
+
+- Spec §Verification manual checks: rehost on a throwaway session (old process exits, `claude --resume` reopens inside `tmux -L chq`, approvals still reach the hub); desk + phone on one tmux session (desk size holds, phone close leaves desk attached); large `cat` keeps the dashboard responsive.
+- A chq tmux server started by a pre-T-015 agent may still hold CHQ_AGENT_TOKEN in its global environment: run `tmux -L chq show-environment -g | grep CHQ_AGENT_TOKEN` on deployed hosts and restart the chq server if it appears.
+- WebGL context loss may leave a blank terminal (no onContextLoss handler).
 
 ## Findings
 
@@ -36,50 +45,46 @@ LGTM
 
 ### Major
 
-- packages/hub/src/scheduler.ts:23, packages/hub/src/scheduler/placement.ts:84: P1 spec outcome "Terminals never count toward machine capacity" is unmet. Both count every `status='running'` row, so tmux panes take slots and block queued work. Only POST /api/sessions filters. → T-022
-- packages/agent/src/daemon.ts:772-773, packages/hub/src/routes/sessions.ts:494,498: P1 a second attach with a different mode reuses the PTY (`AttachPool.attach` is a no-op) but overwrites `tmuxAttached` and `attachModes`. A read-only tile over a control page drops resizes and makes /fit return 409. A control page over a read-only PTY loses keystrokes to `tmux -r`. → T-023
-- packages/dashboard/app/pages/sessions/[id].vue:532: P2 with "Read only: on", `TerminalInput` (text box, y/n, Ctrl-C) still sends input. Only `TerminalKeyBar` is gated. → T-024
+LGTM
 
 ### Minor
 
-- packages/hub/src/ws/flow-control.ts:92-106 + packages/agent/src/session.ts (MAX_PAUSE_MS): after the agent's 30 s auto-resume the hub still thinks it is paused and never re-sends pause, so a stalled dashboard loses backpressure.
-- packages/hub/src/ws/attach-viewers.ts:78-97: last-viewer detach is fire-and-forget. If the agent socket is down when the grace fires, the tmux attach client is left alive.
-- packages/agent/src/daemon.ts:812-846 (withTmuxOverride): inbox reply/continue into a tmux pane skips `checkPaneRoot` and the default-socket opt-in re-check that `handleBgAttach` applies.
-- packages/agent/src/tmux-attach.ts:79: the project-root check is skipped for the `chq` socket. Panes started by the shell wrapper outside `defaultCwd` are attachable.
-- packages/dashboard/app/pages/sessions/[id].vue:60-70: on a 202 `attaching` reply `sharedSize` stays null, so "Fit to this screen" never appears for the page's lifetime.
-- packages/dashboard/app/components/terminal/TerminalView.vue:59-65: no component test mounts TerminalView. Read-only no-resize, 64 KiB chunking and ACK batching are proven by grep only.
+- packages/dashboard/app/pages/sessions/[id].vue:78-80: maybeAttach keeps res.sharedSize but drops res.mode, so a page that attaches over a live read-only PTY stays in control mode and shows input `tmux -r` drops (critic A-1, adjacent to T-023).
+- packages/hub/src/ws/dashboard-handler.ts handleInput: read-only is not enforced server-side; T-024 hides the controls only in the browser.
+- packages/hub/src/ws/flow-control.ts:92-106 + agent session.ts MAX_PAUSE_MS: hub `paused` desyncs after the agent's 30 s auto-resume; a stalled dashboard loses backpressure.
+- packages/hub/src/ws/attach-viewers.ts:78-97: last-viewer detach is dropped if the agent socket is down when the grace fires.
+- packages/agent/src/daemon.ts withTmuxOverride: inbox reply/continue into a tmux pane skips checkPaneRoot; packages/agent/src/tmux-attach.ts:79 skips the project-root check for the chq socket.
+- packages/dashboard/app/pages/sessions/[id].vue:60-70: "Fit to this screen" never appears after a 202 attaching reply.
+- No TerminalView component test; T-023 tests the extracted helper, not handleBgAttach end to end.
 
 ### Info
 
-- ConversationPanel has no `sessionId` watcher and no in-flight guard on overlapping loads.
-- session:ack creates flow counters for any sessionId without a subscription check; session:input has no per-client rate limit (authenticated dashboards only).
-- No in-flight guard for concurrent /rehost of the same session.
-- Diff carries unrelated server.ts reformatting and b7d57ed (hook rate-limit bucket).
-- Untracked `packages/hub/src/__tests__/zz-critic-heldout.test.ts` and `packages/hub/src/approvals/zz-critic-old/` are leftovers from an earlier critic run; they are counted in hub's 708 tests.
-
-## Cannot verify (survey)
-
-- A chq tmux server started by a pre-T-015 agent may still hold CHQ_AGENT_TOKEN in its global environment (needs `tmux -L chq show-environment -g` on deployed hosts).
-- Interactive Claude exits on SIGTERM during rehost (spec manual check).
-- WebGL context loss leaves a blank terminal (no onContextLoss handler).
+- session:ack creates counters for unsubscribed ids; no /rehost in-flight guard; ConversationPanel has no sessionId watcher.
+- Diff range carries b7d57ed (hook rate-limit bucket) from outside this plan (critic A-2).
+- Untracked `packages/hub/src/__tests__/zz-critic-heldout.test.ts` and `packages/hub/src/approvals/zz-critic-old/` predate this check; they still run in the hub suite.
 
 ## Ratchet
 
-Not computed this run (FAIL on findings precedes ratchet).
+Not computed: `docs/sweeps/ratchet.json` absent.
 
 ## Critic
 
-skipped: confirmed spec failures already fail the check.
+reject, effort high: LGTM (derived LGTM; 0 confirmed reject findings, 2 advisory).
 
 ## Security posture
 
-check-registry-validate 0, startup-validate --strict 0. No injection or token-leak defect found by the security lens.
+check-registry-validate 0, startup-validate --strict 0. No injection, token-leak or auth-gap defect found.
 
 ## Automation coverage
 
-Deterministic 4/4 gates; e2e_coverage: skipped (rendered surfaces untested in a browser; manual checks in spec §Verification outstanding). Recommendation: needs-human-review.
+Deterministic 4/4; e2e_coverage: skipped (no rendered-browser run). Recommendation: needs-human-review.
 
 ## Before merge
 
-- Build T-022, T-023, T-024, then re-check.
-- Manual checks in spec §Verification (rehost on a throwaway session, desk+phone sizing, large `cat`).
+- Do the spec §Verification manual checks and the chq tmux environment check on deployed hosts.
+
+## Later
+
+- Page adopts the attach mode the hub returns (critic A-1).
+- Hub enforces read-only for session:input.
+- Flow-control resync after agent auto-resume; retry or clear last-viewer detach on agent reconnect.

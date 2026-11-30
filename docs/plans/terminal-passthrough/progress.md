@@ -66,3 +66,5 @@ Ruling: accept; tests cover the extracted resolveAttachState helper, not Daemon.
 ## 2026-11-30T04:57:35Z build T-024 start (attempt 1)
 ## 2026-11-30T04:58:24Z verify T-024 ok=true
 ## 2026-11-30T04:58:24Z build complete 24/24 done
+## 2026-11-30T05:06:27Z check CONDITIONAL check-report.md
+Ruling: cannot-verify; spec manual checks (rehost, desk+phone sizing, large cat) and the chq tmux env token check need a person on real hosts

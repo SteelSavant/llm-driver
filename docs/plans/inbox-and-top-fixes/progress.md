@@ -80,3 +80,5 @@ Ruling: spec-defect; safe-bash matcher blocks find actions only as bare tokens, 
 ## 2026-11-28T21:45:16Z check CONDITIONAL check-report.md
 ## 2026-11-30T04:46:27Z next row 3 deferred for inbox-and-top-fixes
 Ruling: defer; inbox-and-top-fixes, claudehq-devbox-integration and console-redesign are CONDITIONAL only on checks a person must make in a browser; terminal-passthrough has no check report, so this tick checks it (next --loop)
+## 2026-11-30T05:00:12Z next row 3 deferred for inbox-and-top-fixes
+Ruling: defer; still CONDITIONAL only on browser checks a person must make; this tick re-checks terminal-passthrough after T-022..T-024 (next --loop)
