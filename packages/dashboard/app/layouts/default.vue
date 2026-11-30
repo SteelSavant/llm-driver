@@ -49,6 +49,7 @@ const chipLabel = computed(() => {
 
 const allNavItems = [
   { title: 'Inbox', icon: 'mdi-inbox', to: '/inbox' },
+  { title: 'Review', icon: 'mdi-history', to: '/review' },
   { title: 'Overview', icon: 'mdi-view-dashboard', to: '/' },
   { title: 'Jobs', icon: 'mdi-briefcase-outline', to: '/jobs' },
   { title: 'Repos', icon: 'mdi-source-repository', to: '/repos' },
@@ -64,9 +65,10 @@ const allNavItems = [
   { title: 'Help', icon: 'mdi-help-circle-outline', to: '/help' },
 ];
 
-const bottomNavPaths = ['/inbox', '/sessions', '/approvals', '/machines'];
+const bottomNavPaths = ['/inbox', '/review', '/sessions', '/approvals', '/machines'];
 const bottomNavItems = [
   { title: 'Inbox', icon: 'mdi-inbox', to: '/inbox' },
+  { title: 'Review', icon: 'mdi-history', to: '/review' },
   { title: 'Sessions', icon: 'mdi-console', to: '/sessions' },
   { title: 'Approvals', icon: 'mdi-shield-check', to: '/approvals' },
   { title: 'Machines', icon: 'mdi-server', to: '/machines' },
@@ -223,7 +225,10 @@ const routeDisabled = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 13px;
   min-height: 56px;
   color: rgb(var(--v-theme-on-surface));
   text-decoration: none;
