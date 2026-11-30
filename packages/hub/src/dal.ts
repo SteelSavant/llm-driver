@@ -48,6 +48,24 @@ export function createDAL(db: Database.Database) {
   `);
 
   const getSessionStmt = db.prepare('SELECT * FROM sessions WHERE id = ?');
+  const updateSessionFactsStmt = db.prepare(`
+    UPDATE sessions SET
+      branch = COALESCE(?, branch),
+      head_sha = COALESCE(?, head_sha),
+      diff_files = COALESCE(?, diff_files),
+      diff_insertions = COALESCE(?, diff_insertions),
+      diff_deletions = COALESCE(?, diff_deletions)
+    WHERE id = ?
+  `);
+  const updateSessionOutcomeStmt = db.prepare('UPDATE sessions SET outcome_summary = ? WHERE id = ?');
+  const markSessionReviewedStmt = db.prepare('UPDATE sessions SET reviewed_at = ? WHERE id = ?');
+  const listFinishedUnreviewedStmt = db.prepare(`
+    SELECT * FROM sessions
+    WHERE status IN ('completed', 'failed', 'cancelled')
+      AND ended_at >= ? AND reviewed_at IS NULL
+    ORDER BY ended_at DESC, created_at DESC
+    LIMIT ?
+  `);
 
   const updateSessionStmt = db.prepare(`
     UPDATE sessions SET
@@ -306,6 +324,39 @@ export function createDAL(db: Database.Database) {
       })();
     },
 
+    /** Write session facts; only provided fields overwrite stored values. */
+    updateSessionFacts(
+      id: string,
+      facts: {
+        branch?: string;
+        headSha?: string;
+        diff?: { filesChanged: number; insertions: number; deletions: number };
+      },
+    ): void {
+      updateSessionFactsStmt.run(
+        facts.branch ?? null,
+        facts.headSha ?? null,
+        facts.diff?.filesChanged ?? null,
+        facts.diff?.insertions ?? null,
+        facts.diff?.deletions ?? null,
+        id,
+      );
+    },
+
+    updateSessionOutcome(id: string, summary: string): void {
+      updateSessionOutcomeStmt.run(summary, id);
+    },
+
+    /** Stamp reviewed_at; false when no such session. */
+    markSessionReviewed(id: string, ts: number): boolean {
+      return markSessionReviewedStmt.run(ts, id).changes > 0;
+    },
+
+    /** Finished (completed/failed/cancelled), unreviewed sessions ended at or after sinceTs, newest first. */
+    listFinishedUnreviewed(sinceTs: number, limit = 100): SessionRecord[] {
+      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(parseSessionRow);
+    },
+
     getSession(id: string): SessionRecord | undefined {
       const row = getSessionStmt.get(id) as Record<string, unknown> | undefined;
       if (!row) return undefined;
@@ -514,6 +565,13 @@ function parseSessionRow(row: Record<string, unknown>): SessionRecord {
     agent_status: (row.agent_status as string) ?? undefined,
     attachable: row.attachable == null ? undefined : row.attachable === 1,
     ...(typeof row.attention_state === 'string' ? { attention_state: row.attention_state } : {}),
+    ...(typeof row.branch === 'string' ? { branch: row.branch } : {}),
+    ...(typeof row.head_sha === 'string' ? { head_sha: row.head_sha } : {}),
+    ...(typeof row.diff_files === 'number' ? { diff_files: row.diff_files } : {}),
+    ...(typeof row.diff_insertions === 'number' ? { diff_insertions: row.diff_insertions } : {}),
+    ...(typeof row.diff_deletions === 'number' ? { diff_deletions: row.diff_deletions } : {}),
+    ...(typeof row.outcome_summary === 'string' ? { outcome_summary: row.outcome_summary } : {}),
+    ...(typeof row.reviewed_at === 'number' ? { reviewed_at: row.reviewed_at } : {}),
     created_at: row.created_at as number,
   };
 }
