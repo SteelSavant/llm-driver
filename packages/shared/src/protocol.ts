@@ -229,6 +229,8 @@ export const agentBgAttachedSchema = z.object({
   sessionId: z.string().uuid(),
   /** true when the attach client is size-neutral (ignore-size) and the view may be cropped */
   sharedSize: z.boolean().optional(),
+  /** mode of the live attach; may differ from the requested mode when the session was already attached */
+  mode: z.enum(['control', 'readonly']).optional(),
 });
 export type AgentBgAttachedMessage = z.infer<typeof agentBgAttachedSchema>;
 

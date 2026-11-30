@@ -440,7 +440,7 @@ export async function sessionRoutes(
     ensureDetachListener();
     const mode = parsed.data.mode ?? 'control';
     type Out =
-      | { kind: 'attached'; sharedSize: boolean }
+      | { kind: 'attached'; sharedSize: boolean; mode?: 'control' | 'readonly' }
       | { kind: 'error'; message: string }
       | { kind: 'timeout' };
     let listener: ((msg: Record<string, unknown>) => void) | undefined;
@@ -456,7 +456,11 @@ export async function sessionRoutes(
       listener = (msg) => {
         if (msg.sessionId !== session.id) return;
         if (msg.type === 'agent:bg:attached') {
-          resolve({ kind: 'attached', sharedSize: msg.sharedSize === true });
+          resolve({
+            kind: 'attached',
+            sharedSize: msg.sharedSize === true,
+            mode: msg.mode === 'control' || msg.mode === 'readonly' ? msg.mode : undefined,
+          });
         } else if (msg.type === 'agent:bg:error' && msg.op === 'attach') {
           resolve({ kind: 'error', message: typeof msg.message === 'string' ? msg.message : 'Agent error' });
         }
@@ -491,8 +495,9 @@ export async function sessionRoutes(
       },
     });
     if (result.kind === 'attached') {
-      attachModes.set(session.id, mode);
-      return reply.code(200).send({ status: 'attached', sharedSize: result.sharedSize, mode });
+      const actualMode = result.mode ?? mode;
+      attachModes.set(session.id, actualMode);
+      return reply.code(200).send({ status: 'attached', sharedSize: result.sharedSize, mode: actualMode });
     }
     if (result.kind === 'error') return reply.code(502).send({ error: result.message });
     attachModes.set(session.id, mode);

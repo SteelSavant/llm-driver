@@ -63,6 +63,35 @@ interface ContainerMeta {
   statsInterval: ReturnType<typeof setInterval> | null;
 }
 
+/** How a live tmux attach client was started. */
+export interface TmuxAttachState {
+  readonly: boolean;
+  socket: string;
+  paneId: string;
+  sharedSize?: boolean;
+}
+
+/**
+ * Picks the attach state a reply must describe. An attach that is already live
+ * keeps its own state; a requested plan never overwrites it.
+ * @param alreadyAttached - the attach pool already holds this session
+ * @param existing - state recorded for the live attach (tmux attaches only)
+ * @param planned - state for the newly requested attach (tmux attaches only)
+ * @returns state to record (undefined for non-tmux) and the mode/sharedSize to report
+ */
+export function resolveAttachState(
+  alreadyAttached: boolean,
+  existing: TmuxAttachState | undefined,
+  planned: TmuxAttachState | undefined,
+): { state: TmuxAttachState | undefined; mode: 'control' | 'readonly'; sharedSize?: boolean } {
+  const state = alreadyAttached ? existing : planned;
+  return {
+    state,
+    mode: state?.readonly ? 'readonly' : 'control',
+    ...(state?.sharedSize !== undefined ? { sharedSize: state.sharedSize } : {}),
+  };
+}
+
 export class Daemon {
   private readonly config: AgentConfig;
   private readonly pool: PtyPool;
@@ -77,7 +106,7 @@ export class Daemon {
   private readonly tmuxPanes = new Map<string, { pane: TmuxPane; terminal: boolean }>();
   /** sessionId -> how our attach client was started (tmux attaches only). */
   private readonly paneRootCache = new PaneRootCache(2000);
-  private readonly tmuxAttached = new Map<string, { readonly: boolean; socket: string; paneId: string }>();
+  private readonly tmuxAttached = new Map<string, TmuxAttachState>();
   private readonly tmuxFirstSeen = new Map<string, number>();
   private bgSyncTimer: ReturnType<typeof setInterval> | null = null;
   private bgSyncInFlight = false;
@@ -737,6 +766,17 @@ export class Daemon {
   }): Promise<void> {
     this.bgReplier.release(msg.sessionId);
     try {
+      if (this.attachPool.has(msg.sessionId)) {
+        // Already attached: keep the live attach's mode and size, report it as-is.
+        const live = resolveAttachState(true, this.tmuxAttached.get(msg.sessionId), undefined);
+        this.wsClient.send({
+          type: 'agent:bg:attached',
+          sessionId: msg.sessionId,
+          mode: live.mode,
+          ...(live.sharedSize !== undefined ? { sharedSize: live.sharedSize } : {}),
+        });
+        return;
+      }
       const entry = this.tmuxPanes.get(msg.sessionId);
       const opts: AttachOptions = {
         claudeBinary: this.config.claudeBinary,
@@ -746,7 +786,7 @@ export class Daemon {
       };
       let sharedSize: boolean | undefined;
       let attachOpts = opts;
-      let state: { readonly: boolean; socket: string; paneId: string } | undefined;
+      let state: TmuxAttachState | undefined;
       if (entry) {
         if (entry.pane.socket === 'default' && !this.config.exposeDefaultTmuxSocket) {
           log.warn({ sessionId: msg.sessionId }, 'Attach rejected: default tmux socket not exposed');
@@ -767,13 +807,14 @@ export class Daemon {
         const plan = planTmuxAttach(entry.pane, msg.mode ?? 'control', existing);
         attachOpts = { ...opts, override: plan.override };
         sharedSize = plan.sharedSize;
-        state = { readonly: plan.readonly, socket: entry.pane.socket, paneId: entry.pane.paneId };
+        state = { readonly: plan.readonly, socket: entry.pane.socket, paneId: entry.pane.paneId, sharedSize: plan.sharedSize };
       }
       this.attachPool.attach(msg.sessionId, attachOpts);
       if (state) this.tmuxAttached.set(msg.sessionId, state);
       this.wsClient.send({
         type: 'agent:bg:attached',
         sessionId: msg.sessionId,
+        mode: state?.readonly ? 'readonly' : 'control',
         ...(sharedSize !== undefined ? { sharedSize } : {}),
       });
     } catch (err) {
