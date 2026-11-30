@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import pino from 'pino';
-import { getDiffSummary, isGitRepo } from './git-ops.js';
+import { getDiffSummary } from './git-ops.js';
 
 const log = pino({ name: 'session-facts' });
 const execFileAsync = promisify(execFile);
@@ -29,8 +29,12 @@ async function git(cwd: string, args: string[]): Promise<string | null> {
 }
 
 /** Current branch (null when detached) and HEAD sha (null outside a repo). Never throws. */
+async function insideWorkTree(cwd: string): Promise<boolean> {
+  return (await git(cwd, ['rev-parse', '--is-inside-work-tree'])) === 'true';
+}
+
 export async function readStartFacts(cwd: string): Promise<StartFacts> {
-  if (!isGitRepo(cwd)) return { branch: null, headSha: null };
+  if (!(await insideWorkTree(cwd))) return { branch: null, headSha: null };
   const [branch, headSha] = await Promise.all([
     git(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']),
     git(cwd, ['rev-parse', 'HEAD']),
@@ -39,8 +43,8 @@ export async function readStartFacts(cwd: string): Promise<StartFacts> {
 }
 
 /** Committed + uncommitted tracked changes since startSha; null outside a repo or without startSha. Never throws. */
-export function readEndDiff(cwd: string, startSha: string | null | undefined): EndDiff | null {
-  if (!startSha || !isGitRepo(cwd)) return null;
+export async function readEndDiff(cwd: string, startSha: string | null | undefined): Promise<EndDiff | null> {
+  if (!startSha || !(await insideWorkTree(cwd))) return null;
   try {
     return getDiffSummary(cwd, startSha);
   } catch (err) {

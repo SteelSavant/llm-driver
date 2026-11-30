@@ -204,7 +204,7 @@ export class Daemon {
         exitCode,
         claudeSessionId: session?.claudeSessionId ?? null,
       });
-      this.reportEndFacts(sessionId, this.sessionMeta.get(sessionId)?.cwd);
+      void this.reportEndFacts(sessionId, this.sessionMeta.get(sessionId)?.cwd);
 
       // Finalize recorder
       const recorder = this.recorders.get(sessionId);
@@ -664,12 +664,12 @@ export class Daemon {
   }
 
   /** Send the diff against the remembered start sha, then forget it. Never throws. */
-  private reportEndFacts(sessionId: string, cwd: string | undefined): void {
+  private async reportEndFacts(sessionId: string, cwd: string | undefined): Promise<void> {
     const startSha = this.startShas.get(sessionId);
     this.startShas.delete(sessionId);
     if (!cwd || !startSha) return;
     try {
-      const diff = readEndDiff(cwd, startSha);
+      const diff = await readEndDiff(cwd, startSha);
       if (diff) this.wsClient.send({ type: 'agent:session:facts', sessionId, diff });
     } catch (err) {
       log.debug({ sessionId, err }, 'End facts failed');
@@ -710,7 +710,7 @@ export class Daemon {
       for (const [id, cwd] of this.bgFactsSeen) {
         if (bgIds.has(id)) continue;
         this.bgFactsSeen.delete(id);
-        this.reportEndFacts(id, cwd);
+        void this.reportEndFacts(id, cwd);
       }
       for (const x of sessions) {
         if (this.bgFactsSeen.has(x.sessionId) || !x.cwd) continue;

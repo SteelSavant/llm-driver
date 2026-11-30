@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readStartFacts, readEndDiff } from '../session-facts.js';
@@ -39,15 +39,15 @@ describe('session facts (real git)', () => {
 
   it('returns nulls outside a repo', async () => {
     expect(await readStartFacts(outside)).toEqual({ branch: null, headSha: null });
-    expect(readEndDiff(outside, firstSha)).toBeNull();
+    expect(await readEndDiff(outside, firstSha)).toBeNull();
   });
 
-  it('returns null diff without a start sha', () => {
-    expect(readEndDiff(repo, null)).toBeNull();
-    expect(readEndDiff(repo, undefined)).toBeNull();
+  it('returns null diff without a start sha', async () => {
+    expect(await readEndDiff(repo, null)).toBeNull();
+    expect(await readEndDiff(repo, undefined)).toBeNull();
   });
 
-  it('counts committed and uncommitted changes since the start sha, binary included', () => {
+  it('counts committed and uncommitted changes since the start sha, binary included', async () => {
     writeFileSync(path.join(repo, 'a.txt'), 'one\nTWO\nthree\n'); // +2 -1
     git('commit', '-qam', 'second');
     writeFileSync(path.join(repo, 'b.txt'), 'new\n');
@@ -55,8 +55,17 @@ describe('session facts (real git)', () => {
     git('commit', '-qm', 'third'); // +1 -0, new file
     writeFileSync(path.join(repo, 'a.txt'), 'one\nTWO\nthree\nfour\n'); // uncommitted +1
     writeFileSync(path.join(repo, 'bin.dat'), Buffer.from([9, 9, 9, 9, 9])); // binary change
-    expect(readEndDiff(repo, firstSha)).toEqual({ filesChanged: 3, insertions: 4, deletions: 1 });
+    expect(await readEndDiff(repo, firstSha)).toEqual({ filesChanged: 3, insertions: 4, deletions: 1 });
+    const sub = path.join(repo, 'pkg', 'inner');
+    mkdirSync(sub, { recursive: true });
+    expect(await readEndDiff(sub, firstSha)).toEqual({ filesChanged: 3, insertions: 4, deletions: 1 });
     git('checkout', '-q', '--', '.');
+  });
+
+  it('works when cwd is a subdirectory of the repo', async () => {
+    const sub = path.join(repo, 'pkg', 'inner');
+    mkdirSync(sub, { recursive: true });
+    expect(await readStartFacts(sub)).toEqual({ branch: 'main', headSha: git('rev-parse', 'HEAD') });
   });
 
   it('detached HEAD gives null branch and a sha', async () => {
