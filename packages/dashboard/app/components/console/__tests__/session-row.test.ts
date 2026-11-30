@@ -60,4 +60,52 @@ describe('SessionRow', () => {
     expect(wrapper.emitted('open')).toEqual([['abcdef1234567890']]);
     expect(wrapper.emitted('replay')).toEqual([['abcdef1234567890']]);
   });
+
+  it('shows the branch instead of the directory', () => {
+    const wrapper = mount(SessionRow, {
+      props: { session: make({ branch: 'feat/x' }), machineName: 'Studio', now: 1010 },
+    });
+
+    expect(wrapper.find('.session-row__where').text()).toBe('Studio / feat/x');
+  });
+
+  it('shows a short sha when detached', () => {
+    const wrapper = mount(SessionRow, {
+      props: { session: make({ head_sha: 'abcdef1234567' }), machineName: 'Studio', now: 1010 },
+    });
+
+    expect(wrapper.find('.session-row__where').text()).toBe('Studio / detached abcdef1');
+  });
+
+  it('falls back to the directory without git info', () => {
+    const wrapper = mount(SessionRow, {
+      props: { session: make({}), machineName: 'Studio', now: 1010 },
+    });
+
+    expect(wrapper.find('.session-row__where').text()).toBe('Studio / /srv/app');
+  });
+
+  it('shows diff counts for finished sessions with both counts only', () => {
+    const done = mount(SessionRow, {
+      props: {
+        session: make({ status: 'completed', ended_at: 1030, diff_insertions: 12, diff_deletions: 3 }),
+        now: 1030,
+      },
+    });
+    const running = mount(SessionRow, {
+      props: { session: make({ diff_insertions: 12, diff_deletions: 3 }), now: 1010 },
+    });
+    const partial = mount(SessionRow, {
+      props: { session: make({ status: 'completed', ended_at: 1030, diff_insertions: 12 }), now: 1030 },
+    });
+    const absent = mount(SessionRow, {
+      props: { session: make({ status: 'completed', ended_at: 1030 }), now: 1030 },
+    });
+
+    expect(done.find('.session-row__diff-add').text()).toBe('+12');
+    expect(done.find('.session-row__diff-del').text()).toBe('\u22123');
+    expect(running.find('.session-row__diff-add').exists()).toBe(false);
+    expect(partial.find('.session-row__diff-add').exists()).toBe(false);
+    expect(absent.find('.session-row__diff-add').exists()).toBe(false);
+  });
 });

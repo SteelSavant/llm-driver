@@ -50,9 +50,22 @@ const title = computed<string>(
   () => props.session.display_name ?? (props.session.prompt || props.session.id.slice(0, 8)),
 );
 
-const where = computed<string>(() =>
-  [props.machineName ?? props.session.machine_id, props.session.cwd].filter(Boolean).join(' / '),
-);
+const where = computed<string>(() => {
+  const s = props.session;
+  const place = s.branch
+    ? s.branch
+    : s.head_sha
+      ? `detached ${s.head_sha.slice(0, 7)}`
+      : s.cwd;
+  return [props.machineName ?? s.machine_id, place].filter(Boolean).join(' / ');
+});
+
+const diff = computed<{ add: number; del: number } | null>(() => {
+  const s = props.session;
+  if (s.status === 'running' || s.status === 'queued') return null;
+  if (s.diff_insertions == null || s.diff_deletions == null) return null;
+  return { add: s.diff_insertions, del: s.diff_deletions };
+});
 
 const elapsed = computed<string>(() => {
   const s = props.session;
@@ -69,7 +82,9 @@ const elapsed = computed<string>(() => {
       @click.prevent="emit('open', session.id)"
     >
       <span class="session-row__title">{{ title }}</span>
-      <span class="session-row__where">{{ where }}</span>
+      <span class="session-row__where">{{ where }}<template v-if="diff">
+        <span class="session-row__diff-add"> +{{ diff.add }}</span>
+        <span class="session-row__diff-del"> −{{ diff.del }}</span></template></span>
       <span class="session-row__meta">
         <StatusWord :label="state.label" :tone="state.tone" />
         <span v-if="elapsed" class="session-row__elapsed">{{ elapsed }}</span>
@@ -113,6 +128,12 @@ const elapsed = computed<string>(() => {
 .session-row__where {
   font-size: 12px;
   opacity: 0.7;
+}
+.session-row__diff-add {
+  color: rgb(var(--v-theme-diff-add));
+}
+.session-row__diff-del {
+  color: rgb(var(--v-theme-diff-del));
 }
 .session-row__meta {
   display: flex;

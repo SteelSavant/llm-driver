@@ -157,10 +157,12 @@ const readoutItems = computed<ReadoutItem[]>(() => {
   const tone: StatusTone | undefined =
     s.status === 'failed' ? 'fault' : s.status === 'running' ? 'accent' : undefined;
   const start = s.started_at ?? s.created_at;
+  const branch = s.branch ?? (s.head_sha ? `detached ${s.head_sha.slice(0, 7)}` : undefined);
   return [
     { label: 'State', value: sentenceCase(state), tone },
     { label: 'Elapsed', value: formatElapsed(start, s.ended_at, nowSec.value) },
     { label: 'Machine', value: s.machine_id },
+    ...(branch ? [{ label: 'Branch', value: branch }] : []),
   ];
 });
 
