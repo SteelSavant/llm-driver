@@ -106,13 +106,27 @@ function onWritten(length: number): void {
   ackTimer = setTimeout(flushAck, ACK_IDLE_MS);
 }
 
-// Re-send the size once the socket (re)connects and re-subscribes.
+// Tell the hub whether this view is read-only so it drops input/resize from us.
+function sendViewerMode(): void {
+  ws.send({
+    type: 'session:viewer-mode',
+    sessionId: props.sessionId,
+    readonly: props.readonly === true,
+  });
+}
+
+watch(() => props.readonly, sendViewerMode);
+
+// Re-send viewer mode and size once the socket (re)connects and re-subscribes.
 watch(
   () => ws.state.value,
   (s) => {
     if (s !== 'connected') return;
     const size = currentSize();
-    if (size) setTimeout(() => sendResize(size.cols, size.rows), 0);
+    setTimeout(() => {
+      sendViewerMode();
+      if (size) sendResize(size.cols, size.rows);
+    }, 0);
   },
 );
 
@@ -121,6 +135,7 @@ let unsubscribeOutput: (() => void) | null = null;
 onMounted(() => {
   // Subscribe to session output
   ws.subscribe('session', props.sessionId);
+  sendViewerMode();
   const size = currentSize();
   if (size) sendResize(size.cols, size.rows);
 
@@ -152,6 +167,7 @@ watch(
     clear();
     ackPending = 0;
     ws.subscribe('session', newId);
+    sendViewerMode();
     const size = currentSize();
     if (size)
       ws.send({ type: 'session:resize', sessionId: newId, cols: size.cols, rows: size.rows });
