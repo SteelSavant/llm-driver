@@ -58,3 +58,11 @@ Ruling: accept with main-thread fix; terminal v-window item made lazy (eager mou
 Ruling: sequential (parallel refused: worktree.baseRef=fresh); T-021 added mid-build for dashboard-vs-dashboard sizing; final sweep green: tsc x4, vitest shared 198 / agent 325 / hub 704 / dashboard 113, wrapper test, eslint 0 errors; manual checks in spec §Verification still outstanding
 ## 2026-11-30T04:52:11Z check FAIL check-report.md
 Ruling: defer; reject critic not spawned because confirmed findings already fail the check; T-022..T-024 added from check (survey backend/patterns/security/frontend)
+## 2026-11-30T04:55:20Z build T-022 start (attempt 1)
+## 2026-11-30T04:56:05Z verify T-022 ok=true
+## 2026-11-30T04:56:05Z build T-023 start (attempt 1)
+## 2026-11-30T04:57:35Z verify T-023 ok=true
+Ruling: accept; tests cover the extracted resolveAttachState helper, not Daemon.handleBgAttach end to end, and the hub reported-mode path has no new test (tsc + existing suites only); the 202 attaching path still records the requested mode (T-023, round 1)
+## 2026-11-30T04:57:35Z build T-024 start (attempt 1)
+## 2026-11-30T04:58:24Z verify T-024 ok=true
+## 2026-11-30T04:58:24Z build complete 24/24 done
