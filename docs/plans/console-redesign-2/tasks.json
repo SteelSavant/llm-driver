@@ -1,0 +1,697 @@
+{
+  "$schema": "blitz-tasks/1.0",
+  "plan": "console-redesign-2",
+  "updated": "2026-11-30T06:00:40Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Session records carry branch, diff stats, outcome, PR link and reviewed time; agent:session:facts message",
+      "role": "backend",
+      "files": [
+        "packages/shared/src/types.ts",
+        "packages/shared/src/protocol.ts",
+        "packages/shared/src/__tests__/session-facts.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared exec vitest run src/__tests__/session-facts.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"'agent:session:facts'\" packages/shared/src/protocol.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'reviewed_at' packages/shared/src/types.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/shared type-check",
+          "timeout": 180
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 rows Session branch/Diff stats/Outcome/PR link/Reviewed. sessionRecordSchema optional: branch, head_sha, diff_files, diff_insertions, diff_deletions, outcome_summary, pr_url, reviewed_at. agentSessionFactsSchema {type:'agent:session:facts', sessionId, branch?, headSha?, diff?{filesChanged,insertions,deletions}} in the agent->hub union"
+    },
+    {
+      "id": "T-002",
+      "title": "Sessions table stores facts and reviewed time; DAL reads and writes them",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/migrations/022_session_facts.sql",
+        "packages/hub/src/dal.ts",
+        "packages/hub/src/__tests__/session-facts-dal.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/session-facts-dal.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'reviewed_at' packages/hub/src/migrations/022_session_facts.sql",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'updateSessionFacts' packages/hub/src/dal.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "migration adds columns; dal.updateSessionFacts(id, facts), dal.markSessionReviewed(id, ts), dal.listFinishedUnreviewed(sinceTs); prepared statements only"
+    },
+    {
+      "id": "T-003",
+      "title": "Agent reports branch and HEAD at session start and diff stats at session end",
+      "role": "backend",
+      "files": [
+        "packages/agent/src/session-facts.ts",
+        "packages/agent/src/daemon.ts",
+        "packages/agent/src/__tests__/session-facts.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/agent exec vitest run src/__tests__/session-facts.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"'agent:session:facts'\" packages/agent/src/daemon.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'getDiffSummary' packages/agent/src/session-facts.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/agent type-check",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 'getDiffSummary has no caller'. git rev-parse --abbrev-ref HEAD / HEAD sha via execFile in cwd (null outside a repo); end: getDiffSummary(cwd, startSha). Send agent:session:facts for hub sessions (daemon.ts ~172/196) and agent-view sessions where cwd is known. Test with a real temp git repo"
+    },
+    {
+      "id": "T-004",
+      "title": "Hub stores reported facts, keeps the Stop hook's last message as the outcome, and joins the job PR link",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/ws/agent-handler.ts",
+        "packages/hub/src/routes/hooks.ts",
+        "packages/hub/src/__tests__/session-facts-ingest.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/session-facts-ingest.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"'agent:session:facts'\" packages/hub/src/ws/agent-handler.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'outcome_summary|updateSessionOutcome|outcome' packages/hub/src/routes/hooks.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §7 outcome from Stop hook last_assistant_message (hooks.ts:83). pr_url from jobs.pr_url where the session belongs to a job; null otherwise"
+    },
+    {
+      "id": "T-005",
+      "title": "Review API: mark reviewed, digest since a time, and session events with replay offsets",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/review.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/review-routes.test.ts"
+      ],
+      "depends_on": [
+        "T-002"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/review-routes.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"'/api/sessions/:id/reviewed'\" packages/hub/src/routes/review.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"'/api/sessions/:id/events'\" packages/hub/src/routes/review.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'reviewRoutes' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 'Replay event markers: dal.listSessionEvents has no route; recording time is relative, events are epoch seconds'. POST /api/sessions/:id/reviewed (201/404), GET /api/review?since=<epoch s> (finished, unreviewed, facts included), GET /api/sessions/:id/events -> [{...event, offset_ms}] from sessions.started_at. Zod-validate params/query"
+    },
+    {
+      "id": "T-006",
+      "title": "Activity API returns 60-minute per-session state lanes, optionally per machine",
+      "role": "backend",
+      "files": [
+        "packages/hub/src/routes/activity.ts",
+        "packages/hub/src/server.ts",
+        "packages/hub/src/__tests__/activity-lanes.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub exec vitest run src/__tests__/activity-lanes.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"'/api/activity/lanes'\" packages/hub/src/routes/activity.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'activityRoutes' packages/hub/src/server.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/hub type-check",
+          "timeout": 240
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 '60-minute lanes: derive from sessions and attention history'. GET /api/activity/lanes?minutes=60&machineId= -> [{sessionId, machineId, label, segments:[{from,to,state: running|waiting|done|failed}]}]; waiting spans from attention_items created_at..resolved_at; minutes capped 5..240"
+    },
+    {
+      "id": "T-007",
+      "title": "Review store loads the digest since the last visit and marks sessions reviewed",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/review.ts",
+        "packages/dashboard/app/stores/__tests__/review.test.ts"
+      ],
+      "depends_on": [
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/review.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"defineStore\\('review'\" packages/dashboard/app/stores/review.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "defineStore('review'); since persisted in localStorage (chq.review.since); loading/error state; markReviewed optimistic with rollback"
+    },
+    {
+      "id": "T-008",
+      "title": "Replay loads event markers and steps to the previous and next event",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useReplay.ts",
+        "packages/dashboard/app/composables/__tests__/useReplay.test.ts"
+      ],
+      "depends_on": [
+        "T-005"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/composables/__tests__/useReplay.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'nextEvent' packages/dashboard/app/composables/useReplay.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'prevEvent' packages/dashboard/app/composables/useReplay.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §7 asciinema marker model (seek marker next). useReplay gains markers (offset_ms, kind, label), nextEvent(), prevEvent() seeking to marker offsets"
+    },
+    {
+      "id": "T-009",
+      "title": "Facts panel and activity lanes console components",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/FactsPanel.vue",
+        "packages/dashboard/app/components/console/Lanes.vue",
+        "packages/dashboard/app/components/console/__tests__/facts-lanes.test.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/facts-lanes.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "! grep -nE '<v-|mdi-|border-radius|box-shadow|#[0-9A-Fa-f]{6}' packages/dashboard/app/components/console/FactsPanel.vue packages/dashboard/app/components/console/Lanes.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "console parts rules: plain HTML + scoped CSS on theme vars, no Vuetify/mdi/radius/shadow, colours from tokens. FactsPanel: branch, +ins/-del/files, outcome, PR link; each missing fact shows a dash, never a fake value. Lanes: rows of segments over a time window with a now marker, state as colour + text for a11y"
+    },
+    {
+      "id": "T-010",
+      "title": "Phone Review: unreviewed finished sessions since the last visit, each with its facts and a reviewed action",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/review/index.vue",
+        "packages/dashboard/app/layouts/default.vue"
+      ],
+      "depends_on": [
+        "T-007",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'ConsoleFactsPanel' packages/dashboard/app/pages/review/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE \"to: '/review'\" packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '<v-chip|<v-dialog|mdi-|TODO' packages/dashboard/app/pages/review/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "loading/empty/error with retry; ConsoleRowList + ConsoleFactsPanel; tap row opens replay; 'Mark reviewed' 44px target; nav entry 'Review' in both nav lists"
+    },
+    {
+      "id": "T-011",
+      "title": "Wide Review and replay: marker overlay, previous/next event, facts and outcome beside the player, reviewed toggle",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/sessions/[id]/replay.vue",
+        "packages/dashboard/app/components/console/ReplayMarkers.vue",
+        "packages/dashboard/app/components/console/__tests__/replay-markers.test.ts"
+      ],
+      "depends_on": [
+        "T-007",
+        "T-008",
+        "T-009"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/replay-markers.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'ConsoleReplayMarkers' 'packages/dashboard/app/pages/sessions/[id]/replay.vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'nextEvent' 'packages/dashboard/app/pages/sessions/[id]/replay.vue'",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §7 'VSlider ticks exist but coloured per-kind markers need a custom overlay'. ReplayMarkers renders positioned markers on the scrub bar, click seeks; page shows FactsPanel + outcome + Mark reviewed"
+    },
+    {
+      "id": "T-012",
+      "title": "Session rows and the live readout show the branch instead of only the directory",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/SessionRow.vue",
+        "packages/dashboard/app/components/console/__tests__/session-row.test.ts",
+        "packages/dashboard/app/pages/sessions/[id].vue"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/session-row.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'branch' packages/dashboard/app/components/console/SessionRow.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "plan 1 assumption 'rows show machine and directory where the mockups show a branch' is lifted; fall back to directory when branch is absent"
+    },
+    {
+      "id": "T-013",
+      "title": "Activity store loads lanes for the deck and for one machine and refreshes them",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/activity.ts",
+        "packages/dashboard/app/stores/__tests__/activity.test.ts"
+      ],
+      "depends_on": [
+        "T-006"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/activity.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"defineStore\\('activity'\" packages/dashboard/app/stores/activity.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "defineStore('activity'); fetchLanes(minutes, machineId?); refresh on session/attention WS updates via existing composable hooks, interval cleared in $dispose"
+    },
+    {
+      "id": "T-014",
+      "title": "Desktop shell: text rail replaces the icon drawer and a status strip shows waiting, running and machines",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/layouts/default.vue",
+        "packages/dashboard/app/components/console/StatusStrip.vue",
+        "packages/dashboard/app/components/console/__tests__/status-strip.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/status-strip.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'ConsoleStatusStrip' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE 'v-navigation-drawer' packages/dashboard/app/layouts/default.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 8, docs/_research/2026-11-28_console-redesign-implementation.md §5 Wide Deck 'status strip; text rail'. v-navigation-drawer is removed entirely: mdAndUp gets a plain-HTML text rail; phones keep the bottom nav and reach the remaining pages through a plain-HTML 'More' sheet (44px rows, Esc/scrim closes, focus returns to the trigger). No mdi icons. StatusStrip reads attention/sessions/machines stores"
+    },
+    {
+      "id": "T-015",
+      "title": "Deck: at desktop width the overview shows lanes, readouts and a triage panel for the focused inbox item",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/index.vue",
+        "packages/dashboard/app/components/console/TriagePanel.vue",
+        "packages/dashboard/app/components/console/__tests__/triage-panel.test.ts"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-013",
+        "T-014"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/triage-panel.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'ConsoleLanes' packages/dashboard/app/pages/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'ConsoleTriagePanel' packages/dashboard/app/pages/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "TriagePanel reuses the attention store focus/up-next model and InboxFocusCard decisions; phone width keeps a simple overview; loading/empty/error states"
+    },
+    {
+      "id": "T-016",
+      "title": "Keyboard shortcuts are off by default and never fire while the terminal or an input has focus",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/composables/useShortcuts.ts",
+        "packages/dashboard/app/composables/__tests__/useShortcuts.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/composables/__tests__/useShortcuts.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'xterm' packages/dashboard/app/composables/useShortcuts.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §8 WCAG 2.1.4 and 'A and D must be suppressed while the terminal or an input has focus'. enabled flag in localStorage (chq.shortcuts) default false; ignore events from input/textarea/select/contenteditable/.xterm; ignore with modifiers except the command bar chord"
+    },
+    {
+      "id": "T-017",
+      "title": "Command bar and triage keys: open with Ctrl+K, approve/deny/next/previous with A/D/J/K, toggle in the status strip",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/components/console/CommandBar.vue",
+        "packages/dashboard/app/components/console/__tests__/command-bar.test.ts",
+        "packages/dashboard/app/components/console/TriagePanel.vue"
+      ],
+      "depends_on": [
+        "T-015",
+        "T-016"
+      ],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/command-bar.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE 'useShortcuts' packages/dashboard/app/components/console/TriagePanel.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "CommandBar: filter pages and sessions, Enter navigates, Esc closes; mounted from TriagePanel/Deck; A/D act only on the focused approval (deny never on one key without the focused item); shortcuts toggle visible text 'Keys: on/off'"
+    },
+    {
+      "id": "T-018",
+      "title": "Machines store exposes load and used/free slots per machine; slot squares component",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/stores/machines.ts",
+        "packages/dashboard/app/components/console/SlotSquares.vue",
+        "packages/dashboard/app/components/console/__tests__/slot-squares.test.ts"
+      ],
+      "depends_on": [],
+      "verify": [
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/slot-squares.test.ts --reporter=dot",
+          "timeout": 300
+        },
+        {
+          "cmd": "grep -qE \"kind !== 'terminal'\" packages/dashboard/app/stores/machines.ts",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §6 'Machine cpu, memory, heartbeat, slots: exists'. used = running sessions with kind != 'terminal' (matches terminal-passthrough T-022); cpu/mem from the latest health point"
+    },
+    {
+      "id": "T-019",
+      "title": "Phone Machines: each machine shows slots, load, lanes, its sessions and an offline hint",
+      "role": "frontend",
+      "files": [
+        "packages/dashboard/app/pages/machines/index.vue",
+        "packages/dashboard/app/components/machine/MachineCard.vue"
+      ],
+      "depends_on": [
+        "T-009",
+        "T-013",
+        "T-018"
+      ],
+      "verify": [
+        {
+          "cmd": "grep -qE 'ConsoleSlotSquares' packages/dashboard/app/components/machine/MachineCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "grep -qE 'ConsoleLanes' packages/dashboard/app/components/machine/MachineCard.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "! grep -nE '<v-chip|mdi-|TODO' packages/dashboard/app/components/machine/MachineCard.vue packages/dashboard/app/pages/machines/index.vue",
+          "timeout": 10
+        },
+        {
+          "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+          "timeout": 300
+        }
+      ],
+      "passes": false,
+      "status": "open",
+      "blocked_reason": null,
+      "attempts": 0,
+      "last_verify": null,
+      "origin": "plan",
+      "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §5 Phone Machines 'slot squares; activity lanes; session rows per machine; offline hint'. offline hint names last seen time and the install-agent command; loading/empty/error"
+    }
+  ]
+}
