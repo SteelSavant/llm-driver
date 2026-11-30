@@ -92,7 +92,7 @@ export function getStatus(repoPath: string): GitStatus {
 export function getDiffSummary(repoPath: string, base?: string): { filesChanged: number; insertions: number; deletions: number } {
   try {
     const ref = base ?? 'HEAD~1';
-    const output = (execFileSync('git', ['diff', '--stat', '--numstat', ref], { ...execOpts, cwd: repoPath }) as string).trim();
+    const output = (execFileSync('git', ['diff', '--numstat', ref], { ...execOpts, cwd: repoPath }) as string).trim();
     const lines = output.split('\n').filter((l) => l.trim());
     let insertions = 0;
     let deletions = 0;

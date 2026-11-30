@@ -31,6 +31,7 @@ import { planTmuxAttach, fitOwnClient, checkPaneRoot, readTmuxPanePath, PaneRoot
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
+import { readStartFacts, readEndDiff } from './session-facts.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
 import { writeHooksConfig } from './hooks-config.js';
@@ -99,6 +100,10 @@ export class Daemon {
   private readonly wsClient: WsClient;
   private readonly recorders = new Map<string, Recorder>();
   private readonly sessionMeta = new Map<string, { prompt: string; cwd: string }>();
+  /** HEAD sha at session start, keyed by session id (hub-launched and agent-view), for the end-of-session diff. */
+  private readonly startShas = new Map<string, string>();
+  /** cwd of agent-view sessions already reported, keyed by session id. */
+  private readonly bgFactsSeen = new Map<string, string>();
   private readonly containerMeta = new Map<string, ContainerMeta>();
   private readonly attachPool: AttachPool;
   private readonly bgReplier: BgReplier;
@@ -176,6 +181,7 @@ export class Daemon {
         cwd: meta?.cwd ?? '',
         pid: session.pid ?? 0,
       });
+      if (meta?.cwd) void this.reportStartFacts(sessionId, meta.cwd);
     });
 
     this.pool.on('session:output', (sessionId: string, chunks: OutputChunk[]) => {
@@ -198,6 +204,7 @@ export class Daemon {
         exitCode,
         claudeSessionId: session?.claudeSessionId ?? null,
       });
+      this.reportEndFacts(sessionId, this.sessionMeta.get(sessionId)?.cwd);
 
       // Finalize recorder
       const recorder = this.recorders.get(sessionId);
@@ -645,6 +652,30 @@ export class Daemon {
     return this.config.exposeDefaultTmuxSocket ? TMUX_SOCKETS : ['chq'];
   }
 
+  /** Fire-and-forget: send branch + HEAD and remember the start sha. Never throws. */
+  private async reportStartFacts(sessionId: string, cwd: string): Promise<void> {
+    try {
+      const { branch, headSha } = await readStartFacts(cwd);
+      if (headSha) this.startShas.set(sessionId, headSha);
+      this.wsClient.send({ type: 'agent:session:facts', sessionId, branch, headSha });
+    } catch (err) {
+      log.debug({ sessionId, err }, 'Start facts failed');
+    }
+  }
+
+  /** Send the diff against the remembered start sha, then forget it. Never throws. */
+  private reportEndFacts(sessionId: string, cwd: string | undefined): void {
+    const startSha = this.startShas.get(sessionId);
+    this.startShas.delete(sessionId);
+    if (!cwd || !startSha) return;
+    try {
+      const diff = readEndDiff(cwd, startSha);
+      if (diff) this.wsClient.send({ type: 'agent:session:facts', sessionId, diff });
+    } catch (err) {
+      log.debug({ sessionId, err }, 'End facts failed');
+    }
+  }
+
   private async syncBgSessions(): Promise<void> {
     if (this.bgSyncInFlight) return;
     this.bgSyncInFlight = true;
@@ -675,6 +706,17 @@ export class Daemon {
         waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
         };
       });
+      const bgIds = new Set(sessions.map((x) => x.sessionId));
+      for (const [id, cwd] of this.bgFactsSeen) {
+        if (bgIds.has(id)) continue;
+        this.bgFactsSeen.delete(id);
+        this.reportEndFacts(id, cwd);
+      }
+      for (const x of sessions) {
+        if (this.bgFactsSeen.has(x.sessionId) || !x.cwd) continue;
+        this.bgFactsSeen.set(x.sessionId, x.cwd);
+        void this.reportStartFacts(x.sessionId, x.cwd);
+      }
       const root = this.config.defaultCwd;
       const seen = new Set<string>();
       for (const pane of panes) {
