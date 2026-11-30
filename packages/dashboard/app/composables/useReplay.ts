@@ -5,6 +5,22 @@ interface ReplayChunk {
   data: string;
 }
 
+export interface ReplayMarker {
+  id: string;
+  offsetMs: number;
+  kind: string;
+  label: string;
+  toolName?: string;
+}
+
+interface SessionEventDto {
+  id: string;
+  event_type: string;
+  offset_ms: number;
+  label: string;
+  tool_name?: string | null;
+}
+
 export function useReplay() {
   const chunks = ref<ReplayChunk[]>([]);
   const loading = ref(false);
@@ -13,7 +29,10 @@ export function useReplay() {
   const currentTime = ref(0);
   const speed = ref(1);
   const duration = ref(0);
+  const markers = ref<ReplayMarker[]>([]);
+  const markersError = ref<string | null>(null);
 
+  let rawMarkers: ReplayMarker[] = [];
   let playTimer: ReturnType<typeof setTimeout> | null = null;
   let chunkIndex = 0;
   let writeCallback: ((data: string) => void) | null = null;
@@ -33,11 +52,61 @@ export function useReplay() {
 
       if (chunks.value.length > 0) {
         duration.value = chunks.value[chunks.value.length - 1]!.ts;
+        applyMarkers();
       }
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Failed to load recording';
     } finally {
       loading.value = false;
+    }
+  }
+
+  // Offsets are clamped to [0, duration] once the duration is known.
+  function applyMarkers(): void {
+    const max = duration.value;
+    markers.value = rawMarkers.map((m) => {
+      const lower = Math.max(0, m.offsetMs);
+      return { ...m, offsetMs: max > 0 ? Math.min(lower, max) : lower };
+    });
+  }
+
+  async function loadMarkers(sessionId: string): Promise<void> {
+    markersError.value = null;
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/events`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = (await res.json()) as unknown;
+      if (!Array.isArray(body)) throw new Error('Unexpected events response');
+      rawMarkers = (body as SessionEventDto[])
+        .filter((e) => Number.isFinite(e.offset_ms))
+        .map((e) => ({
+          id: e.id,
+          offsetMs: e.offset_ms,
+          kind: e.event_type,
+          label: e.label,
+          ...(e.tool_name ? { toolName: e.tool_name } : {}),
+        }))
+        .sort((a, b) => a.offsetMs - b.offsetMs);
+      applyMarkers();
+    } catch (e) {
+      rawMarkers = [];
+      markers.value = [];
+      markersError.value = e instanceof Error ? e.message : 'Failed to load markers';
+    }
+  }
+
+  function nextEvent(): void {
+    const target = markers.value.find((m) => m.offsetMs > currentTime.value + 1);
+    if (target) seek(target.offsetMs);
+  }
+
+  function prevEvent(): void {
+    for (let i = markers.value.length - 1; i >= 0; i--) {
+      const m = markers.value[i]!;
+      if (m.offsetMs < currentTime.value - 500) {
+        seek(m.offsetMs);
+        return;
+      }
     }
   }
 
@@ -127,6 +196,16 @@ export function useReplay() {
 
   const progress = computed(() => (duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0));
 
+  // Index of the last marker at or before the playhead, -1 before the first.
+  const currentMarkerIndex = computed(() => {
+    let idx = -1;
+    for (let i = 0; i < markers.value.length; i++) {
+      if (markers.value[i]!.offsetMs <= currentTime.value + 1) idx = i;
+      else break;
+    }
+    return idx;
+  });
+
   // ME-18: dispose the replay engine when the owning component unmounts so
   // the setTimeout chain does not outlive the component.
   onUnmounted(() => dispose());
@@ -140,7 +219,13 @@ export function useReplay() {
     speed,
     duration,
     progress,
+    markers,
+    markersError,
+    currentMarkerIndex,
     loadRecording,
+    loadMarkers,
+    nextEvent,
+    prevEvent,
     setWriteCallback,
     play,
     pause,
