@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useDisplay } from 'vuetify';
+import { useActivityStore } from '../stores/activity';
+import ConsoleLanes from '../components/console/Lanes.vue';
+import ConsoleReadout, { type ReadoutItem } from '../components/console/Readout.vue';
+import ConsoleTriagePanel from '../components/console/TriagePanel.vue';
 import { useSessionsStore } from '../stores/sessions';
 import { useMachinesStore } from '../stores/machines';
 import MachineCard from '../components/machine/MachineCard.vue';
@@ -11,11 +16,46 @@ definePageMeta({ layout: 'default' });
 const router = useRouter();
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
+const activityStore = useActivityStore();
+const { mdAndUp } = useDisplay();
 const showNewSession = ref(false);
+const now = ref(Math.floor(Date.now() / 1000));
+let tick: ReturnType<typeof setInterval> | null = null;
 
 onMounted(() => {
   sessionsStore.fetchSessions();
   machinesStore.fetchMachines();
+  void activityStore.fetchLanes({ minutes: 60 });
+  activityStore.startAutoRefresh();
+  tick = setInterval(() => {
+    now.value = Math.floor(Date.now() / 1000);
+  }, 30_000);
+});
+
+onUnmounted(() => {
+  activityStore.stopAutoRefresh();
+  if (tick) clearInterval(tick);
+});
+
+const lanes = computed(() => activityStore.lanesFor('all'));
+
+const readout = computed<ReadoutItem[]>(() => {
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const startSec = Math.floor(dayStart.getTime() / 1000);
+  const finishedToday = sessionsStore.finishedSessions.filter(
+    (s) => (s.ended_at ?? s.last_activity_at ?? s.created_at) >= startSec,
+  ).length;
+  const waiting = sessionsStore.waitingSessions.length;
+  return [
+    { label: 'Running', value: String(sessionsStore.runningSessions.length), tone: 'accent' },
+    { label: 'Waiting', value: String(waiting), tone: waiting > 0 ? 'amber' : undefined },
+    { label: 'Finished today', value: String(finishedToday) },
+    {
+      label: 'Machines online',
+      value: `${machinesStore.onlineMachines.length}/${machinesStore.machines.length}`,
+    },
+  ];
 });
 
 function goToMachine(id: string): void {
@@ -47,6 +87,39 @@ const statusColor: Record<string, string> = {
       </v-btn>
     </div>
 
+    <div v-if="mdAndUp" class="deck">
+      <div class="deck__main">
+        <ConsoleReadout :items="readout" />
+        <section class="deck__section" aria-label="Activity, last 60 minutes">
+          <h2 class="deck__heading">Last 60 minutes</h2>
+          <p v-if="lanes.loading && lanes.lanes.length === 0" class="deck__state" role="status">
+            Loading...
+          </p>
+          <div v-else-if="lanes.error" class="deck__state" role="alert">
+            <p class="deck__error">Failed to load activity: {{ lanes.error }}</p>
+            <button type="button" class="deck__btn" @click="activityStore.fetchLanes({ minutes: 60 })">
+              Retry
+            </button>
+          </div>
+          <p v-else-if="lanes.lanes.length === 0" class="deck__state">
+            No session activity in the last hour.
+          </p>
+          <ConsoleLanes
+            v-else
+            :from="lanes.from"
+            :to="lanes.to"
+            :lanes="lanes.lanes"
+            :now="now"
+            @select="goToSession"
+          />
+        </section>
+      </div>
+      <aside class="deck__side">
+        <ConsoleTriagePanel @open-session="goToSession" @open-inbox="router.push('/inbox')" />
+      </aside>
+    </div>
+
+    <template v-else>
     <!-- Machines -->
     <h2 class="text-h6 mb-3">Machines</h2>
     <v-skeleton-loader v-if="machinesStore.loading" type="card" />
@@ -107,6 +180,51 @@ const statusColor: Record<string, string> = {
       </template>
     </v-data-table>
 
+    </template>
+
     <NewSessionModal v-model="showNewSession" @created="onSessionCreated" />
   </div>
 </template>
+
+<style scoped>
+.deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+  align-items: start;
+}
+.deck__main,
+.deck__section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.deck__heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+.deck__state {
+  margin: 0;
+  padding: 32px 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  text-align: center;
+  opacity: 0.85;
+}
+.deck__error {
+  margin: 0 0 12px;
+  color: rgb(var(--v-theme-error));
+}
+.deck__btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(var(--v-border-color));
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+</style>
