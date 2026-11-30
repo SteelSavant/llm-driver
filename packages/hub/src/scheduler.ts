@@ -20,7 +20,7 @@ function getStmts(db: Database.Database): SchedulerStmts {
   const stmts: SchedulerStmts = {
     getOnlineMachines: db.prepare("SELECT * FROM machines WHERE status = 'online'"),
     countRunningSessions: db.prepare(
-      "SELECT COUNT(*) as c FROM sessions WHERE machine_id = ? AND status = 'running'",
+      "SELECT COUNT(*) as c FROM sessions WHERE machine_id = ? AND status = 'running' AND (kind IS NULL OR kind != 'terminal')",
     ),
     countQueueDepth: db.prepare('SELECT COUNT(*) as c FROM queue WHERE machine_id = ?'),
     getBudgetConfig: db.prepare("SELECT * FROM budget_config WHERE id = 'default'"),

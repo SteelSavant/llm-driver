@@ -81,7 +81,7 @@ export function snapshotMachines(db: Database.Database): MachineSnapshot[] {
     const active = (
       db
         .prepare(
-          "SELECT COUNT(*) AS c FROM sessions WHERE machine_id = ? AND status = 'running'",
+          "SELECT COUNT(*) AS c FROM sessions WHERE machine_id = ? AND status = 'running' AND (kind IS NULL OR kind != 'terminal')",
         )
         .get(machineId) as { c: number }
     ).c;
