@@ -11,6 +11,7 @@ import { createAuditLogger } from './audit-log.js';
 import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
 import { sessionRoutes } from './routes/sessions.js';
+import { reviewRoutes } from './routes/review.js';
 import { hookRoutes } from './routes/hooks.js';
 import { createAttentionEngine, createAttentionNotifier } from './attention/engine.js';
 import { createAttentionStore } from './attention/store.js';
@@ -334,6 +335,7 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   // REST routes
   await machineRoutes(app, dal);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
+  await reviewRoutes(app, dal);
   const attentionNotifications = new NotificationEngine(db, app.log);
   const attentionEngine = createAttentionEngine({
     store: createAttentionStore(db),
