@@ -58,6 +58,15 @@ export function createDAL(db: Database.Database) {
     WHERE id = ?
   `);
   const updateSessionOutcomeStmt = db.prepare('UPDATE sessions SET outcome_summary = ? WHERE id = ?');
+  const outcomeIdsByClaudeStmt = db.prepare('SELECT id FROM sessions WHERE id = ? OR claude_session_id = ?');
+  const jobPrUrlStmt = db.prepare(
+    'SELECT j.pr_url AS pr_url FROM sessions s JOIN jobs j ON j.id = s.job_id WHERE s.id = ?',
+  );
+  const withPrUrl = (row: Record<string, unknown>): SessionRecord => {
+    const rec = parseSessionRow(row);
+    const job = jobPrUrlStmt.get(rec.id) as { pr_url: string | null } | undefined;
+    return job?.pr_url ? { ...rec, pr_url: job.pr_url } : rec;
+  };
   const markSessionReviewedStmt = db.prepare('UPDATE sessions SET reviewed_at = ? WHERE id = ?');
   const listFinishedUnreviewedStmt = db.prepare(`
     SELECT * FROM sessions
@@ -347,6 +356,13 @@ export function createDAL(db: Database.Database) {
       updateSessionOutcomeStmt.run(summary, id);
     },
 
+    /** Write the outcome to the session with this id and to any session whose claude_session_id matches; returns the ids written. */
+    updateSessionOutcomeByClaudeId(claudeSessionId: string, summary: string): string[] {
+      const ids = (outcomeIdsByClaudeStmt.all(claudeSessionId, claudeSessionId) as { id: string }[]).map((r) => r.id);
+      for (const id of ids) updateSessionOutcomeStmt.run(summary, id);
+      return ids;
+    },
+
     /** Stamp reviewed_at; false when no such session. */
     markSessionReviewed(id: string, ts: number): boolean {
       return markSessionReviewedStmt.run(ts, id).changes > 0;
@@ -354,13 +370,13 @@ export function createDAL(db: Database.Database) {
 
     /** Finished (completed/failed/cancelled), unreviewed sessions ended at or after sinceTs, newest first. */
     listFinishedUnreviewed(sinceTs: number, limit = 100): SessionRecord[] {
-      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(parseSessionRow);
+      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(withPrUrl);
     },
 
     getSession(id: string): SessionRecord | undefined {
       const row = getSessionStmt.get(id) as Record<string, unknown> | undefined;
       if (!row) return undefined;
-      return parseSessionRow(row);
+      return withPrUrl(row);
     },
 
     listSessions(filters?: SessionFilters): SessionRecord[] {
@@ -395,7 +411,7 @@ export function createDAL(db: Database.Database) {
       }
 
       const rows = db.prepare(sql).all(...params) as Record<string, unknown>[];
-      return rows.map(parseSessionRow);
+      return rows.map(withPrUrl);
     },
 
     updateSession(

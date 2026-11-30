@@ -91,6 +91,9 @@ export class AgentHandler {
           case 'agent:session:output':
             this.handleSessionOutput(msg);
             break;
+          case 'agent:session:facts':
+            this.handleSessionFacts(machineId, msg);
+            break;
           case 'agent:session:ended':
             this.handleSessionEnded(msg);
             break;
@@ -311,6 +314,29 @@ export class AgentHandler {
     const session = this.dal.getSession(msg.sessionId);
     this.broadcastToDashboard({ type: 'session:updated', session });
     this.app.log.info({ sessionId: msg.sessionId, pid: msg.pid }, 'Session started');
+  }
+
+  private handleSessionFacts(
+    machineId: string | null,
+    msg: {
+      sessionId: string;
+      branch?: string | null | undefined;
+      headSha?: string | null | undefined;
+      diff?: { filesChanged: number; insertions: number; deletions: number } | null | undefined;
+    },
+  ): void {
+    const existing = this.dal.getSession(msg.sessionId);
+    if (!existing || !machineId || existing.machine_id !== machineId) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Ignoring session facts for unknown or foreign session');
+      return;
+    }
+    this.dal.updateSessionFacts(msg.sessionId, {
+      ...(msg.branch ? { branch: msg.branch } : {}),
+      ...(msg.headSha ? { headSha: msg.headSha } : {}),
+      ...(msg.diff ? { diff: msg.diff } : {}),
+    });
+    const session = this.dal.getSession(msg.sessionId);
+    this.broadcastToDashboard({ type: 'session:updated', session });
   }
 
   private handleSessionOutput(msg: { sessionId: string; chunks: Array<{ ts: number; data: string }> }): void {

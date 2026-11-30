@@ -29,6 +29,7 @@ function checkHookToken(req: { headers: Record<string, string | string[] | undef
   return false;
 }
 
+const OUTCOME_MAX_CHARS = 2000;
 const MACHINE_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 export async function hookRoutes(
@@ -75,12 +76,20 @@ export async function hookRoutes(
     if (event && attention) attention.apply({ sessionId: payload.session_id, event });
   };
 
+  /** Keep the Stop/StopFailure last message (trimmed, capped) as the session outcome. */
+  const saveOutcome = (claudeSessionId: string, message: string | undefined): void => {
+    const summary = (message ?? '').trim().slice(0, OUTCOME_MAX_CHARS);
+    if (!summary) return;
+    dal.updateSessionOutcomeByClaudeId(claudeSessionId, summary);
+  };
+
   app.post('/hooks/stop', async (req, reply) => {
     if (!checkHookToken(req, reply)) return;
     const payload = parseBody(stopHookSchema, req, reply);
     if (!payload) return;
 
     handle(req, payload, 'stop', { kind: 'stop', lastAssistantMessage: payload.last_assistant_message });
+    saveOutcome(payload.session_id, payload.last_assistant_message);
     app.log.info({ sessionId: payload.session_id }, 'Stop hook received');
 
     return { status: 'ok' };
@@ -96,6 +105,7 @@ export async function hookRoutes(
       error: payload.error,
       lastAssistantMessage: payload.last_assistant_message,
     });
+    saveOutcome(payload.session_id, payload.last_assistant_message);
     app.log.info({ sessionId: payload.session_id }, 'StopFailure hook received');
 
     return { status: 'ok' };
