@@ -56,3 +56,5 @@ Ruling: accept with main-thread fix; -p/--print/--help/--version anywhere in arg
 Ruling: accept with main-thread fix; terminal v-window item made lazy (eager mounted xterm inside display:none -> 0x0 cell measure); untested in a real browser (T-020, round 1)
 ## 2026-11-29T20:59:45Z build complete 21/21 done
 Ruling: sequential (parallel refused: worktree.baseRef=fresh); T-021 added mid-build for dashboard-vs-dashboard sizing; final sweep green: tsc x4, vitest shared 198 / agent 325 / hub 704 / dashboard 113, wrapper test, eslint 0 errors; manual checks in spec §Verification still outstanding
+## 2026-11-30T04:52:11Z check FAIL check-report.md
+Ruling: defer; reject critic not spawned because confirmed findings already fail the check; T-022..T-024 added from check (survey backend/patterns/security/frontend)
