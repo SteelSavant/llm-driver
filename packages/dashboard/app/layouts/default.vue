@@ -10,6 +10,7 @@ import { useAttentionStore } from '../stores/attention';
 import { useSessionsStore } from '../stores/sessions';
 import { useMachinesStore } from '../stores/machines';
 import { useApprovalsStore } from '../stores/approvals';
+import { useActivityStore } from '../stores/activity';
 
 const { mdAndUp } = useDisplay();
 const drawer = ref(mdAndUp.value);
@@ -79,12 +80,19 @@ const route = useRoute();
 
 const attention = useAttentionStore();
 // WS wiring lives here, not in the store.
-const offUpserted = ws.onMessage('attention:upserted', () => attention.handleUpserted());
+const activity = useActivityStore();
+const offUpserted = ws.onMessage('attention:upserted', () => {
+  attention.handleUpserted();
+  activity.refresh();
+});
 const offResolved = ws.onMessage('attention:resolved', (msg) => attention.handleResolved(msg.id));
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const approvalsStore = useApprovalsStore();
-const offSession = ws.onMessage('session:updated', (msg) => sessionsStore.handleWsMessage(msg));
+const offSession = ws.onMessage('session:updated', (msg) => {
+  sessionsStore.handleWsMessage(msg);
+  activity.refresh();
+});
 const offMachine = ws.onMessage('machine:updated', (msg) => machinesStore.handleWsMessage(msg));
 const offApprovalRequested = ws.onMessage('approval:requested', (msg) =>
   approvalsStore.handleRequested(msg.approval),
