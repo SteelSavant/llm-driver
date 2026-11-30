@@ -1,7 +1,7 @@
 {
   "$schema": "blitz-tasks/1.0",
   "plan": "console-redesign-2",
-  "updated": "2026-11-30T06:19:14Z",
+  "updated": "2026-11-30T06:26:58Z",
   "tasks": [
     {
       "id": "T-001",
@@ -473,11 +473,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "in_progress",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:26:05Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/stores/__tests__/review.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 733,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:25:58\n\u001b[2m   Duration \u001b[22m 290ms\u001b[2m (transform 30ms, setup 0ms, import 69ms, tests 10ms, environment 138ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:25:59Z"
+          },
+          {
+            "cmd": "grep -qE \"defineStore\\('review'\" packages/dashboard/app/stores/review.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:25:59Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6148,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-30T06:26:05Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "defineStore('review'); since persisted in localStorage (chq.review.since); loading/error state; markReviewed optimistic with rollback"
     },
@@ -510,11 +538,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:21:17Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/composables/__tests__/useReplay.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 709,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m5 passed\u001b[39m\u001b[22m\u001b[90m (5)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:21:10\n\u001b[2m   Duration \u001b[22m 287ms\u001b[2m (transform 36ms, setup 0ms, import 70ms, tests 7ms, environment 136ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:21:10Z"
+          },
+          {
+            "cmd": "grep -qE 'nextEvent' packages/dashboard/app/composables/useReplay.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:21:10Z"
+          },
+          {
+            "cmd": "grep -qE 'prevEvent' packages/dashboard/app/composables/useReplay.ts",
+            "exit": 0,
+            "duration_ms": 4,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:21:10Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6062,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-30T06:21:17Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §7 asciinema marker model (seek marker next). useReplay gains markers (offset_ms, kind, label), nextEvent(), prevEvent() seeking to marker offsets"
     },
@@ -544,11 +607,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:22:37Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/facts-lanes.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 788,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m12 passed\u001b[39m\u001b[22m\u001b[90m (12)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:22:30\n\u001b[2m   Duration \u001b[22m 367ms\u001b[2m (transform 89ms, setup 0ms, import 132ms, tests 32ms, environment 133ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:22:31Z"
+          },
+          {
+            "cmd": "! grep -nE '<v-|mdi-|border-radius|box-shadow|#[0-9A-Fa-f]{6}' packages/dashboard/app/components/console/FactsPanel.vue packages/dashboard/app/components/console/Lanes.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:22:31Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6113,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-30T06:22:37Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "console parts rules: plain HTML + scoped CSS on theme vars, no Vuetify/mdi/radius/shadow, colours from tokens. FactsPanel: branch, +ins/-del/files, outcome, PR link; each missing fact shows a dash, never a fake value. Lanes: rows of segments over a time window with a now marker, state as colour + text for a11y"
     },
@@ -582,11 +673,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:23:40Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "grep -qE 'ConsoleFactsPanel' packages/dashboard/app/pages/review/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:23:33Z"
+          },
+          {
+            "cmd": "grep -qE \"to: '/review'\" packages/dashboard/app/layouts/default.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:23:33Z"
+          },
+          {
+            "cmd": "! grep -nE '<v-chip|<v-dialog|mdi-|TODO' packages/dashboard/app/pages/review/index.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:23:33Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6234,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-30T06:23:40Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "loading/empty/error with retry; ConsoleRowList + ConsoleFactsPanel; tap row opens replay; 'Mark reviewed' 44px target; nav entry 'Review' in both nav lists"
     },
@@ -622,11 +748,46 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:25:58Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/replay-markers.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 775,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m6 passed\u001b[39m\u001b[22m\u001b[90m (6)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:25:51\n\u001b[2m   Duration \u001b[22m 335ms\u001b[2m (transform 64ms, setup 0ms, import 104ms, tests 20ms, environment 135ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:25:52Z"
+          },
+          {
+            "cmd": "grep -qE 'ConsoleReplayMarkers' 'packages/dashboard/app/pages/sessions/[id]/replay.vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:25:52Z"
+          },
+          {
+            "cmd": "grep -qE 'nextEvent' 'packages/dashboard/app/pages/sessions/[id]/replay.vue'",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:25:52Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 6141,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-30T06:25:58Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "research step 6-8, docs/_research/2026-11-28_console-redesign-implementation.md §7 'VSlider ticks exist but coloured per-kind markers need a custom overlay'. ReplayMarkers renders positioned markers on the scrub bar, click seeks; page shows FactsPanel + outcome + Mark reviewed"
     },
@@ -656,11 +817,39 @@
           "timeout": 300
         }
       ],
-      "passes": false,
-      "status": "open",
+      "passes": true,
+      "status": "done",
       "blocked_reason": null,
       "attempts": 0,
-      "last_verify": null,
+      "last_verify": {
+        "ts": "2026-11-30T06:26:58Z",
+        "ok": true,
+        "failed": "",
+        "tail": "",
+        "runs": [
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard exec vitest run app/components/console/__tests__/session-row.test.ts --reporter=dot",
+            "exit": 0,
+            "duration_ms": 1426,
+            "tail": "\n\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv4.1.0 \u001b[39m\u001b[90m/home/lasswellt/Projects/claudeHQ/packages/dashboard\u001b[39m\n\n\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\u001b[33m\u001b[39m\u001b[32m·\u001b[39m\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m8 passed\u001b[39m\u001b[22m\u001b[90m (8)\u001b[39m\n\u001b[2m   Start at \u001b[22m 01:26:50\n\u001b[2m   Duration \u001b[22m 699ms\u001b[2m (transform 272ms, setup 0ms, import 348ms, tests 35ms, environment 198ms)\u001b[22m",
+            "recorded_at": "2026-11-30T06:26:51Z"
+          },
+          {
+            "cmd": "grep -qE 'branch' packages/dashboard/app/components/console/SessionRow.vue",
+            "exit": 0,
+            "duration_ms": 5,
+            "tail": "",
+            "recorded_at": "2026-11-30T06:26:51Z"
+          },
+          {
+            "cmd": "PATH=/home/lasswellt/.local/share/mise/installs/node/24/bin:$PATH pnpm --filter @chq/dashboard type-check",
+            "exit": 0,
+            "duration_ms": 7174,
+            "tail": "\n> @chq/dashboard@1.0.0 type-check /home/lasswellt/Projects/claudeHQ/packages/dashboard\n> nuxt typecheck",
+            "recorded_at": "2026-11-30T06:26:58Z"
+          }
+        ]
+      },
       "origin": "plan",
       "notes": "plan 1 assumption 'rows show machine and directory where the mockups show a branch' is lifted; fall back to directory when branch is absent"
     },
@@ -690,7 +879,7 @@
         }
       ],
       "passes": false,
-      "status": "open",
+      "status": "in_progress",
       "blocked_reason": null,
       "attempts": 0,
       "last_verify": null,
