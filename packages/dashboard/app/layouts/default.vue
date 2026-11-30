@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import ConsoleStatusStrip from '../components/console/StatusStrip.vue';
+import type { StripConnection } from '../components/console/StatusStrip.vue';
 import NotificationFeed from '../components/notifications/NotificationFeed.vue';
 import { useWebSocket } from '../composables/useWebSocket';
 import { useBrowserNotifications } from '../composables/useBrowserNotifications';
@@ -13,67 +15,40 @@ import { useApprovalsStore } from '../stores/approvals';
 import { useActivityStore } from '../stores/activity';
 
 const { mdAndUp } = useDisplay();
-const drawer = ref(mdAndUp.value);
-watch(mdAndUp, (wide) => {
-  drawer.value = wide;
-});
-
 // HI-05: bind the sidebar connection chip to the real WS state.
 const ws = useWebSocket();
 // CAP-032: subscribe to browser notifications for incoming approvals.
 const browserNotifications = useBrowserNotifications();
-const chipColor = computed(() => {
+const connection = computed<StripConnection>(() => {
   switch (ws.state.value) {
     case 'connected':
-      return 'success';
+      return 'connected';
     case 'connecting':
-      return 'warning';
-    case 'disconnected':
-    case 'error':
+      return 'reconnecting';
     default:
-      return 'error';
-  }
-});
-const chipLabel = computed(() => {
-  switch (ws.state.value) {
-    case 'connected':
-      return 'Connected';
-    case 'connecting':
-      return 'Connecting…';
-    case 'error':
-      return 'Error';
-    case 'disconnected':
-    default:
-      return 'Disconnected';
+      return 'disconnected';
   }
 });
 
 const allNavItems = [
-  { title: 'Inbox', icon: 'mdi-inbox', to: '/inbox' },
-  { title: 'Review', icon: 'mdi-history', to: '/review' },
-  { title: 'Overview', icon: 'mdi-view-dashboard', to: '/' },
-  { title: 'Jobs', icon: 'mdi-briefcase-outline', to: '/jobs' },
-  { title: 'Repos', icon: 'mdi-source-repository', to: '/repos' },
-  { title: 'Pull Requests', icon: 'mdi-source-pull', to: '/prs' },
-  { title: 'Sessions', icon: 'mdi-console', to: '/sessions' },
-  { title: 'Machines', icon: 'mdi-server', to: '/machines' },
-  { title: 'Agents', icon: 'mdi-robot', to: '/agents' },
-  { title: 'Queue', icon: 'mdi-playlist-play', to: '/queues' },
-  { title: 'Scheduled', icon: 'mdi-clock-outline', to: '/scheduled-tasks' },
-  { title: 'Approvals', icon: 'mdi-shield-check', to: '/approvals' },
-  { title: 'Costs', icon: 'mdi-currency-usd', to: '/costs' },
-  { title: 'Settings', icon: 'mdi-cog', to: '/settings/approval-policies' },
-  { title: 'Help', icon: 'mdi-help-circle-outline', to: '/help' },
+  { title: 'Inbox', to: '/inbox' },
+  { title: 'Review', to: '/review' },
+  { title: 'Overview', to: '/' },
+  { title: 'Jobs', to: '/jobs' },
+  { title: 'Repos', to: '/repos' },
+  { title: 'Pull Requests', to: '/prs' },
+  { title: 'Sessions', to: '/sessions' },
+  { title: 'Machines', to: '/machines' },
+  { title: 'Agents', to: '/agents' },
+  { title: 'Queue', to: '/queues' },
+  { title: 'Scheduled', to: '/scheduled-tasks' },
+  { title: 'Approvals', to: '/approvals' },
+  { title: 'Costs', to: '/costs' },
+  { title: 'Settings', to: '/settings/approval-policies' },
+  { title: 'Help', to: '/help' },
 ];
 
 const bottomNavPaths = ['/inbox', '/review', '/sessions', '/approvals', '/machines'];
-const bottomNavItems = [
-  { title: 'Inbox', icon: 'mdi-inbox', to: '/inbox' },
-  { title: 'Review', icon: 'mdi-history', to: '/review' },
-  { title: 'Sessions', icon: 'mdi-console', to: '/sessions' },
-  { title: 'Approvals', icon: 'mdi-shield-check', to: '/approvals' },
-  { title: 'Machines', icon: 'mdi-server', to: '/machines' },
-];
 
 const features = useFeaturesStore();
 const route = useRoute();
@@ -85,7 +60,10 @@ const offUpserted = ws.onMessage('attention:upserted', () => {
   attention.handleUpserted();
   activity.refresh();
 });
-const offResolved = ws.onMessage('attention:resolved', (msg) => attention.handleResolved(msg.id));
+const offResolved = ws.onMessage('attention:resolved', (msg) => {
+  attention.handleResolved(msg.id);
+  activity.refresh();
+});
 const sessionsStore = useSessionsStore();
 const machinesStore = useMachinesStore();
 const approvalsStore = useApprovalsStore();
@@ -111,6 +89,8 @@ watch(
 onMounted(() => {
   if (!features.loaded && !features.loading) void features.fetchFeatures();
   void attention.fetchItems();
+  void sessionsStore.fetchSessions();
+  void machinesStore.fetchMachines();
 });
 
 onUnmounted(() => {
@@ -129,12 +109,35 @@ const navItems = computed(() =>
   }),
 );
 
-const visibleBottomNav = computed(() =>
-  bottomNavItems.filter((item) => {
-    const key = requiredFeatureFor(item.to);
-    return bottomNavPaths.includes(item.to) && (key === null || features.isEnabled(key));
-  }),
+const visibleBottomNav = computed(() => navItems.value.filter((item) => bottomNavPaths.includes(item.to)));
+
+const moreItems = computed(() => navItems.value.filter((item) => !bottomNavPaths.includes(item.to)));
+
+const moreOpen = ref(false);
+const moreTrigger = ref<HTMLButtonElement | null>(null);
+const moreSheet = ref<HTMLElement | null>(null);
+
+async function openMore(): Promise<void> {
+  moreOpen.value = true;
+  await nextTick();
+  moreSheet.value?.focus();
+}
+
+function closeMore(): void {
+  if (!moreOpen.value) return;
+  moreOpen.value = false;
+  void nextTick(() => moreTrigger.value?.focus());
+}
+
+watch(
+  () => route.path,
+  () => {
+    moreOpen.value = false;
+  },
 );
+watch(mdAndUp, (wide) => {
+  if (wide) moreOpen.value = false;
+});
 
 const routeDisabled = computed(() => {
   const key = requiredFeatureFor(route.path);
@@ -144,65 +147,59 @@ const routeDisabled = computed(() => {
 
 <template>
   <v-app>
-    <v-app-bar elevation="1" density="comfortable">
-      <v-app-bar-nav-icon @click="drawer = !drawer" />
-      <v-app-bar-title>
-        <span class="font-weight-bold">Claude</span>
-        <span class="font-weight-light ml-1">HQ</span>
-      </v-app-bar-title>
-      <v-spacer />
-      <!-- CAP-032: enable browser notifications for approvals -->
-      <v-btn
-        v-if="browserNotifications.supported.value && browserNotifications.permission.value === 'default'"
-        icon="mdi-bell-ring-outline"
-        variant="text"
-        title="Enable browser notifications for approvals"
-        @click="browserNotifications.requestPermission()"
-      />
-      <v-icon
-        v-else-if="browserNotifications.permission.value === 'granted'"
-        class="mr-2"
-        color="success"
-        title="Browser notifications enabled"
-        size="small"
-      >
-        mdi-bell
-      </v-icon>
-      <NotificationFeed />
-    </v-app-bar>
-
-    <v-navigation-drawer v-model="drawer" :rail="false" :temporary="!mdAndUp">
-      <v-list nav density="comfortable">
-        <v-list-item
-          v-for="item in navItems"
-          :key="item.to"
-          :prepend-icon="item.icon"
-          :title="item.title"
-          :to="item.to"
-          rounded="lg"
-        >
-          <template v-if="item.to === '/inbox' && attention.counts.all > 0" #append>
-            <v-badge inline color="error" :content="attention.counts.all" aria-label="Open inbox items" />
-          </template>
-        </v-list-item>
-      </v-list>
-
-      <template #append>
-        <v-list-item class="pa-2">
-          <v-chip :color="chipColor" size="small" prepend-icon="mdi-circle-small">
-            {{ chipLabel }}
-          </v-chip>
-        </v-list-item>
-      </template>
-    </v-navigation-drawer>
+    <aside v-if="mdAndUp" class="rail" aria-label="Primary">
+      <div class="rail__title"><strong>Claude</strong> HQ</div>
+      <nav class="rail__nav">
+        <NuxtLink v-for="item in navItems" :key="item.to" :to="item.to" class="rail__item">
+          {{ item.title }}
+          <span v-if="item.to === '/inbox' && attention.counts.all > 0" class="rail__count" aria-label="Open inbox items">
+            {{ attention.counts.all }}
+          </span>
+        </NuxtLink>
+      </nav>
+    </aside>
 
     <v-main>
-      <v-container fluid :class="mdAndUp ? 'pa-6' : 'pa-3 content-clear-of-nav'">
-        <v-alert v-if="routeDisabled" type="info" variant="tonal">
-          This feature is disabled on this hub
-        </v-alert>
-        <slot v-else />
-      </v-container>
+      <div :class="mdAndUp ? 'column column--wide' : 'column'">
+        <header v-if="!mdAndUp" class="topbar">
+          <span class="topbar__title"><strong>Claude</strong> HQ</span>
+          <button
+            ref="moreTrigger"
+            type="button"
+            class="topbar__more"
+            aria-haspopup="dialog"
+            :aria-expanded="moreOpen"
+            @click="openMore"
+          >
+            More
+          </button>
+        </header>
+
+        <ConsoleStatusStrip
+          :waiting="attention.counts.all"
+          :running="sessionsStore.groupCounts.running"
+          :machines-online="machinesStore.onlineMachines.length"
+          :machines-total="machinesStore.machines.length"
+          :connection="connection"
+        >
+          <!-- CAP-032: enable browser notifications for approvals -->
+          <button
+            v-if="browserNotifications.supported.value && browserNotifications.permission.value === 'default'"
+            type="button"
+            class="strip-btn"
+            title="Enable browser notifications for approvals"
+            @click="browserNotifications.requestPermission()"
+          >
+            Enable alerts
+          </button>
+          <NotificationFeed />
+        </ConsoleStatusStrip>
+
+        <div :class="mdAndUp ? 'content content--wide' : 'content content--narrow content-clear-of-nav'">
+          <p v-if="routeDisabled" class="notice" role="status">This feature is disabled on this hub</p>
+          <slot v-else />
+        </div>
+      </div>
     </v-main>
 
     <nav v-if="!mdAndUp" class="bottom-nav" aria-label="Primary">
@@ -213,10 +210,144 @@ const routeDisabled = computed(() => {
         </span>
       </NuxtLink>
     </nav>
+
+    <template v-if="!mdAndUp && moreOpen">
+      <div class="scrim" data-test="more-scrim" @click="closeMore" />
+      <div
+        ref="moreSheet"
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="More navigation"
+        tabindex="-1"
+        @keydown.esc="closeMore"
+      >
+        <NuxtLink v-for="item in moreItems" :key="item.to" :to="item.to" class="sheet__item">
+          {{ item.title }}
+        </NuxtLink>
+        <button type="button" class="sheet__item sheet__close" @click="closeMore">Close</button>
+      </div>
+    </template>
   </v-app>
 </template>
 
 <style scoped>
+.rail {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200px;
+  z-index: 1004;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  border-right: 1px solid rgb(var(--v-border-color));
+}
+.rail__title {
+  padding: 14px 16px;
+  font-size: 15px;
+}
+.rail__nav {
+  display: flex;
+  flex-direction: column;
+}
+.rail__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 14px;
+  font-size: 14px;
+  color: rgb(var(--v-theme-on-surface));
+  text-decoration: none;
+  border-left: 2px solid transparent;
+}
+.rail__item[aria-current='page'] {
+  border-left-color: rgb(var(--v-theme-primary));
+  font-weight: 700;
+}
+.rail__count {
+  color: rgb(var(--v-theme-error));
+  font-weight: 700;
+}
+.column--wide {
+  margin-left: 200px;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+  background: rgb(var(--v-theme-surface));
+  border-bottom: 1px solid rgb(var(--v-border-color));
+}
+.topbar__more,
+.strip-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--v-theme-on-surface));
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.content--wide {
+  padding: 24px;
+}
+.content--narrow {
+  padding: 12px;
+}
+.notice {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid rgb(var(--v-border-color));
+  border-left: 2px solid rgb(var(--v-theme-info));
+}
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1005;
+  background: rgba(0, 0, 0, 0.6);
+}
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1006;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgb(var(--v-theme-surface));
+  border-top: 1px solid rgb(var(--v-border-color));
+  outline: none;
+}
+.sheet__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: rgb(var(--v-theme-on-surface));
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgb(var(--v-border-color));
+  text-decoration: none;
+  cursor: pointer;
+}
+.sheet__item[aria-current='page'] {
+  border-left: 2px solid rgb(var(--v-theme-primary));
+  font-weight: 700;
+}
 .bottom-nav {
   position: fixed;
   left: 0;
