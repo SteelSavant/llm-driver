@@ -31,3 +31,22 @@ Ruling: accept with fix round; review store now POSTs for sessions outside the d
 ## 2026-11-30T06:26:05Z build T-012 start (attempt 1)
 ## 2026-11-30T06:26:58Z verify T-012 ok=true
 ## 2026-11-30T06:26:58Z build T-013 start (attempt 1)
+## 2026-11-30T06:28:19Z verify T-013 ok=true
+Ruling: accept; attention:resolved refresh folded into T-014 (same layout file); auto refresh started by consumers (T-013, round 1)
+## 2026-11-30T06:28:19Z build T-014 start (attempt 1)
+## 2026-11-30T06:30:02Z verify T-014 ok=true
+Ruling: accept; shell rewrite unchecked in a browser (rail offset, More sheet focus/Esc/scrim, z-index, bottom-nav clearance) - manual check; NotificationFeed still Vuetify, kept in the strip slot (T-014, round 1)
+## 2026-11-30T06:30:02Z build T-015 start (attempt 1)
+## 2026-11-30T06:32:04Z verify T-015 ok=true
+Ruling: accept; TriagePanel copies the decide/send/nudge/kill handlers from inbox/index.vue (a shared composable would remove the duplication - follow-up); panel emits open-session/open-inbox because vue-router does not resolve under vitest (T-015, round 1)
+## 2026-11-30T06:32:04Z build T-016 start (attempt 1)
+## 2026-11-30T06:33:27Z verify T-016 ok=true
+## 2026-11-30T06:33:27Z build T-017 start (attempt 1)
+## 2026-11-30T06:35:58Z verify T-017 ok=true
+Ruling: accept; command bar has no focus trap (Tab can leave it); layout wiring (Ctrl+K, Keys toggle, navigate) covered by type-check and build only; triage-panel tests gained enableAutoUnmount so earlier panels stop listening (T-017, round 1)
+## 2026-11-30T06:35:58Z build T-018 start (attempt 1)
+## 2026-11-30T06:37:25Z verify T-018 ok=true
+## 2026-11-30T06:37:25Z build T-019 start (attempt 1)
+## 2026-11-30T06:42:07Z verify T-019 ok=true
+Ruling: accept with fix round; overview wires machine card navigation, card fetches its own load and lanes; load not refreshed after mount; offline hint shows a <hub-url> placeholder; no "All N sessions" link because the sessions page filter is local state (T-019, round 1)
+## 2026-11-30T06:42:07Z build complete 19/19 done; full sweep: tsc 5/5, lint 0 errors, build ok, vitest shared 205 / agent 336 / hub 749 / dashboard 206
