@@ -15,6 +15,8 @@ export interface OutputFlowControlOptions {
   high?: number;
   low?: number;
   send: (sessionId: string, paused: boolean) => void;
+  /** Ms a session may stay paused before stalled clients stop counting. Must stay below the agent's 30 s auto-resume. Default 25_000. */
+  stallMs?: number;
 }
 
 /**
@@ -28,6 +30,12 @@ export interface OutputFlowControlOptions {
  * count toward the pause decision, so old dashboards never stall the agent. A
  * client's counter is reset to 0 on its first ACK; earlier `sent` bytes are not
  * credited because the client was not ACKing then.
+ *
+ * Stall handling: the agent auto-resumes a paused PTY after 30 s without telling the
+ * hub. So `stallMs` (default 25 s) after sending pause, if the session is still paused,
+ * every client above `low` stops counting (capable=false, unacked=0) and the session is
+ * resumed. A client re-enters accounting on its next ACK. Timers are cleared on resume,
+ * when the session's last client leaves, and on dispose.
  */
 export class OutputFlowControl {
   private readonly high: number;
@@ -35,11 +43,14 @@ export class OutputFlowControl {
   private readonly send: (sessionId: string, paused: boolean) => void;
   private readonly sessions = new Map<string, Map<object, ClientCounter>>();
   private readonly paused = new Set<string>();
+  private readonly stallMs: number;
+  private readonly stallTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(opts: OutputFlowControlOptions) {
     this.high = opts.high ?? 512 * 1024;
     this.low = opts.low ?? 128 * 1024;
     this.send = opts.send;
+    this.stallMs = opts.stallMs ?? 25_000;
   }
 
   /** Records `bytes` delivered to `client` for `sessionId`. */
@@ -71,6 +82,8 @@ export class OutputFlowControl {
   }
 
   dispose(): void {
+    for (const t of this.stallTimers.values()) clearTimeout(t);
+    this.stallTimers.clear();
     this.sessions.clear();
     this.paused.clear();
   }
@@ -100,9 +113,37 @@ export class OutputFlowControl {
     if (!isPaused && max > this.high) {
       this.paused.add(sessionId);
       this.send(sessionId, true);
+      this.armStallTimer(sessionId);
     } else if (isPaused && max < this.low) {
       this.paused.delete(sessionId);
+      this.clearStallTimer(sessionId);
       this.send(sessionId, false);
     }
+  }
+
+  private armStallTimer(sessionId: string): void {
+    this.clearStallTimer(sessionId);
+    const t = setTimeout(() => {
+      this.stallTimers.delete(sessionId);
+      if (!this.paused.has(sessionId)) return;
+      const m = this.sessions.get(sessionId);
+      if (m) {
+        for (const c of m.values()) {
+          if (c.capable && c.unacked > this.low) {
+            c.capable = false;
+            c.unacked = 0;
+          }
+        }
+      }
+      this.evaluate(sessionId);
+    }, this.stallMs);
+    this.stallTimers.set(sessionId, t);
+  }
+
+  private clearStallTimer(sessionId: string): void {
+    const t = this.stallTimers.get(sessionId);
+    if (t === undefined) return;
+    clearTimeout(t);
+    this.stallTimers.delete(sessionId);
   }
 }

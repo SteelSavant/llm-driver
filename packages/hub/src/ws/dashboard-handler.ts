@@ -7,6 +7,9 @@ import type { AuditLogger } from '../audit-log.js';
 import { OutputFlowControl, flowMessage } from './flow-control.js';
 
 
+/** Close a dashboard socket whose send buffer exceeds this many bytes. */
+const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
+
 interface ConnectedDashboard {
   socket: WebSocket;
   subscriptions: Set<string>; // "session:*" or "session:abc123"
@@ -137,6 +140,11 @@ export class DashboardHandler {
         (specificKey && client.subscriptions.has(specificKey));
 
       if (isSubscribed) {
+        if ((client.socket.bufferedAmount ?? 0) > MAX_BUFFERED_BYTES) {
+          this.app.log.warn({ sessionId: id }, 'Closing slow dashboard consumer');
+          client.socket.close(1013, 'slow consumer');
+          continue;
+        }
         client.socket.send(data);
         if (outputBytes !== null && id) this.flow.sent(client, id, outputBytes);
       }
