@@ -41,13 +41,18 @@ const hasConversationTab = computed(() => isAgentView.value && session.value?.ki
 const conversationRef = ref<InstanceType<typeof ConversationPanel> | null>(null);
 
 // Phones and coarse pointers open on the conversation; one tap reaches the terminal.
-watch(hasConversationTab, (has) => {
-  if (!has || tabChosen) return;
-  tabChosen = true;
-  const phone =
-    window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 600px)').matches;
-  if (phone) activeTab.value = 'conversation';
-}, { immediate: true });
+watch(
+  hasConversationTab,
+  (has) => {
+    if (!has || tabChosen) return;
+    tabChosen = true;
+    const phone =
+      window.matchMedia('(pointer: coarse)').matches ||
+      window.matchMedia('(max-width: 600px)').matches;
+    if (phone) activeTab.value = 'conversation';
+  },
+  { immediate: true },
+);
 const stopping = ref(false);
 let attached = false;
 const sharedSize = ref<boolean | null>(null);
@@ -75,8 +80,14 @@ async function maybeAttach(): Promise<void> {
   if (attached || !isAgentView.value || viewOnly.value || !termSize.value) return;
   attached = true;
   try {
-    const res = await sessionsStore.attachSession(sessionId.value, termSize.value, attachMode.value);
+    const res = await sessionsStore.attachSession(
+      sessionId.value,
+      termSize.value,
+      attachMode.value,
+    );
     sharedSize.value = res.sharedSize;
+    // The hub reports the live attach's mode (a second viewer joins it), so adopt it over the requested one.
+    attachMode.value = res.mode;
     // No size claim here: a second viewer opening the page must not take the size; only Fit claims.
   } catch (e) {
     attached = false;
@@ -109,10 +120,11 @@ function toggleReadOnly(): void {
 const approvalsStore = useApprovalsStore();
 const approvalBusy = ref(false);
 const approvalError = ref<string | null>(null);
-const pendingApproval = computed(() =>
-  approvalsStore.pending
-    .filter((a) => a.session_id === sessionId.value)
-    .sort((a, b) => a.created_at - b.created_at)[0],
+const pendingApproval = computed(
+  () =>
+    approvalsStore.pending
+      .filter((a) => a.session_id === sessionId.value)
+      .sort((a, b) => a.created_at - b.created_at)[0],
 );
 
 async function decideApproval(decision: 'approve' | 'deny', remember = false): Promise<void> {
@@ -185,7 +197,10 @@ async function performRehost(interrupt: boolean): Promise<void> {
   rehosting.value = true;
   rehostError.value = null;
   try {
-    const res = await sessionsStore.rehostSession(sessionId.value, interrupt ? { interrupt: true } : undefined);
+    const res = await sessionsStore.rehostSession(
+      sessionId.value,
+      interrupt ? { interrupt: true } : undefined,
+    );
     if (res.kind === 'working') {
       rehostStep.value = 'interrupt';
       return;
@@ -295,33 +310,33 @@ async function resumeSession(): Promise<void> {
       </v-chip>
       <v-spacer />
       <div class="d-flex flex-wrap ga-2">
-      <v-btn
-        v-if="isCompleted"
-        variant="tonal"
-        prepend-icon="mdi-replay"
-        :to="`/sessions/${sessionId}/replay`"
-      >
-        Replay
-      </v-btn>
-      <v-btn
-        v-if="isCompleted"
-        color="primary"
-        variant="tonal"
-        prepend-icon="mdi-message-reply"
-        @click="openPanel = 'resume'"
-      >
-        Resume
-      </v-btn>
-      <v-btn
-        v-if="!viewOnly && (isAgentView || isRunning)"
-        :disabled="stopping"
-        color="error"
-        variant="tonal"
-        prepend-icon="mdi-stop"
-        @click="requestStop"
-      >
-        Stop
-      </v-btn>
+        <v-btn
+          v-if="isCompleted"
+          variant="tonal"
+          prepend-icon="mdi-replay"
+          :to="`/sessions/${sessionId}/replay`"
+        >
+          Replay
+        </v-btn>
+        <v-btn
+          v-if="isCompleted"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-message-reply"
+          @click="openPanel = 'resume'"
+        >
+          Resume
+        </v-btn>
+        <v-btn
+          v-if="!viewOnly && (isAgentView || isRunning)"
+          :disabled="stopping"
+          color="error"
+          variant="tonal"
+          prepend-icon="mdi-stop"
+          @click="requestStop"
+        >
+          Stop
+        </v-btn>
       </div>
     </div>
 
@@ -433,7 +448,9 @@ async function resumeSession(): Promise<void> {
 
       <ConversationPanel v-if="viewOnly" ref="conversationRef" :session-id="sessionId" class="mb-4">
         <form class="continue-form" @submit.prevent="continueAsCopy">
-          <label class="continue-form__label" for="continue-text">Continue as a background copy</label>
+          <label class="continue-form__label" for="continue-text"
+            >Continue as a background copy</label
+          >
           <textarea
             id="continue-text"
             v-model="continueText"
@@ -493,7 +510,7 @@ async function resumeSession(): Promise<void> {
                 type="button"
                 class="attach-bar__btn"
                 :aria-pressed="attachMode === 'readonly'"
-                                @click="toggleReadOnly"
+                @click="toggleReadOnly"
               >
                 Read only: {{ attachMode === 'readonly' ? 'on' : 'off' }}
               </button>
@@ -529,7 +546,11 @@ async function resumeSession(): Promise<void> {
       />
 
       <!-- Input -->
-      <TerminalInput v-if="!viewOnly && attachMode !== 'readonly'" :session-id="sessionId" :disabled="!isRunning" />
+      <TerminalInput
+        v-if="!viewOnly && attachMode !== 'readonly'"
+        :session-id="sessionId"
+        :disabled="!isRunning"
+      />
     </template>
   </div>
 </template>
