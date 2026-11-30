@@ -29,6 +29,8 @@ export class DashboardHandler {
   private readonly dal: DAL;
   /** Dashboard whose resizes are honoured per session; others are dropped. */
   private readonly sizeOwner = new Map<string, ConnectedDashboard>();
+  /** Per session, the dashboards that declared themselves read-only; their input/resizes are dropped. */
+  private readonly readonlyViewers = new Map<string, Set<ConnectedDashboard>>();
   private readonly app: FastifyInstance;
 
   private sendToAgent: ((machineId: string, msg: HubToAgentMessage) => boolean) | null = null;
@@ -90,6 +92,9 @@ export class DashboardHandler {
           case 'session:input':
             this.handleInput(client, msg);
             break;
+          case 'session:viewer-mode':
+            this.handleViewerMode(client, msg);
+            break;
           case 'session:ack':
             this.flow.acked(client, msg.sessionId, msg.bytes);
             break;
@@ -104,6 +109,7 @@ export class DashboardHandler {
       this.attachViewers.clientGone(client);
       this.flow.clientGone(client);
       this.releaseSizeOwner(client);
+      this.clearReadonly(client);
       this.app.log.info('Dashboard client disconnected');
     });
   }
@@ -138,14 +144,18 @@ export class DashboardHandler {
   }
 
   /**
-   * Forward keystrokes to the agent. Read-only is a per-viewer client mode the hub
-   * does not track; the hub only drops input for view-only (non-attachable) or non-running sessions.
+   * Forward keystrokes to the agent. Drops input from viewers that declared read-only
+   * (`session:viewer-mode`), and for view-only (non-attachable) or non-running sessions.
    */
   private handleInput(client: ConnectedDashboard, msg: { sessionId: string; input: string }): void {
     const subscribed =
       client.subscriptions.has(`session:${msg.sessionId}`) || client.subscriptions.has('session:*');
     if (!subscribed || !this.sendToAgent) {
       this.app.log.debug({ sessionId: msg.sessionId }, 'Dropped session:input (not subscribed)');
+      return;
+    }
+    if (this.readonlyViewers.get(msg.sessionId)?.has(client)) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Dropped session:input (read-only viewer)');
       return;
     }
     const session = this.dal.getSession(msg.sessionId);
@@ -169,6 +179,10 @@ export class DashboardHandler {
     const subscribed =
       client.subscriptions.has(`session:${msg.sessionId}`) || client.subscriptions.has('session:*');
     if (!subscribed || !this.sendToAgent) return;
+    if (this.readonlyViewers.get(msg.sessionId)?.has(client)) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Dropped resize from read-only viewer');
+      return;
+    }
     const session = this.dal.getSession(msg.sessionId);
     if (!session) return;
     const owner = this.sizeOwner.get(msg.sessionId);
@@ -185,6 +199,37 @@ export class DashboardHandler {
       cols,
       rows,
     });
+  }
+
+  private handleViewerMode(
+    client: ConnectedDashboard,
+    msg: { sessionId: string; readonly: boolean },
+  ): void {
+    const subscribed =
+      client.subscriptions.has(`session:${msg.sessionId}`) || client.subscriptions.has('session:*');
+    if (!subscribed) {
+      this.app.log.debug({ sessionId: msg.sessionId }, 'Ignored session:viewer-mode (not subscribed)');
+      return;
+    }
+    if (msg.readonly) {
+      let set = this.readonlyViewers.get(msg.sessionId);
+      if (!set) this.readonlyViewers.set(msg.sessionId, (set = new Set()));
+      set.add(client);
+    } else {
+      this.removeReadonly(client, msg.sessionId);
+    }
+  }
+
+  private removeReadonly(client: ConnectedDashboard, sessionId: string): void {
+    const set = this.readonlyViewers.get(sessionId);
+    if (!set) return;
+    set.delete(client);
+    if (set.size === 0) this.readonlyViewers.delete(sessionId);
+  }
+
+  /** Forgets every read-only mark of a client (disconnect). */
+  private clearReadonly(client: ConnectedDashboard): void {
+    for (const sessionId of [...this.readonlyViewers.keys()]) this.removeReadonly(client, sessionId);
   }
 
   private handleSubscribe(
@@ -207,6 +252,7 @@ export class DashboardHandler {
     client.subscriptions.delete(key);
     if (msg.resource === 'session' && msg.id) this.attachViewers.viewerLeft(client, msg.id);
     if (msg.resource === 'session' && msg.id) this.flow.viewerLeft(client, msg.id);
+    if (msg.resource === 'session' && msg.id) this.removeReadonly(client, msg.id);
     this.releaseSizeOwner(client);
   }
 
@@ -262,6 +308,7 @@ export class DashboardHandler {
     }
     this.clients.clear();
     this.sizeOwner.clear();
+    this.readonlyViewers.clear();
     this.attachViewers.dispose();
     this.flow.dispose();
   }

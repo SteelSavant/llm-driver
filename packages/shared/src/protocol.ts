@@ -382,6 +382,13 @@ export const sessionInputSchema = z.object({
 });
 export type SessionInputMessage = z.infer<typeof sessionInputSchema>;
 
+export const sessionViewerModeSchema = z.object({
+  type: z.literal('session:viewer-mode'),
+  sessionId: z.string(),
+  readonly: z.boolean(),
+});
+export type SessionViewerModeMessage = z.infer<typeof sessionViewerModeSchema>;
+
 export const sessionAckSchema = z.object({
   type: z.literal('session:ack'),
   sessionId: z.string(),
@@ -599,6 +606,7 @@ export const dashboardToHubSchema = z.discriminatedUnion('type', [
   unsubscribeSchema,
   sessionResizeSchema,
   sessionInputSchema,
+  sessionViewerModeSchema,
   sessionAckSchema,
 ]);
 export type DashboardToHubMessage = z.infer<typeof dashboardToHubSchema>;
