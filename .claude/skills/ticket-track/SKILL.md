@@ -35,6 +35,8 @@ A PATTERN is a ticket ID (`DRV-004`), an ID prefix ending in `-` (`OPS-`), or a 
 
 ## 1. Preflight
 
+First check for driver mode, which changes what Preflight and Finish do. See [Driver mode](#driver-mode).
+
 1. `git status --porcelain` must be empty. If it isn't, ask the user whether to commit, stash or stop. Don't start on a dirty tree, because each lead stages and commits its own changes.
 2. Run the commit gate, `python scripts/check.py`. Every lead must pass it before committing. If it fails on a clean tree, every ticket would block on code it didn't touch. Stop, show the user the failing steps, and point them to the baseline-cleanup ticket in `tickets/tooling/`, if it is still open.
 3. Run `check`. It must print `ok`. The planner judges readiness from the Prerequisites column alone, so a missing prerequisite makes a track look ready when it isn't. If `check` reports problems, don't pick a track. Show the user the problems and fix the ticket graph first, following "Prerequisites must be complete" in `CLAUDE.md`. Ask the user wherever a fix needs a design choice, such as which of two tickets owns a shared type.
@@ -124,6 +126,25 @@ When `next` prints `COMPLETE`, give the user:
 - the follow-ups the leads reported. Ask whether to ticket them; if yes, use the `write-tickets` skill;
 - the branch name. The work isn't pushed or merged;
 - the track `pick` would choose next with the same filters. Offer to run it, and suggest the user runs `/compact` first. The finished track's history is only background now. Only the user can compact, so suggest it; don't try to do it.
+
+## Driver mode
+
+An unattended driver runs this skill and reads the end of your final message. In driver mode you end with fixed marker lines instead of asking housekeeping questions. The markers are documented in `docs/llm-driver/skill-contract.md` of the llm-driver repo.
+
+**Check once, at the start of Preflight.** Run `echo "${LLM_DRIVER:-}"` (PowerShell: `$env:LLM_DRIVER`). Driver mode is on only if the output is exactly `1`. Anything else, including unset, is interactive mode, and every instruction above applies unchanged.
+
+In driver mode:
+
+- **Preflight never asks.** End the message with one of these lines, with a single-line reason:
+  - dirty tree (step 1): `TRACK: PREFLIGHT dirty_tree <short reason>`
+  - gate fails (step 2): `TRACK: PREFLIGHT gate_failed <failing steps>`
+  - `check` reports problems (step 3): `TRACK: PREFLIGHT graph_invalid <first problem>`. Don't fix the graph.
+- **No track to run.** If `pick` exits 1, or a track the user named has no unfinished work, don't ask what to relax. Write one line naming the filters you used, then end with `TRACK: NONE`.
+- **Finish (§3).** Give the table of ticket, commit and one-line summary, and the branch name. Then write `FOLLOW-UPS:` on its own line, followed by one line per follow-up the leads reported, each starting `- `. If there are none, write `FOLLOW-UPS: none` on one line instead. End with `TRACK: COMPLETE <track key>` as the last line, for example `TRACK: COMPLETE 1b`. Don't ask whether to ticket the follow-ups, don't offer or name the next track, and don't suggest `/compact`.
+- **The track stops on a lead's `STATUS: BLOCKED`** (including `MISSING PREREQUISITE`). The existing fallback still applies first: if the lead was blocked only because it couldn't spawn agents, do that ticket yourself as in step 4 of the ticket loop, and the track goes on. Otherwise, if "Missing prerequisites" step 1 applies, do it and undo the uncommitted status change. Don't fix the graph and don't pick again. End your final message by quoting the lead's final message as is, so that `STATUS: BLOCKED` and any `MISSING PREREQUISITE` line each start a line. Write no `TRACK:` line in this case.
+- **Everything else is unchanged.** Relay `NEEDS_USER` questions with AskUserQuestion, and ask when steering is ambiguous.
+
+Marker rules: write markers only in driver mode, only at the end of the final message, each at the start of its own line, and never in any other message. The `TRACK:` line is always the last line.
 
 ## Rules
 
