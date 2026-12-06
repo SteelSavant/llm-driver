@@ -216,3 +216,5 @@ export {
   triageActionSchema,
   triageFixtureSchema,
 } from './driver-triage.js';
+
+export { PAID_AUTH_ENV_VARS, PAID_AUTH_ENV_PREFIX, isPaidAuthEnvVar } from './subscription-env.js';

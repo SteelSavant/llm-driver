@@ -7,6 +7,7 @@ import path from 'node:path';
 import type pino from 'pino';
 import type { HubConfig } from '@chq/shared';
 import type { SpawnedAgentRecord } from '@chq/shared';
+import { buildAgentContainerEnv } from './container-env.js';
 
 interface SpawnOptions {
   repoUrl: string;
@@ -77,9 +78,7 @@ export class ContainerOrchestrator {
       `INSERT INTO spawned_agents (id, repo_id, repo_url, branch, status, created_at)
        VALUES (?, ?, ?, ?, 'creating', unixepoch())`,
     );
-    this.stmtUpdateStatus = db.prepare(
-      `UPDATE spawned_agents SET status = ? WHERE id = ?`,
-    );
+    this.stmtUpdateStatus = db.prepare(`UPDATE spawned_agents SET status = ? WHERE id = ?`);
     this.stmtUpdateStarted = db.prepare(
       `UPDATE spawned_agents SET status = 'running', started_at = unixepoch() WHERE id = ?`,
     );
@@ -95,12 +94,8 @@ export class ContainerOrchestrator {
     this.stmtSetError = db.prepare(
       `UPDATE spawned_agents SET status = 'error', error_message = ? WHERE id = ?`,
     );
-    this.stmtGet = db.prepare(
-      `SELECT * FROM spawned_agents WHERE id = ?`,
-    );
-    this.stmtList = db.prepare(
-      `SELECT * FROM spawned_agents ORDER BY created_at DESC`,
-    );
+    this.stmtGet = db.prepare(`SELECT * FROM spawned_agents WHERE id = ?`);
+    this.stmtList = db.prepare(`SELECT * FROM spawned_agents ORDER BY created_at DESC`);
     this.stmtListByStatus = db.prepare(
       `SELECT * FROM spawned_agents WHERE status = ? ORDER BY created_at DESC`,
     );
@@ -120,8 +115,9 @@ export class ContainerOrchestrator {
 
   async spawn(opts: SpawnOptions): Promise<SpawnedAgentRecord> {
     // Enforce max container limit before spawning
-    const activeCount = this.list()
-      .filter((a) => ACTIVE_STATUSES.includes(a.status as ActiveStatus)).length;
+    const activeCount = this.list().filter((a) =>
+      ACTIVE_STATUSES.includes(a.status as ActiveStatus),
+    ).length;
     if (activeCount >= this.config.agentMaxContainers) {
       throw new Error(
         `Agent container limit reached (${activeCount}/${this.config.agentMaxContainers}). Stop or remove existing agents first.`,
@@ -145,17 +141,12 @@ export class ContainerOrchestrator {
       this.stmtUpdateWorktree.run(worktreePath, id);
 
       // Build env array
-      const agentToken = process.env.CHQ_AGENT_TOKEN ?? '';
-      const anthropicKey = process.env.ANTHROPIC_API_KEY ?? '';
       const hubUrl = `ws://hub:${this.config.port}/ws/agent`;
-
-      const env: string[] = [
-        `CHQ_AGENT_MACHINE_ID=${id}`,
-        `CHQ_AGENT_HUB_URL=${hubUrl}`,
-        `CHQ_AGENT_DEFAULT_CWD=/workspace`,
-        `ANTHROPIC_API_KEY=${anthropicKey}`,
-      ];
-      if (agentToken) env.push(`CHQ_AGENT_TOKEN=${agentToken}`);
+      const env = buildAgentContainerEnv({
+        machineId: id,
+        hubUrl,
+        agentToken: process.env.CHQ_AGENT_TOKEN,
+      });
 
       // Build bind mounts
       const binds: string[] = [`${worktreePath}:/workspace:rw`];
@@ -359,11 +350,10 @@ export class ContainerOrchestrator {
 
     this.logger.info({ bareRepoPath, worktreePath, branch }, 'Creating worktree');
 
-    execFileSync(
-      'git',
-      ['worktree', 'add', '--detach', worktreePath, `origin/${branch}`],
-      { ...execOpts, cwd: bareRepoPath },
-    );
+    execFileSync('git', ['worktree', 'add', '--detach', worktreePath, `origin/${branch}`], {
+      ...execOpts,
+      cwd: bareRepoPath,
+    });
   }
 
   private async prePullImage(image: string): Promise<void> {
@@ -415,7 +405,10 @@ export class ContainerOrchestrator {
       } catch {
         // Container does not exist in Docker — mark stopped
         this.stmtUpdateStopped.run(id);
-        this.logger.warn({ id, containerId }, 'Container not found during reconcile, marked stopped');
+        this.logger.warn(
+          { id, containerId },
+          'Container not found during reconcile, marked stopped',
+        );
       }
     }
   }

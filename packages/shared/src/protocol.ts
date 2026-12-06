@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { sessionRecordSchema, machineRecordSchema, queueTaskSchema, notificationRecordSchema, spawnedAgentRecordSchema } from './types.js';
+import {
+  sessionRecordSchema,
+  machineRecordSchema,
+  queueTaskSchema,
+  notificationRecordSchema,
+  spawnedAgentRecordSchema,
+} from './types.js';
 import {
   agentApprovalRequestMsg,
   hubApprovalDecisionMsg,
@@ -40,6 +46,7 @@ export const agentRegisterSchema = z.object({
   version: z.string(),
   maxSessions: z.number(),
   os: z.string(),
+  authUnsafe: z.boolean().optional(),
 });
 
 export const agentHeartbeatSchema = z.object({
@@ -75,9 +82,7 @@ export const agentSessionEndedSchema = z.object({
 export const agentRecordingUploadSchema = z.object({
   type: z.literal('agent:recording:upload'),
   sessionId: z.string(),
-  chunks: z.array(
-    z.object({ ts: z.number(), data: z.string().max(65536) }),
-  ).max(1000),
+  chunks: z.array(z.object({ ts: z.number(), data: z.string().max(65536) })).max(1000),
   final: z.boolean(),
 });
 
@@ -392,7 +397,11 @@ export type SessionViewerModeMessage = z.infer<typeof sessionViewerModeSchema>;
 export const sessionAckSchema = z.object({
   type: z.literal('session:ack'),
   sessionId: z.string(),
-  bytes: z.number().int().min(0).max(16 * 1024 * 1024),
+  bytes: z
+    .number()
+    .int()
+    .min(0)
+    .max(16 * 1024 * 1024),
 });
 export type SessionAckMessage = z.infer<typeof sessionAckSchema>;
 

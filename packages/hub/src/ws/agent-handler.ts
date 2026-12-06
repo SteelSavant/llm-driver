@@ -201,8 +201,21 @@ export class AgentHandler {
 
   private handleRegister(
     socket: WebSocket,
-    msg: { machineId: string; version: string; maxSessions: number; os: string },
+    msg: {
+      machineId: string;
+      version: string;
+      maxSessions: number;
+      os: string;
+      authUnsafe?: boolean;
+    },
   ): void {
+    if (msg.authUnsafe === true) {
+      this.app.log.error(
+        { machineId: msg.machineId },
+        'Machine registered as auth_unsafe: claude settings allow paid auth',
+      );
+    }
+
     // Clear any pending offline timer
     const timer = this.offlineTimers.get(msg.machineId);
     if (timer) {
@@ -240,7 +253,11 @@ export class AgentHandler {
     this.dal.updateMachineHeartbeat(
       msg.machineId,
       Math.floor(Date.now() / 1000),
-      JSON.stringify({ cpuPercent: msg.cpuPercent, memPercent: msg.memPercent, activeSessions: msg.activeSessions }),
+      JSON.stringify({
+        cpuPercent: msg.cpuPercent,
+        memPercent: msg.memPercent,
+        activeSessions: msg.activeSessions,
+      }),
     );
     // CAP-075 (story 012-005): persist heartbeat into the
     // machine_health_history time series so the dashboard sparklines
@@ -265,10 +282,16 @@ export class AgentHandler {
     } else {
       this.emptySnapshots.delete(msg.machineId);
     }
-    const { changedIds, upserted, ended } = this.dal.applyAgentViewSnapshot(msg.machineId, msg.sessions);
+    const { changedIds, upserted, ended } = this.dal.applyAgentViewSnapshot(
+      msg.machineId,
+      msg.sessions,
+    );
     this.syncAttention(msg.sessions, changedIds);
     if (changedIds.length === 0) return;
-    this.app.log.debug({ machineId: msg.machineId, upserted, ended }, 'Agent-view snapshot applied');
+    this.app.log.debug(
+      { machineId: msg.machineId, upserted, ended },
+      'Agent-view snapshot applied',
+    );
     for (const id of changedIds.slice(0, 50)) {
       const session = this.dal.getSession(id);
       if (session) this.broadcastToDashboard({ type: 'session:updated', session });
@@ -276,7 +299,10 @@ export class AgentHandler {
   }
 
   /** Feed agent-view `state` / `waitingFor` to the attention engine; ended sessions resolve their items. */
-  private syncAttention(sessions: Parameters<DAL['applyAgentViewSnapshot']>[1], changedIds: string[]): void {
+  private syncAttention(
+    sessions: Parameters<DAL['applyAgentViewSnapshot']>[1],
+    changedIds: string[],
+  ): void {
     const engine = this.attentionEngine;
     if (!engine) return;
     const present = new Set(sessions.map((s) => s.sessionId));
@@ -327,7 +353,10 @@ export class AgentHandler {
   ): void {
     const existing = this.dal.getSession(msg.sessionId);
     if (!existing || !machineId || existing.machine_id !== machineId) {
-      this.app.log.debug({ sessionId: msg.sessionId }, 'Ignoring session facts for unknown or foreign session');
+      this.app.log.debug(
+        { sessionId: msg.sessionId },
+        'Ignoring session facts for unknown or foreign session',
+      );
       return;
     }
     this.dal.updateSessionFacts(msg.sessionId, {
@@ -339,7 +368,10 @@ export class AgentHandler {
     this.broadcastToDashboard({ type: 'session:updated', session });
   }
 
-  private handleSessionOutput(msg: { sessionId: string; chunks: Array<{ ts: number; data: string }> }): void {
+  private handleSessionOutput(msg: {
+    sessionId: string;
+    chunks: Array<{ ts: number; data: string }>;
+  }): void {
     this.dal.updateSession(msg.sessionId, {
       lastActivityAt: Math.floor(Date.now() / 1000),
     });
@@ -409,14 +441,8 @@ export class AgentHandler {
     this.app.log.info({ workspaceId: msg.workspaceId, path: msg.path }, 'Workspace ready');
   }
 
-  private handleWorkspaceError(msg: {
-    workspaceId: string;
-    error: string;
-    phase: string;
-  }): void {
-    this.db
-      .prepare("UPDATE workspaces SET status = 'cleanup' WHERE id = ?")
-      .run(msg.workspaceId);
+  private handleWorkspaceError(msg: { workspaceId: string; error: string; phase: string }): void {
+    this.db.prepare("UPDATE workspaces SET status = 'cleanup' WHERE id = ?").run(msg.workspaceId);
     this.broadcastToDashboard({
       type: 'workspace:updated',
       workspaceId: msg.workspaceId,
@@ -432,20 +458,16 @@ export class AgentHandler {
 
   // ── E007: Container sandbox lifecycle handlers ───────────────────────────
 
-  private handleContainerCreated(msg: {
-    jobId: string;
-    containerId: string;
-  }): void {
+  private handleContainerCreated(msg: { jobId: string; containerId: string }): void {
     this.db
-      .prepare("UPDATE jobs SET status = 'preparing' WHERE id = ? AND status IN ('pending', 'provisioning')")
+      .prepare(
+        "UPDATE jobs SET status = 'preparing' WHERE id = ? AND status IN ('pending', 'provisioning')",
+      )
       .run(msg.jobId);
     this.app.log.info({ jobId: msg.jobId, containerId: msg.containerId }, 'Container created');
   }
 
-  private handleContainerStarted(msg: {
-    jobId: string;
-    containerId: string;
-  }): void {
+  private handleContainerStarted(msg: { jobId: string; containerId: string }): void {
     this.db
       .prepare(
         "UPDATE jobs SET status = 'running', started_at = unixepoch() WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled')",
@@ -461,10 +483,7 @@ export class AgentHandler {
     this.app.log.info({ jobId: msg.jobId, containerId: msg.containerId }, 'Container started');
   }
 
-  private handleContainerStdout(msg: {
-    containerId: string;
-    data: string;
-  }): void {
+  private handleContainerStdout(msg: { containerId: string; data: string }): void {
     // Forward output to dashboard so live streaming works for container jobs.
     // We use the containerId as the stream identifier so the dashboard can
     // subscribe to it independently of session IDs.
@@ -506,7 +525,12 @@ export class AgentHandler {
     });
 
     this.app.log.info(
-      { jobId: msg.jobId, containerId: msg.containerId, exitCode: msg.exitCode, status: finalStatus },
+      {
+        jobId: msg.jobId,
+        containerId: msg.containerId,
+        exitCode: msg.exitCode,
+        status: finalStatus,
+      },
       'Container exited',
     );
   }

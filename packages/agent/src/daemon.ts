@@ -27,17 +27,35 @@ import {
   listTmuxClients,
   type TmuxPane,
 } from './tmux.js';
-import { planTmuxAttach, fitOwnClient, checkPaneRoot, readTmuxPanePath, PaneRootCache } from './tmux-attach.js';
+import {
+  planTmuxAttach,
+  fitOwnClient,
+  checkPaneRoot,
+  readTmuxPanePath,
+  PaneRootCache,
+} from './tmux-attach.js';
 import { rehostSession, defaultRehostDeps } from './rehost.js';
 import { readTranscript, type TranscriptMessage } from './transcript.js';
 import { WsClient } from './ws-client.js';
+import {
+  checkClaudeSettings,
+  claudeConfigDir,
+  claudeSettingsPaths,
+  defaultAuthSettingsDeps,
+  type AuthSettingsReport,
+} from './auth-settings-check.js';
 import { readStartFacts, readEndDiff } from './session-facts.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
 import { writeHooksConfig } from './hooks-config.js';
 import { ContainerPool } from './container-pool.js';
 import { getDefaultSecurityConfig } from './container-security.js';
-import { ensureRepoCloned, createWorktree, commitAndPush, removeWorktree } from './container-worktree.js';
+import {
+  ensureRepoCloned,
+  createWorktree,
+  commitAndPush,
+  removeWorktree,
+} from './container-worktree.js';
 import { runSetupPipeline } from './container-setup.js';
 import type { OutputChunk } from '@chq/shared';
 import pino from 'pino';
@@ -52,7 +70,8 @@ const CONTAINER_IMAGE = process.env.CHQ_CONTAINER_IMAGE ?? 'chq-agent:local';
 // Base path for cloned repos on this agent machine
 const execFileAsync = promisify(execFile);
 
-const REPOS_BASE_PATH = process.env.CHQ_REPOS_PATH ?? path.join(process.env.HOME ?? '/tmp', '.chq', 'repos');
+const REPOS_BASE_PATH =
+  process.env.CHQ_REPOS_PATH ?? path.join(process.env.HOME ?? '/tmp', '.chq', 'repos');
 
 // Track per-container metadata needed for post-exit cleanup
 interface ContainerMeta {
@@ -144,14 +163,45 @@ export class Daemon {
       version: '0.1.0',
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
+      authUnsafe: () => this.authUnsafe,
       onMessage: (msg) => this.handleHubMessage(msg),
     });
+  }
+
+  /** True when `claude` settings allow paid auth (or could not be checked); reported on every register. */
+  private authUnsafe = false;
+
+  private checkAuthSettings(): void {
+    let report: AuthSettingsReport;
+    try {
+      report = checkClaudeSettings(
+        claudeSettingsPaths(
+          claudeConfigDir(process.env, os.homedir()),
+          this.config.defaultCwd ? [this.config.defaultCwd] : [],
+        ),
+        defaultAuthSettingsDeps,
+      );
+    } catch (err) {
+      log.error({ err }, 'claude settings check failed: machine is auth_unsafe');
+      this.authUnsafe = true;
+      return;
+    }
+    this.authUnsafe = report.unsafe;
+    if (report.unsafe) {
+      log.error(
+        { findings: report.findings },
+        'claude settings allow paid auth: machine is auth_unsafe',
+      );
+    }
   }
 
   async start(): Promise<void> {
     log.info({ machineId: this.config.machineId }, 'Starting agent daemon');
     log.info(
-      { sockets: this.exposedTmuxSockets(), exposeDefaultTmuxSocket: this.config.exposeDefaultTmuxSocket },
+      {
+        sockets: this.exposedTmuxSockets(),
+        exposeDefaultTmuxSocket: this.config.exposeDefaultTmuxSocket,
+      },
       'tmux sockets exposed',
     );
 
@@ -162,6 +212,8 @@ export class Daemon {
     }
     // Sessions spawned by the agent inherit the machine id for hook headers
     process.env.CHQ_MACHINE_ID ??= this.config.machineId;
+
+    this.checkAuthSettings();
 
     // Write Claude Code hooks config before spawning any sessions
     writeHooksConfig(this.config.hubUrl, { machineId: this.config.machineId });
@@ -254,7 +306,7 @@ export class Daemon {
     this.containerPool.on('container:stdout', (id: string, data: string) => {
       // Look up the actual Docker container ID for the message
       const containers = this.containerPool.list();
-      const entry = containers.find(c => c.id === id);
+      const entry = containers.find((c) => c.id === id);
       if (!entry) return;
       this.wsClient.send({
         type: 'agent:container:stdout',
@@ -280,7 +332,7 @@ export class Daemon {
       );
 
       const containers = this.containerPool.list();
-      const entry = containers.find(c => c.id === id);
+      const entry = containers.find((c) => c.id === id);
       const containerId = entry?.containerId ?? id;
 
       this.wsClient.send({
@@ -469,7 +521,10 @@ export class Daemon {
       throw new Error('Container pool at capacity');
     }
 
-    log.info({ jobId: msg.jobId, repoUrl: msg.repoUrl, branch: msg.branch }, 'Creating container for job');
+    log.info(
+      { jobId: msg.jobId, repoUrl: msg.repoUrl, branch: msg.branch },
+      'Creating container for job',
+    );
 
     // Ensure repos base directory exists
     mkdirSync(REPOS_BASE_PATH, { recursive: true });
@@ -495,7 +550,10 @@ export class Daemon {
 
     // Run setup pipeline before launching the main container
     if (msg.setupCommands.length > 0 || msg.preFlightCommands.length > 0) {
-      log.info({ jobId: msg.jobId, setupCount: msg.setupCommands.length }, 'Running setup pipeline');
+      log.info(
+        { jobId: msg.jobId, setupCount: msg.setupCommands.length },
+        'Running setup pipeline',
+      );
       const Docker = (await import('dockerode')).default;
       const docker = new Docker();
       const setupResult = await runSetupPipeline(docker, {
@@ -556,7 +614,7 @@ export class Daemon {
    * We find the pool entry by matching containerId.
    */
   private async handleContainerStop(containerId: string): Promise<void> {
-    const entry = this.containerPool.list().find(c => c.containerId === containerId);
+    const entry = this.containerPool.list().find((c) => c.containerId === containerId);
     if (!entry) {
       log.warn({ containerId }, 'Container stop: not found in pool');
       return;
@@ -569,7 +627,7 @@ export class Daemon {
    * Hub→Agent: remove a container by its Docker container ID.
    */
   private async handleContainerRemove(containerId: string): Promise<void> {
-    const entry = this.containerPool.list().find(c => c.containerId === containerId);
+    const entry = this.containerPool.list().find((c) => c.containerId === containerId);
     if (!entry) {
       log.warn({ containerId }, 'Container remove: not found in pool');
       return;
@@ -583,7 +641,12 @@ export class Daemon {
     this.containerMeta.delete(entry.id);
   }
 
-  private handleSessionStart(msg: { sessionId: string; prompt: string; cwd: string; flags: string[] }): void {
+  private handleSessionStart(msg: {
+    sessionId: string;
+    prompt: string;
+    cwd: string;
+    flags: string[];
+  }): void {
     if (!this.pool.hasCapacity) {
       log.warn({ sessionId: msg.sessionId }, 'No capacity for new session');
       return;
@@ -592,7 +655,10 @@ export class Daemon {
     const root = this.config.defaultCwd;
     const cwd = msg.cwd || root || process.cwd();
     if (!root || !isWithinRoot(root, cwd)) {
-      log.warn({ sessionId: msg.sessionId, hasRoot: Boolean(root) }, 'Session start rejected: cwd outside project root');
+      log.warn(
+        { sessionId: msg.sessionId, hasRoot: Boolean(root) },
+        'Session start rejected: cwd outside project root',
+      );
       this.wsClient.send({
         type: 'agent:session:ended',
         sessionId: msg.sessionId,
@@ -686,26 +752,28 @@ export class Daemon {
       const panes = await listTmuxPanes({ sockets: this.exposedTmuxSockets() });
       const paneMap = new Map<string, { pane: TmuxPane; terminal: boolean }>();
       const claudePaneIds = new Set<string>();
-      const sessions: AgentViewSessionInfo[] = listed.filter((s) => !isEndedAgentSession(s)).map((s) => {
-        const pane = s.pid !== undefined ? findPaneForPid(s.pid, panes) : null;
-        if (pane) {
-          paneMap.set(s.sessionId, { pane, terminal: false });
-          claudePaneIds.add(`${pane.socket}:${pane.paneId}`);
-        }
-        return {
-        sessionId: s.sessionId,
-        kind: s.kind,
-        status: agentDisplayStatus(s),
-        name: s.name,
-        cwd: s.cwd,
-        startedAt: s.startedAt,
-        pid: s.pid,
-        // Best guess: agent view attaches background sessions; interactive ones may not be attachable.
-        attachable: pane !== null || s.kind !== 'interactive',
-        state: s.state ?? undefined,
-        waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
-        };
-      });
+      const sessions: AgentViewSessionInfo[] = listed
+        .filter((s) => !isEndedAgentSession(s))
+        .map((s) => {
+          const pane = s.pid !== undefined ? findPaneForPid(s.pid, panes) : null;
+          if (pane) {
+            paneMap.set(s.sessionId, { pane, terminal: false });
+            claudePaneIds.add(`${pane.socket}:${pane.paneId}`);
+          }
+          return {
+            sessionId: s.sessionId,
+            kind: s.kind,
+            status: agentDisplayStatus(s),
+            name: s.name,
+            cwd: s.cwd,
+            startedAt: s.startedAt,
+            pid: s.pid,
+            // Best guess: agent view attaches background sessions; interactive ones may not be attachable.
+            attachable: pane !== null || s.kind !== 'interactive',
+            state: s.state ?? undefined,
+            waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : undefined,
+          };
+        });
       const bgIds = new Set(sessions.map((x) => x.sessionId));
       for (const [id, cwd] of this.bgFactsSeen) {
         if (bgIds.has(id)) continue;
@@ -722,7 +790,12 @@ export class Daemon {
       for (const pane of panes) {
         if (claudePaneIds.has(`${pane.socket}:${pane.paneId}`)) continue;
         if (pane.socket !== 'chq' && !(root && isWithinRoot(root, pane.cwd))) continue;
-        const sessionId = tmuxPaneSessionId(this.config.machineId, pane.socket, pane.paneId, pane.sessionName);
+        const sessionId = tmuxPaneSessionId(
+          this.config.machineId,
+          pane.socket,
+          pane.paneId,
+          pane.sessionName,
+        );
         seen.add(sessionId);
         let startedAt = pane.createdAt;
         if (startedAt === 0) {
@@ -734,7 +807,10 @@ export class Daemon {
           sessionId,
           kind: 'terminal',
           status: 'running',
-          name: `${pane.sessionName}:${pane.windowIndex}.${pane.paneIndex} ${pane.command}`.slice(0, 120),
+          name: `${pane.sessionName}:${pane.windowIndex}.${pane.paneIndex} ${pane.command}`.slice(
+            0,
+            120,
+          ),
           cwd: pane.cwd,
           startedAt,
           pid: pane.panePid,
@@ -770,11 +846,20 @@ export class Daemon {
     this.wsClient.send({ type: 'agent:bg:error', op, message: message.slice(0, 500), ...ids });
   }
 
-  private async handleBgStart(msg: { requestId: string; prompt: string; cwd: string }): Promise<void> {
+  private async handleBgStart(msg: {
+    requestId: string;
+    prompt: string;
+    cwd: string;
+  }): Promise<void> {
     const root = this.config.defaultCwd;
     if (!root || !isWithinRoot(root, msg.cwd)) {
-      log.warn({ requestId: msg.requestId, hasRoot: Boolean(root) }, 'Background start rejected: cwd outside project root');
-      this.sendBgError('start', 'cwd is outside the allowed project root', { requestId: msg.requestId });
+      log.warn(
+        { requestId: msg.requestId, hasRoot: Boolean(root) },
+        'Background start rejected: cwd outside project root',
+      );
+      this.sendBgError('start', 'cwd is outside the allowed project root', {
+        requestId: msg.requestId,
+      });
       return;
     }
     try {
@@ -831,7 +916,10 @@ export class Daemon {
       let state: TmuxAttachState | undefined;
       if (entry) {
         if (entry.pane.socket === 'default' && !this.config.exposeDefaultTmuxSocket) {
-          log.warn({ sessionId: msg.sessionId }, 'Attach rejected: default tmux socket not exposed');
+          log.warn(
+            { sessionId: msg.sessionId },
+            'Attach rejected: default tmux socket not exposed',
+          );
           this.sendBgError(
             'attach',
             'This machine does not expose its own tmux server; set exposeDefaultTmuxSocket in the agent config',
@@ -839,7 +927,11 @@ export class Daemon {
           );
           return;
         }
-        const verdict = await checkPaneRoot({ readPanePath: readTmuxPanePath }, entry.pane, this.config.defaultCwd);
+        const verdict = await checkPaneRoot(
+          { readPanePath: readTmuxPanePath },
+          entry.pane,
+          this.config.defaultCwd,
+        );
         if (!verdict.ok) {
           log.warn({ sessionId: msg.sessionId }, 'Attach rejected: pane outside project root');
           this.sendBgError('attach', verdict.reason, { sessionId: msg.sessionId });
@@ -849,7 +941,12 @@ export class Daemon {
         const plan = planTmuxAttach(entry.pane, msg.mode ?? 'control', existing);
         attachOpts = { ...opts, override: plan.override };
         sharedSize = plan.sharedSize;
-        state = { readonly: plan.readonly, socket: entry.pane.socket, paneId: entry.pane.paneId, sharedSize: plan.sharedSize };
+        state = {
+          readonly: plan.readonly,
+          socket: entry.pane.socket,
+          paneId: entry.pane.paneId,
+          sharedSize: plan.sharedSize,
+        };
       }
       this.attachPool.attach(msg.sessionId, attachOpts);
       if (state) this.tmuxAttached.set(msg.sessionId, state);
@@ -898,12 +995,16 @@ export class Daemon {
   private withTmuxOverride(sessionId: string, opts: AttachOptions): AttachOptions {
     const entry = this.tmuxPanes.get(sessionId);
     // Replier attaches are short-lived and must never resize a window someone is watching.
-    return entry ? { ...opts, override: tmuxAttachCommand(entry.pane, { ignoreSize: true }) } : opts;
+    return entry
+      ? { ...opts, override: tmuxAttachCommand(entry.pane, { ignoreSize: true }) }
+      : opts;
   }
 
   private async handleBgStop(sessionId: string): Promise<void> {
     if (this.tmuxPanes.get(sessionId)?.terminal) {
-      this.sendBgError('stop', 'Terminals are not stopped from claudeHQ; close them in tmux', { sessionId });
+      this.sendBgError('stop', 'Terminals are not stopped from claudeHQ; close them in tmux', {
+        sessionId,
+      });
       return;
     }
     this.attachPool.detach(sessionId);
@@ -931,52 +1032,97 @@ export class Daemon {
       reply({ ok: true, forkedSessionId: res.forkedSessionId });
     } catch (err) {
       log.error({ sessionId, err }, 'Background reply failed');
-      reply({ ok: false, error: (err instanceof Error ? err.message : 'reply failed').slice(0, 500) });
+      reply({
+        ok: false,
+        error: (err instanceof Error ? err.message : 'reply failed').slice(0, 500),
+      });
     }
   }
 
-  private async handleTranscript(requestId: string, sessionId: string, limit: number): Promise<void> {
-    const send = (r: { ok: boolean; messages?: TranscriptMessage[]; truncated?: boolean; error?: string }): void => {
+  private async handleTranscript(
+    requestId: string,
+    sessionId: string,
+    limit: number,
+  ): Promise<void> {
+    const send = (r: {
+      ok: boolean;
+      messages?: TranscriptMessage[];
+      truncated?: boolean;
+      error?: string;
+    }): void => {
       try {
-        this.wsClient.send({ type: 'agent:session:transcript', requestId, sessionId, messages: [], ...r });
+        this.wsClient.send({
+          type: 'agent:session:transcript',
+          requestId,
+          sessionId,
+          messages: [],
+          ...r,
+        });
       } catch (err) {
         log.error({ sessionId, err }, 'Transcript reply failed to send');
       }
     };
     try {
-      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const sessions = await listAgentSessions({
+        claudeBinary: this.config.claudeBinary,
+        all: true,
+      });
       const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
       const root = this.config.defaultCwd;
       if (!target) throw new Error('session not found');
-      if (!root || !isWithinRoot(root, target.cwd)) throw new Error('session cwd is outside the allowed project root');
+      if (!root || !isWithinRoot(root, target.cwd))
+        throw new Error('session cwd is outside the allowed project root');
       const res = await readTranscript(sessionId, { limit });
       send({ ok: true, messages: res.messages, truncated: res.truncated });
     } catch (err) {
       log.warn({ sessionId, err }, 'Transcript read failed');
-      send({ ok: false, error: (err instanceof Error ? err.message : 'transcript failed').slice(0, 500) });
+      send({
+        ok: false,
+        error: (err instanceof Error ? err.message : 'transcript failed').slice(0, 500),
+      });
     }
   }
 
   private async handleRehost(requestId: string, sessionId: string): Promise<void> {
     const send = (ok: boolean, error?: string): void => {
       try {
-        this.wsClient.send({ type: 'agent:session:rehosted', requestId, sessionId, ok, ...(error ? { error } : {}) });
+        this.wsClient.send({
+          type: 'agent:session:rehosted',
+          requestId,
+          sessionId,
+          ok,
+          ...(error ? { error } : {}),
+        });
       } catch (err) {
         log.error({ sessionId, err }, 'Rehost reply failed to send');
       }
     };
     try {
-      const sessions = await listAgentSessions({ claudeBinary: this.config.claudeBinary, all: true });
+      const sessions = await listAgentSessions({
+        claudeBinary: this.config.claudeBinary,
+        all: true,
+      });
       const target = sessions.find((s) => s.sessionId.toLowerCase() === sessionId.toLowerCase());
       await rehostSession(
-        target && { sessionId: target.sessionId, pid: target.pid, cwd: target.cwd, kind: target.kind },
-        defaultRehostDeps({ projectRoot: this.config.defaultCwd, claudeBinary: this.config.claudeBinary }),
+        target && {
+          sessionId: target.sessionId,
+          pid: target.pid,
+          cwd: target.cwd,
+          kind: target.kind,
+        },
+        defaultRehostDeps({
+          projectRoot: this.config.defaultCwd,
+          claudeBinary: this.config.claudeBinary,
+        }),
       );
       log.info({ sessionId }, 'Session restarted in claudeHQ');
       void this.syncBgSessions();
       send(true);
     } catch (err) {
-      log.warn({ sessionId, err: err instanceof Error ? err.message : 'rehost failed' }, 'Rehost failed');
+      log.warn(
+        { sessionId, err: err instanceof Error ? err.message : 'rehost failed' },
+        'Rehost failed',
+      );
       send(false, (err instanceof Error ? err.message : 'restart failed').slice(0, 500));
     }
   }
@@ -990,7 +1136,10 @@ export class Daemon {
       log.warn({ sessionId }, 'Background reply rejected: cwd outside project root');
       throw new AgentViewError('session cwd is outside the allowed project root');
     }
-    const res = await sendFollowUp(sessionId, text, { claudeBinary: this.config.claudeBinary, cwd: target?.cwd });
+    const res = await sendFollowUp(sessionId, text, {
+      claudeBinary: this.config.claudeBinary,
+      cwd: target?.cwd,
+    });
     void this.syncBgSessions();
     return res;
   }
@@ -1006,7 +1155,9 @@ export class Daemon {
           }
           if (this.paneRootCache.claimReport(sessionId)) {
             log.warn({ sessionId }, 'Input rejected: pane outside project root');
-            this.sendBgError('attach', reason ?? 'Terminal is outside the project root', { sessionId });
+            this.sendBgError('attach', reason ?? 'Terminal is outside the project root', {
+              sessionId,
+            });
             this.attachPool.detach(sessionId);
           }
         };
