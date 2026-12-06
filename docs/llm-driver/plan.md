@@ -28,6 +28,7 @@ Which package is which service, and how each is built and deployed: [services.md
 
 - **Home server (LAN):** the claudeHQ hub, its SQLite database and the dashboard (this is "the interface on the MCP server"). It is neither the Arch box nor a sandbox.
 - **Sandboxes (LAN, one or more):** a claudeHQ agent on each, with the project checkouts and the `claude` CLI logged in to your subscription. A project lives on one sandbox, so GPU projects go to a sandbox with a GPU.
+- **llm-driver itself (the Arch box):** this repo is developed on the Arch box, so the Arch box also runs an agent whose only project root is this repo, and the driver runs this repo's own tracks there (OPS-008). Sandboxes are for other projects. Each project's tickets live in its own checkout, excluded from git.
 - **Home server networking:** the server's existing nginx terminates TLS and reverse-proxies the hub (HTTP and WebSockets); the hub listens on localhost only. Everything stays on the LAN; no Tailscale, ever.
 - **GPU machines (the Arch box, and any others later):** the advisor daemon (`packages/advisor`) runs in a Docker container with GPU access (NVIDIA container toolkit, no published ports). It loads a Qwen3 GGUF model in-process with node-llama-cpp (CUDA) and connects **out** to the hub over `wss://…/ws/advisor` with a per-host token. It opens no port and there is no LLM server (no Ollama), so the model can only be reached through the daemon's fixed request kinds. The hub keeps a registry of connected advisors and asks the highest-priority one; a machine that's powered off is simply absent. You open the dashboard in a browser on the Arch box.
 
@@ -53,11 +54,12 @@ Which package is which service, and how each is built and deployed: [services.md
 3. **Outcome classification** from claudeHQ hooks (`routes/hooks.ts` already receives all of these):
    - `PreToolUse` with matcher `AskUserQuestion` → **question triage** (step 3a). This covers the orchestrator relaying a lead's `NEEDS_USER`, and also the skill's own housekeeping questions.
    - `Stop` with `background_tasks` non-empty → still working (the orchestrator is waiting on a lead). Ignore it.
-   - `Stop` with no background tasks: parse `last_assistant_message`. Track complete (the skill's Finish table) → danger review (step 5) → **IDLE**, and the next round starts a fresh chat. If the message contains `BLOCKED` / `MISSING PREREQUISITE`, or anything unclassifiable → **HELD(blocked)**.
+   - `Stop` with no background tasks: parse `last_assistant_message`. Track complete (the skill's Finish table; the skill has merged the track into `main` and deleted its branch) → completion checks and danger review (step 5) → **IDLE**, and the next round starts a fresh chat from `main`. A merge that failed (conflict, or the gate failing on the merged result) → **HELD(blocked)**. If the message contains `BLOCKED` / `MISSING PREREQUISITE`, or anything unclassifiable → **HELD(blocked)**.
    - `StopFailure` with `error: rate_limit` → global **WAITING_RESET** (step 4). The session is kept for resume.
    - `Notification` `permission_prompt` that isn't auto-resolved → goes to claudeHQ's approvals; on timeout → **HELD(permission)**.
    - Watchdog: no hook event for N minutes (default 45) → **HELD(stalled)**.
    - Optional `LLM_DRIVER=1` mode in each project's `ticket-track/SKILL.md` ends the final message with fixed `TRACK:` marker lines. See [skill-contract.md](skill-contract.md).
+   - **A finished track merges itself.** In every mode, once every ticket on a track is approved and committed, the skill merges the track branch into `main` (`--no-ff`, `Merge track <key>: <name>`), runs the commit gate on the result, and deletes the branch. A conflict or a failing gate undoes the merge and keeps the branch. Nothing is ever pushed; pushing `main` is always your step. This is what lets the driver run track after track with no one touching the checkout.
 
 3a. **Question triage** (new: `driver/triage.ts`). Not every question means Claude is stuck. ticket-track also asks things such as "offer to run the next track", "should I ticket these follow-ups?" and "the tree is dirty: commit, stash or stop?".
    - The hook payload carries the structured questions and options. Classify each into a fixed enum: `next_track_offer` | `followup_ticketing` | `dirty_tree` | `missing_prereq_fix` | `design_question` | `other`.
@@ -78,7 +80,8 @@ Which package is which service, and how each is built and deployed: [services.md
 
 5. **Danger review** (two layers).
    - Hard policy (claudeHQ `approvals/engine.ts` + `risk-classifier.ts`): deny `git push`, `rm -rf` outside the repo, `sudo`, writes outside the project path, and network deploy commands. A denial also marks the project **HELD(danger)**.
-   - After each track completes, the advisor reviews `git log` for the track branch, `git diff --stat master...`, and the leads' summaries from the last message. It returns `{verdict: "ok" | "hold", reason}`; `hold` → **HELD(review)**.
+   - After each track completes, the hub first runs fixed checks that need no LLM: the checkout is on `main` with a clean tree, the last commit is the track's merge, the track branch is gone and nothing was pushed. A failure → **HELD(review)**. Follow-ups are saved either way.
+   - Then the advisor reviews the merged work (`git log` and `git diff --stat` of the merge against `main` before it) and the leads' summaries from the last message. It returns `{verdict: "ok" | "hold", reason}`; `hold` → **HELD(review)**. The work is merged locally but not pushed, so a hold stops anything more being built on it until you keep it or revert the merge.
    - If no advisor is available, the review **waits**: the project is **HELD(review)** "awaiting advisor", the query is retried as soon as an advisor connects, and the user can answer it in the advisor's place from the dashboard. An `ok` then releases the project as normal.
 
 6. **Local LLM advisor** (new package `packages/advisor`; hub side `driver/advisor.ts` + `driver/mcp.ts`).
@@ -93,7 +96,7 @@ Which package is which service, and how each is built and deployed: [services.md
 7. **Dashboard** (extend claudeHQ's Nuxt app).
    - Driver bar: global state, 5h/7d gauges with reset times, Start/Stop button (Stop = manual **STOPPED**), the next planned project, and the advisor's status (online host and model, or offline) with the count of waiting advisor queries.
    - **Advisor** page (`/advisor`): connected advisors, an offline banner, and the waiting queries with forms to answer them in the advisor's place.
-   - **Held** view, built on claudeHQ's attention/inbox: reason, project, the question or flagged command, a full transcript viewer (render the session JSONL from `~/.claude/projects/<slug>/<id>.jsonl` via `agent/transcript.ts`), and actions: *Attach* (xterm into the background session to work with Claude yourself), *Answer & resume* (type a reply → `bg-reply` → back to ACTIVE when the driver is running), *Release* (back to IDLE), *Discard* (kill the session and revert the uncommitted status change).
+   - **Held** view, built on claudeHQ's attention/inbox: reason, project, the question or flagged command, a full transcript viewer (render the session JSONL from `~/.claude/projects/<slug>/<id>.jsonl` via `agent/transcript.ts`), and actions: *Attach* (xterm into the background session to work with Claude yourself), *Answer & resume* (type a reply → `bg-reply` → back to ACTIVE when the driver is running), *Release* (back to IDLE), *Discard* (kill the session; an `In Progress` ticket counts as open to the planner, so the next session picks it up again).
    - Projects page: priority editing and enable/disable (writes `projects.yaml`).
    - Optional: ntfy push on HELD and STOPPED, using claudeHQ's `NotificationEngine`, which exists but is never instantiated.
 
