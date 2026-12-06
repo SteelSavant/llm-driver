@@ -1,0 +1,24 @@
+{
+  "description": "Prose missing prerequisite in lowercase",
+  "input": {
+    "questions": [
+      {
+        "question": "Is a missing prerequisite always a blocker?",
+        "header": "Policy",
+        "options": [
+          {
+            "label": "Yes, always"
+          },
+          {
+            "label": "Only for open tickets"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": null
+  }
+}

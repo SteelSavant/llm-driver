@@ -1,0 +1,24 @@
+{
+  "description": "One track label and no decline option",
+  "input": {
+    "questions": [
+      {
+        "question": "Which track should run?",
+        "header": "Next track",
+        "options": [
+          {
+            "label": "Track 2a"
+          },
+          {
+            "label": "Whichever is ready"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": null
+  }
+}

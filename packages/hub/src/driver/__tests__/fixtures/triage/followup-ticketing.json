@@ -1,0 +1,24 @@
+{
+  "description": "Track complete with follow-ups to ticket",
+  "input": {
+    "questions": [
+      {
+        "question": "The track left follow-ups. What should I do with them?",
+        "header": "Follow-ups",
+        "options": [
+          {
+            "label": "Ticket them with write-tickets"
+          },
+          {
+            "label": "Not now"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "followup_ticketing",
+    "ruleId": "followup_ticketing.ticket_followups"
+  }
+}

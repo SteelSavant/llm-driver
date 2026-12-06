@@ -201,3 +201,18 @@ export {
   askUserQuestionSchema,
   askUserQuestionInputSchema,
 } from './driver-hooks.js';
+
+// Driver triage
+export {
+  TRIAGE_CATEGORIES,
+  type TriageCategory,
+  type TriageSource,
+  type TriageAdvisorError,
+  type TriageAction,
+  type TriageFixture,
+  triageCategorySchema,
+  triageSourceSchema,
+  triageAdvisorErrorSchema,
+  triageActionSchema,
+  triageFixtureSchema,
+} from './driver-triage.js';

@@ -1,0 +1,24 @@
+{
+  "description": "Design question that mentions the next track but has no track label or ticket structure",
+  "input": {
+    "questions": [
+      {
+        "question": "Should the next track also cover the retry path?",
+        "header": "Scope",
+        "options": [
+          {
+            "label": "Yes"
+          },
+          {
+            "label": "No"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": null
+  }
+}

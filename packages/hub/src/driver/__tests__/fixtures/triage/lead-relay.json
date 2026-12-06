@@ -1,0 +1,25 @@
+{
+  "description": "Orchestrator relays a lead's design question with a recommended option",
+  "input": {
+    "questions": [
+      {
+        "question": "DRV-006 needs a decision: should held items persist across restarts?",
+        "header": "DRV-006",
+        "options": [
+          {
+            "label": "Persist them (Recommended)",
+            "description": "Survives a hub restart"
+          },
+          {
+            "label": "Keep in memory"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "design_question",
+    "ruleId": "design_question.lead_relay"
+  }
+}
