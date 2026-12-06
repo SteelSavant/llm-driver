@@ -235,3 +235,17 @@ export {
 
 // Track merge
 export { mergeApprovedLine } from './track-merge.js';
+
+export {
+  PROJECT_ID_PATTERN,
+  STEERING_VALUE_PATTERN,
+  steeringFlagSchema,
+  steeringBySchema,
+  steeringFilterSchema,
+  projectConfigSchema,
+  projectsFileSchema,
+  projectPatchSchema,
+  type SteeringFilter,
+  type ProjectConfig,
+  type ProjectPatch,
+} from './driver-projects.js';
