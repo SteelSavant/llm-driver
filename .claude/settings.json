@@ -8,16 +8,12 @@
       "Bash(turbo *)",
       "Bash(gh issue *)",
       "Bash(gh label *)",
-      "Bash(gh pr *)",
-      "Bash(gh api *)",
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git branch *)",
-      "Bash(git push *)",
-      "Bash(git pull *)",
       "Bash(python3 *)",
       "Bash(mkdir *)",
       "Bash(ls *)",
@@ -34,10 +30,7 @@
       "WebFetch(domain:fastify.dev)",
       "WebFetch(domain:xtermjs.org)"
     ],
-    "deny": [
-      "Bash(rm -rf *)",
-      "Bash(pnpm publish *)"
-    ]
+    "deny": ["Bash(rm -rf *)", "Bash(pnpm publish *)"]
   },
   "env": {
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"

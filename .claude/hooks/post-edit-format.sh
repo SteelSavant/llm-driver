@@ -1,18 +1,21 @@
 #!/bin/bash
 # Post-edit formatting: run Prettier on edited files
-# Receives tool input via CLAUDE_TOOL_INPUT env var
+# Reads the hook JSON from stdin (tool_input.file_path). Always exits 0:
+# a Prettier failure must not block.
 
-TOOL_INPUT="${CLAUDE_TOOL_INPUT:-}"
-FILE_PATH=$(echo "$TOOL_INPUT" | jq -r '.file_path // empty' 2>/dev/null)
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 if [ -z "$FILE_PATH" ]; then
   exit 0
 fi
 
+PRETTIER="$ROOT/node_modules/.bin/prettier"
+[ -x "$PRETTIER" ] || exit 0
+
 # Only format supported file types
 case "$FILE_PATH" in
   *.ts|*.tsx|*.vue|*.json|*.css|*.html)
-    npx prettier --write "$FILE_PATH" 2>/dev/null || true
+    "$PRETTIER" --write "$FILE_PATH" >/dev/null 2>&1 || true
     ;;
 esac
 
