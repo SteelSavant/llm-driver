@@ -44,7 +44,7 @@ First check for driver mode, which changes what Preflight and Finish do. See [Dr
 2. Run the commit gate, `python scripts/check.py`. Every lead must pass it before committing. If it fails on a clean tree, every ticket would block on code it didn't touch. Stop, show the user the failing steps, and point them to the baseline-cleanup ticket in `tickets/tooling/`, if it is still open.
 3. Run `check`. It must print `ok`. The planner judges readiness from the Prerequisites column alone, so a missing prerequisite makes a track look ready when it isn't. If `check` reports problems, don't pick a track. Show the user the problems and fix the ticket graph first, following "Prerequisites must be complete" in `CLAUDE.md`. Ask the user wherever a fix needs a design choice, such as which of two tickets owns a shared type.
 4. Choose the track. See [Steering the pick](#steering-the-pick).
-5. Branch: if the current branch is `master` or `main`, create and switch to `track/<key>-<name-slug>`, for example `track/2-model`. If you are already on a `track/...` branch, stay on it. Never push.
+5. Branch, and record the base branch the track merges into at the end. If the current branch is `master` or `main`, that branch is the base. Create and switch to `track/<key>-<name-slug>`, for example `track/2-model`. If you are already on a `track/...` branch, stay on it. The base is then `main` if it exists (`git rev-parse --verify --quiet main`), else `master`. Never push.
 6. Run `plan <track>` and show it to the user as a short numbered list. Mark tickets from other tracks and gates. Don't ask for approval; go on.
 
 ### Steering the pick
@@ -124,11 +124,29 @@ If any of these fail, SendMessage the same lead with what is wrong and wait for 
 
 ## 3. Finish
 
-When `next` prints `COMPLETE`, give the user:
+When `next` prints `COMPLETE`, check that `git status --porcelain` is empty and that `plan <track>` shows every ticket `Done`. If not, stop and report what is wrong. Then give the user:
 - a table of ticket, commit and one-line summary;
 - the follow-ups the leads reported. Ask whether to ticket them; if yes, use the `write-tickets` skill;
 - the branch name. The work isn't pushed or merged;
-- the track `pick` would choose next with the same filters. Offer to run it, and suggest the user runs `/compact` first. The finished track's history is only background now. Only the user can compact, so suggest it; don't try to do it.
+- that the track now waits for its review. Nothing is merged until it is approved.
+
+Then ask for the track review. Don't merge yet. The review decides whether the work is complete or has open questions.
+
+- **Interactive mode:** ask the user with AskUserQuestion whether to merge the track into the base branch, with the options "Merge into <base>" and "Not yet". On "Merge into <base>", run the [Merge](#merge). On "Not yet", leave the branch as it is. The user says what is open. Handle it through the leads as usual. When the track is complete again, finish again, which starts a new review.
+- **Driver mode:** see [Driver mode](#driver-mode). The review is the driver's.
+
+### Merge
+
+Run this only once the track is approved: the user chose "Merge into <base>", or in driver mode the exact approval line arrived.
+
+1. `git switch <base>`, then `git merge --no-ff <track branch> -m "Merge track <key>: <name>"`.
+2. Run the commit gate (`python scripts/check.py`, or the project's documented gate) on the merged base.
+3. On success, `git branch -d <track branch>`. Use `-d`, never `-D`, so git refuses if anything isn't merged. Never push.
+4. If the merge conflicts, run `git merge --abort`, then `git switch <track branch>`. If the gate fails on the merged result, run `git reset --hard ORIG_HEAD` on the base, which removes only the merge commit, then `git switch <track branch>`. Either way the track branch is kept and the base is as it was before. Don't try to resolve conflicts.
+
+How it ends:
+- **Interactive mode:** report the merge commit and that the branch was deleted. Then offer the track `pick` would choose next with the same filters, and suggest the user runs `/compact` first. The finished track's history is only background now. Only the user can compact, so suggest it; don't try to do it. A new track branches from the base, so offer it only after a successful merge. On a failure, report the conflicting files or the failing gate steps and stop.
+- **Driver mode:** see [Driver mode](#driver-mode).
 
 ## Driver mode
 
@@ -143,11 +161,13 @@ In driver mode:
   - gate fails (step 2): `TRACK: PREFLIGHT gate_failed <failing steps>`
   - `check` reports problems (step 3): `TRACK: PREFLIGHT graph_invalid <first problem>`. Don't fix the graph.
 - **No track to run.** If `pick` exits 1, or a track the user named has no unfinished work, don't ask what to relax. Write one line naming the filters you used, then end with `TRACK: NONE`.
-- **Finish (§3).** Give the table of ticket, commit and one-line summary, and the branch name. Then write `FOLLOW-UPS:` on its own line, followed by one line per follow-up the leads reported, each starting `- `. If there are none, write `FOLLOW-UPS: none` on one line instead. End with `TRACK: COMPLETE <track key>` as the last line, for example `TRACK: COMPLETE 1b`. Don't ask whether to ticket the follow-ups, don't offer or name the next track, and don't suggest `/compact`.
+- **Finish (§3).** Give the table of ticket, commit and one-line summary, and the branch name. Then write `FOLLOW-UPS:` on its own line, followed by one line per follow-up the leads reported, each starting `- `. If there are none, write `FOLLOW-UPS: none` on one line instead. End with `TRACK: COMPLETE <track key>` as the last line, for example `TRACK: COMPLETE 1b`. `TRACK: COMPLETE` means every ticket is committed on the track branch and the track waits for review. Don't ask whether to ticket the follow-ups, don't ask whether to merge, don't offer or name the next track, and don't suggest `/compact`. Keep the session open for the driver's next message.
+- **After `TRACK: COMPLETE` or `TRACK: MERGE_FAILED`.** If the next user message is exactly `MERGE APPROVED <key>`, with this track's key and nothing else, run the [Merge](#merge). Any other message, including an approval line with a different key or extra text, is the user's own instruction, for example something to fix or a question to resolve. Handle it as usual through the leads. When the track is complete again, finish again as above, which starts a new review.
+- **How the merge ends.** On success, end with `TRACK: MERGED <track key> <merge commit sha>` as the last line, where the sha is the full 40 characters from `git rev-parse HEAD`. On failure, end with `TRACK: MERGE_FAILED <track key> <conflict|gate_failed> <single-line reason>` as the last line. Write no `FOLLOW-UPS:` block before either. Keep the session open after a failure.
 - **The track stops on a lead's `STATUS: BLOCKED`** (including `MISSING PREREQUISITE`). The existing fallback still applies first: if the lead was blocked only because it couldn't spawn agents, do that ticket yourself as in step 4 of the ticket loop, and the track goes on. Otherwise, if "Missing prerequisites" step 1 applies, do it and undo the uncommitted status change. Don't fix the graph and don't pick again. End your final message by quoting the lead's final message as is, so that `STATUS: BLOCKED` and any `MISSING PREREQUISITE` line each start a line. Write no `TRACK:` line in this case.
 - **Everything else is unchanged.** Relay `NEEDS_USER` questions with AskUserQuestion, and ask when steering is ambiguous.
 
-Marker rules: write markers only in driver mode, only at the end of the final message, each at the start of its own line, and never in any other message. The `TRACK:` line is always the last line.
+Marker rules: write markers only in driver mode, only at the end of the final message, each at the start of its own line, and never in any other message. The `TRACK:` line is always the last line. `TRACK: MERGED` and `TRACK: MERGE_FAILED` end only the message that finishes the merge.
 
 ## Rules
 

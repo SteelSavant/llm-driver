@@ -9,11 +9,15 @@ import { SKILL_MARKERS } from './markers.js';
 
 export type PreflightKind = 'dirty_tree' | 'gate_failed' | 'graph_invalid';
 
+export type MergeFailedKind = 'conflict' | 'gate_failed';
+
 export type StopOutcome =
   | { kind: 'still_working' }
   | { kind: 'track_complete'; key: string; followUps: string[] }
   | { kind: 'no_ready_tracks' }
   | { kind: 'preflight_failed'; preflightKind: PreflightKind; reason: string | null }
+  | { kind: 'track_merged'; key: string; sha: string }
+  | { kind: 'merge_failed'; key: string; mergeKind: MergeFailedKind; reason: string | null }
   | { kind: 'blocked'; reason: string }
   | { kind: 'unclassified' };
 
@@ -83,6 +87,19 @@ function classifyTrackLine(lines: string[], trackIndex: number): StopOutcome {
       kind: 'preflight_failed',
       preflightKind: preflight[1] as PreflightKind,
       reason: preflight[2] ?? null,
+    };
+  }
+
+  const merged = SKILL_MARKERS.TRACK_MERGED.exec(line);
+  if (merged) return { kind: 'track_merged', key: merged[1] ?? '', sha: merged[2] ?? '' };
+
+  const mergeFailed = SKILL_MARKERS.TRACK_MERGE_FAILED.exec(line);
+  if (mergeFailed) {
+    return {
+      kind: 'merge_failed',
+      key: mergeFailed[1] ?? '',
+      mergeKind: mergeFailed[2] as MergeFailedKind,
+      reason: mergeFailed[3] ?? null,
     };
   }
   return UNCLASSIFIED;
