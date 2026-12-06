@@ -232,3 +232,6 @@ export {
   authStatusSchema,
   agentAuthStatusSchema,
 } from './subscription-auth.js';
+
+// Track merge
+export { mergeApprovedLine } from './track-merge.js';

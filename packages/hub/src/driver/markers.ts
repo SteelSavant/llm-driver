@@ -9,6 +9,8 @@ export const SKILL_MARKERS = {
   TRACK_PREFLIGHT: /^TRACK: PREFLIGHT (dirty_tree|gate_failed|graph_invalid)(?: (.+))?$/m,
   FOLLOW_UPS: /^FOLLOW-UPS:(?: (none))?$/m,
   FOLLOW_UP_ITEM: /^- (.+)$/m,
+  TRACK_MERGED: /^TRACK: MERGED ([0-9]+[a-z]?) ([0-9a-f]{40})$/m,
+  TRACK_MERGE_FAILED: /^TRACK: MERGE_FAILED ([0-9]+[a-z]?) (conflict|gate_failed)(?: (.+))?$/m,
   // From the doc's "Existing markers" table.
   STATUS_BLOCKED: /^STATUS: BLOCKED\b/m,
   MISSING_PREREQUISITE: /^MISSING PREREQUISITE\b/m,

@@ -347,3 +347,60 @@ describe('classifyPreToolUse', () => {
     });
   });
 });
+
+describe('classifyStop merge markers', () => {
+  const sha = 'a'.repeat(40);
+
+  it('track_merged from TRACK: MERGED with key and sha', () => {
+    expect(classifyStop(stopMsg(`merged\nTRACK: MERGED 2a ${sha}`))).toEqual({
+      kind: 'track_merged',
+      key: '2a',
+      sha,
+    });
+  });
+
+  it.each([
+    ['conflict', 'conflict', 'src/a.ts and src/b.ts'],
+    ['gate_failed', 'gate_failed', 'type-check, 2 tests'],
+  ])('merge_failed of kind %s carries key, kind and reason', (kind, mergeKind, reason) => {
+    expect(classifyStop(stopMsg(`TRACK: MERGE_FAILED 2a ${kind} ${reason}`))).toEqual({
+      kind: 'merge_failed',
+      key: '2a',
+      mergeKind,
+      reason,
+    });
+  });
+
+  it('merge_failed with no reason has reason null', () => {
+    expect(classifyStop(stopMsg('TRACK: MERGE_FAILED 3 conflict'))).toEqual({
+      kind: 'merge_failed',
+      key: '3',
+      mergeKind: 'conflict',
+      reason: null,
+    });
+  });
+
+  it.each([
+    ['short sha', `TRACK: MERGED 2a ${'a'.repeat(39)}`],
+    ['long sha', `TRACK: MERGED 2a ${'a'.repeat(41)}`],
+    ['uppercase sha', `TRACK: MERGED 2a ${'A'.repeat(40)}`],
+    ['missing sha', 'TRACK: MERGED 2a'],
+    ['bad key on MERGED', `TRACK: MERGED 2A ${sha}`],
+    ['bad merge kind', 'TRACK: MERGE_FAILED 2a bogus x'],
+    ['missing merge kind', 'TRACK: MERGE_FAILED 2a'],
+    ['bad key on MERGE_FAILED', 'TRACK: MERGE_FAILED x conflict y'],
+    ['MERGED followed by text', `TRACK: MERGED 2a ${sha}\nanything else`],
+    ['MERGE_FAILED followed by text', 'TRACK: MERGE_FAILED 2a conflict x\nanything else'],
+    ['indented MERGED', `  TRACK: MERGED 2a ${sha}`],
+    ['quoted MERGED', `> TRACK: MERGED 2a ${sha}`],
+    ['MERGED mid-line', `done. TRACK: MERGED 2a ${sha}`],
+  ])('unclassified for %s', (_name, message) => {
+    expect(classifyStop(stopMsg(message))).toEqual({ kind: 'unclassified' });
+  });
+
+  it('a pending background task wins over a MERGED last line', () => {
+    expect(
+      classifyStop(stopMsg(`TRACK: MERGED 2a ${sha}`, { background_tasks: [{ id: 'x' }] })),
+    ).toEqual({ kind: 'still_working' });
+  });
+});
