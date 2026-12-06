@@ -21,7 +21,10 @@ python .claude/skills/ticket-track/scripts/track_plan.py <command>
 | `pick [--by number\|fewest\|most]` | The track that passes the filters and has unfinished work: lowest track number by default, or fewest/most tickets left |
 | `plan <track>` | Every ticket the track needs, prerequisites first. Marks gates and tickets from other tracks |
 | `next <track>` | Next ticket. Exit 2 means it is blocked |
-| `check` | Problems in the ticket graph: ticket files whose Status/Prerequisites disagree with their README row, prerequisite cycles, track tickets that don't list the ticket before them, open tickets on no track or on more than one, and open tickets a body mentions that are neither prerequisites, dependents nor under `## Related` |
+| `diagram [--write]` | The Mermaid track diagram, with Done tickets filled green. `--write` updates `tickets/README.md` |
+| `check` | Problems in the ticket graph: ticket files whose Status/Prerequisites disagree with their README row, prerequisite cycles, track tickets that don't list the ticket before them, open tickets on no track or on more than one, open tickets a body mentions that are neither prerequisites, dependents nor under `## Related`, and a track diagram that is stale or leaves out a track ticket |
+
+**Track diagram.** `tickets/README.md` shows the tracks as a Mermaid diagram, with Done tickets filled green, so progress is visible at a glance. Nobody colours it by hand. `diagram --write` regenerates the block between the `track-diagram` markers, and in any hand-drawn diagram it marks the nodes of Done tickets green. `check` fails while the diagram is stale. Leads run `diagram --write` when they mark a ticket Done, and `write-tickets` runs it after revising the tracks.
 
 Steering filters go before the command and can be repeated. None are on by default.
 
