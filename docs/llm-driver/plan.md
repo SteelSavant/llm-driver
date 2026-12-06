@@ -24,10 +24,12 @@ Rejected: vasiliyk/claude-queue (scrapes claude.ai with a session cookie, which 
 **Decision: fork claudeHQ** and add a `driver` module, the usage gate, the LLM advisor, and a Held view. You asked to see the source first, so that review is step 0.
 
 ## Topology
+Which package is which service, and how each is built and deployed: [services.md](services.md).
+
 - **Home server (LAN):** the claudeHQ hub, its SQLite database and the dashboard (this is "the interface on the MCP server"). It is neither the Arch box nor a sandbox.
 - **Sandboxes (LAN, one or more):** a claudeHQ agent on each, with the project checkouts and the `claude` CLI logged in to your subscription. A project lives on one sandbox, so GPU projects go to a sandbox with a GPU.
 - **Home server networking:** the server's existing nginx terminates TLS and reverse-proxies the hub (HTTP and WebSockets); the hub listens on localhost only. Everything stays on the LAN; no Tailscale, ever.
-- **GPU machines (the Arch box, and any others later):** the advisor daemon (`packages/advisor`) loads a Qwen3 GGUF model in-process with node-llama-cpp (CUDA) and connects **out** to the hub over `wss://…/ws/advisor` with a per-host token. It opens no port and there is no LLM server (no Ollama), so the model can only be reached through the daemon's fixed request kinds. The hub keeps a registry of connected advisors and asks the highest-priority one; a machine that's powered off is simply absent. You open the dashboard in a browser on the Arch box.
+- **GPU machines (the Arch box, and any others later):** the advisor daemon (`packages/advisor`) runs in a Docker container with GPU access (NVIDIA container toolkit, no published ports). It loads a Qwen3 GGUF model in-process with node-llama-cpp (CUDA) and connects **out** to the hub over `wss://…/ws/advisor` with a per-host token. It opens no port and there is no LLM server (no Ollama), so the model can only be reached through the daemon's fixed request kinds. The hub keeps a registry of connected advisors and asks the highest-priority one; a machine that's powered off is simply absent. You open the dashboard in a browser on the Arch box.
 
 ## Implementation steps
 
@@ -97,7 +99,7 @@ Rejected: vasiliyk/claude-queue (scrapes claude.ai with a session cookie, which 
 
 ## Critical files (in the fork)
 - New: `packages/hub/src/driver/{loop,state,usage,advisor,mcp,classify}.ts`, the `/ws/advisor` route, migration `023_driver.sql` (project_state, held_items, usage_samples) and an `advisor_queries` migration, `config/projects.yaml`, `deploy/sandbox/statusline-usage.sh`.
-- New package: `packages/advisor` (daemon, model runner, prompt builders), `deploy/advisor/chq-advisor.service`. Advisor kinds and protocol messages in `packages/shared`.
+- New package: `packages/advisor` (daemon, model runner, prompt builders), `Dockerfile.advisor` and `deploy/advisor/docker-compose.yml`. Advisor kinds and protocol messages in `packages/shared`, exported as `@chq/shared/advisor`.
 - Modified: `packages/hub/src/routes/hooks.ts` (route events into the driver, add `/hooks/usage`), `packages/agent/src/hooks-config.ts` (add the `AskUserQuestion` matcher and the StopFailure hook), the dashboard pages and stores.
 - Per project (optional): `.claude/skills/ticket-track/SKILL.md` adds the `LLM_DRIVER` finish line.
 

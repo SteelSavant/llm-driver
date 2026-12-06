@@ -7,6 +7,8 @@
   },
   "scripts": {
     "build": "turbo build",
+    "build:hub": "turbo build --filter=@chq/hub... --filter=@chq/dashboard...",
+    "build:agent": "turbo build --filter=@chq/agent...",
     "test": "vitest run",
     "lint": "eslint .",
     "format": "prettier --write .",

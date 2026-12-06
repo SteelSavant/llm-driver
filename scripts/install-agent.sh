@@ -113,7 +113,8 @@ if [ "$SRC_DIR" != "$DEST" ]; then
 fi
 (
   cd "$DEST"
-  corepack pnpm install --frozen-lockfile
+  # Only the agent's graph and the root's build tools: never the hub, dashboard or advisor (node-llama-cpp/CUDA).
+  corepack pnpm install --frozen-lockfile --filter '@chq/agent...' --filter .
   corepack pnpm turbo build --filter='@chq/agent...'
 )
 [ -f "$DEST/packages/agent/dist/cli.js" ] || die "build did not produce packages/agent/dist/cli.js"

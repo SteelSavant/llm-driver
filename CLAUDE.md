@@ -7,6 +7,7 @@ llm-driver is a fork of [claudeHQ](https://github.com/lasswellt/claudeHQ) (remot
 ## Read first
 
 - [docs/llm-driver/plan.md](docs/llm-driver/plan.md): **what we're building** and why. It covers the topology, the driver state machine, outcome classification, question triage, the usage gate, the danger review, the advisor and the dashboard.
+- [docs/llm-driver/services.md](docs/llm-driver/services.md): the three services (hub, agent, advisor), which packages each is built from, where each runs, and how each is built and deployed.
 - [docs/claude-hq-architecture.md](docs/claude-hq-architecture.md): how the inherited claudeHQ code is built (Hub, Agent, Dashboard, WebSocket protocol, database).
 - `.claude/rules/*.md`: code rules scoped to paths, for example package boundaries, strict TypeScript, Fastify, SQLite and Nuxt patterns. They load automatically for the files they cover. Follow them.
 
@@ -41,6 +42,7 @@ Run from the repo root. Node and pnpm come from mise (`mise.toml`).
 ## Code rules
 
 - **Packages:** `agent`, `hub`, `dashboard` and `advisor` each depend only on `shared`. Types that cross a package, and every WebSocket/HTTP payload, live in `packages/shared` as Zod schemas. See `.claude/rules/package-boundaries.md`.
+- **Services:** the hub, the agent and the advisor are built and deployed separately (see [services.md](docs/llm-driver/services.md)). Build one with `pnpm build:hub`, `pnpm build:agent` or `pnpm build:advisor`. ESLint enforces the package boundaries (`eslint.boundaries.js`), and the advisor imports only `@chq/shared/advisor`.
 - **New driver code** lives in `packages/hub/src/driver/` (state, loop, classification, triage, usage gate, advisor, MCP). Agent-side additions go in `packages/agent/src/`. The advisor daemon, its model runner and its prompt builders go in `packages/advisor/src/`; advisor kinds (input and output schemas) and their validators go in `packages/shared`. Dashboard additions go in `packages/dashboard/app/`.
 - **Validate inbound data:** `.parse()` every hook payload, request body and WebSocket message with its Zod schema before using it. That includes everything that comes back from the LLM.
 - **Time:** logic that depends on time (resume times, watchdogs, thresholds) takes `now` or a clock as a parameter, so tests can fix it. Tests use injected time or `vi.useFakeTimers()`.
