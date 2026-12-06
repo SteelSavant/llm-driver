@@ -190,3 +190,14 @@ export {
   agentContainerStatsMsg,
   agentContainerErrorMsg,
 } from './workforce.js';
+
+// Driver hooks
+export {
+  type PreToolUseHookPayload,
+  type AskUserQuestion,
+  type AskUserQuestionInput,
+  preToolUseHookSchema,
+  askUserQuestionOptionSchema,
+  askUserQuestionSchema,
+  askUserQuestionInputSchema,
+} from './driver-hooks.js';

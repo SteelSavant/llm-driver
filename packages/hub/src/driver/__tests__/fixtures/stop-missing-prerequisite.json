@@ -1,0 +1,6 @@
+{
+  "session_id": "11111111-1111-4111-8111-111111111111",
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "Track 2 stopped. The lead reported:\n\nSTATUS: BLOCKED\nMISSING PREREQUISITE ABC-007 is open. ABC-005 needs its schema (requirement 2).\nABC-007: widget schema"
+}
