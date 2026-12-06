@@ -38,7 +38,7 @@ Don't read function bodies, private helpers or the implementer's notes. The lead
    - fakes and fixtures, never live servers or the network;
    - injected time or `vi.useFakeTimers()`, never the wall clock;
    - tests in the `__tests__/` folder next to the code they test, at the right level: pure unit tests for logic, an in-memory SQLite database for hub storage, Fastify `inject()` for routes, `@vue/test-utils` for dashboard components;
-   - no test reaching across the dependency rules the ticket sets, for example a hub test that imports from `packages/agent`, or a test that needs a real `claude` binary, a real Ollama server or the network.
+   - no test reaching across the dependency rules the ticket sets, for example a hub test that imports from `packages/agent`, or a test that needs a real `claude` binary, a real model (node-llama-cpp) or the network.
 
 ## Findings
 

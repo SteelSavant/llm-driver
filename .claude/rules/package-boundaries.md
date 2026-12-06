@@ -9,6 +9,7 @@ globs: "packages/**"
 packages/agent     → packages/shared   ✓
 packages/hub       → packages/shared   ✓
 packages/dashboard → packages/shared   ✓
+packages/advisor   → packages/shared   ✓
 ```
 
 ## Forbidden Imports
@@ -20,6 +21,8 @@ packages/hub       → packages/agent       ✗
 packages/hub       → packages/dashboard   ✗
 packages/dashboard → packages/agent       ✗
 packages/dashboard → packages/hub         ✗
+packages/advisor   → packages/*  (except shared) ✗
+packages/*         → packages/advisor     ✗
 packages/shared    → packages/*           ✗
 ```
 

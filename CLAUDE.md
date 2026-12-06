@@ -2,7 +2,7 @@
 
 Instructions for Claude working in this repo.
 
-llm-driver is a fork of [claudeHQ](https://github.com/lasswellt/claudeHQ) (remote `upstream`). It adds a **driver** that runs the `ticket-track` skill across several projects unattended: it holds chats that need the user, waits out usage limits, and stops before the weekly limit. A local LLM advises it, but can only ever produce validated ticket-track commands.
+llm-driver is a fork of [claudeHQ](https://github.com/lasswellt/claudeHQ) (remote `upstream`). It adds a **driver** that runs the `ticket-track` skill across several projects unattended: it holds chats that need the user, waits out usage limits, and stops before the weekly limit. A local LLM advises it, but can only ever produce validated ticket-track commands and fixed verdicts.
 
 ## Read first
 
@@ -19,7 +19,7 @@ If a ticket and these docs disagree, stop and ask; don't pick one silently. If a
 These come from the user. Never trade them away inside a ticket; ask instead.
 
 1. **Subscription only.** Nothing may request extra tokens, overage, credits or API-key usage. No code path may set an API key for `claude`, enable overage, or send `/extra-usage`, `/upgrade` or `/login`. Any sign of overage stops the driver.
-2. **The LLM is an advisor.** Its output is schema-constrained (Ollama `format`, using enums built from real data) and re-validated on the server. The hub builds every command itself. Nothing the LLM writes is ever executed or typed into a session.
+2. **The LLM is an advisor.** It runs in-process in the advisor daemon (node-llama-cpp) on each GPU machine. No general-purpose LLM interface, such as an Ollama server, is exposed anywhere, not even on localhost. The daemon connects out to the hub and opens no port. Its output is grammar-constrained to schemas whose enums are built from real data, validated by the daemon and re-validated by the hub. The hub builds every command itself. Nothing the LLM writes is ever executed or typed into a session.
 3. **Fail safe.** When the driver can't classify something, it holds the session for the user. It never guesses "done". Question triage starts in shadow mode.
 4. **Several sandboxes, one pool.** Sessions run on LAN sandboxes through claudeHQ agents. The hub runs on the user's home server, which is neither the Arch box nor a sandbox. Every sandbox shares one subscription, so concurrency is capped globally.
 5. **Keep inherited features, switched off.** The GitHub app, jobs, workforce and scheduler stay in the code, disabled by claudeHQ's feature flags. Don't delete them. The only removals are the USD-cost and API-key paths (constraint 1).
@@ -40,14 +40,14 @@ Run from the repo root. Node and pnpm come from mise (`mise.toml`).
 
 ## Code rules
 
-- **Packages:** `agent`, `hub` and `dashboard` each depend only on `shared`. Types that cross a package, and every WebSocket/HTTP payload, live in `packages/shared` as Zod schemas. See `.claude/rules/package-boundaries.md`.
-- **New driver code** lives in `packages/hub/src/driver/` (state, loop, classification, triage, usage gate, advisor, MCP). Agent-side additions go in `packages/agent/src/`. Dashboard additions go in `packages/dashboard/app/`.
+- **Packages:** `agent`, `hub`, `dashboard` and `advisor` each depend only on `shared`. Types that cross a package, and every WebSocket/HTTP payload, live in `packages/shared` as Zod schemas. See `.claude/rules/package-boundaries.md`.
+- **New driver code** lives in `packages/hub/src/driver/` (state, loop, classification, triage, usage gate, advisor, MCP). Agent-side additions go in `packages/agent/src/`. The advisor daemon, its model runner and its prompt builders go in `packages/advisor/src/`; advisor kinds (input and output schemas) and their validators go in `packages/shared`. Dashboard additions go in `packages/dashboard/app/`.
 - **Validate inbound data:** `.parse()` every hook payload, request body and WebSocket message with its Zod schema before using it. That includes everything that comes back from the LLM.
 - **Time:** logic that depends on time (resume times, watchdogs, thresholds) takes `now` or a clock as a parameter, so tests can fix it. Tests use injected time or `vi.useFakeTimers()`.
-- **External processes** (`claude`, `tmux`, `git`, `ollama`, `fetch`) sit behind injectable functions. Tests never call the real ones.
+- **External processes** (`claude`, `tmux`, `git`, the model runner, `fetch`) sit behind injectable functions. Tests never call the real ones.
 - **SQLite:** prepared statements only, and migrations go in `packages/hub/src/migrations/NNN_name.sql`. Never edit an inherited migration.
 - **Logging:** pino, never `console.log`.
-- **Tests** live in a `__tests__/` folder next to the code. No network, no wall clock, no real `claude` or Ollama.
+- **Tests** live in a `__tests__/` folder next to the code. No network, no wall clock, no real `claude` or model.
 - **Upstream merges:** keep inherited files close to upstream. Don't reformat or rename code you aren't changing, and prefer new files over large edits to inherited ones.
 
 ## Glossary
@@ -66,7 +66,8 @@ Use these terms in code, tickets and commits.
 | Question triage | Classifying an `AskUserQuestion` into the triage enum (`next_track_offer`, `followup_ticketing`, `dirty_tree`, `missing_prereq_fix`, `design_question`, `other`) |
 | Shadow mode | Triage records its verdict but still holds everything, so the user can check it |
 | Usage gate | Watches the `five_hour` and `seven_day` windows. It stops at the weekly threshold (default 80%) and resumes at reset + 5 minutes |
-| Advisor | The local LLM (Ollama on the Arch box) behind constrained schemas |
+| Advisor | The local LLM behind constrained schemas: the advisor daemon (`packages/advisor`) on a GPU machine runs the model in-process and connects out to the hub, which may have several connected and uses the highest priority |
+| Advisor query | A review or triage request waiting for an advisor. It is retried when one connects, and the user can answer it in the advisor's place |
 | Danger review | The hard policy on tool calls, plus the advisor's ok/hold verdict on a finished track |
 
 ## Tickets
@@ -92,10 +93,10 @@ Categories and ID prefixes:
 | `tooling` | `TOOL-` | Commit gate, ticket flow, repo setup, inherited Claude config |
 | `subscription` | `SUB-` | Subscription-only guarantees: removing paid and USD paths, locking down the child environment, detecting overage |
 | `driver` | `DRV-` | `packages/hub/src/driver/`: registry, state machine, outcome classification, question triage, usage gate, danger review, loop |
-| `advisor` | `ADV-` | The local LLM client, constrained schemas and validation, the MCP tool |
+| `advisor` | `ADV-` | The advisor daemon, the hub's broker and waiting queries, constrained schemas and validation, the MCP tool |
 | `agent` | `AGT-` | `packages/agent/`: hook install, the statusline usage reporter, session launch, preflight, sending replies |
 | `dashboard` | `UI-` | `packages/dashboard/`: driver bar, Held view, transcript viewer, projects page, follow-ups, triage review |
-| `ops` | `OPS-` | Real machines: Ollama on the Arch box, sandbox install, the testbed project, end-to-end runs |
+| `ops` | `OPS-` | Real machines: the advisor on the Arch box, the hub behind nginx, sandbox install, the testbed project, end-to-end runs |
 
 IDs are the prefix plus three digits (`DRV-001`). They're never reused, even after a ticket is marked `Won't Do`.
 

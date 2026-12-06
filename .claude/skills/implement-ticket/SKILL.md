@@ -33,7 +33,7 @@ Tests:
 - Tests live in a `__tests__/` folder next to the code: `packages/hub/src/driver/usage.ts` is tested in `packages/hub/src/driver/__tests__/usage.test.ts`. Group related cases with `describe()`.
 - Match the existing tests in the package: pure unit tests for logic, an in-memory SQLite database for hub storage, Fastify `inject()` for routes, injected fakes for `fetch`, PTY/tmux and the `claude` CLI, and `@vue/test-utils` for dashboard components.
 - Name each test after the behaviour it checks. Every acceptance criterion needs at least one test that would fail if the criterion broke.
-- Time is injected or faked (`vi.useFakeTimers()`), never read from the wall clock in a test. Never call a real `claude` binary, a real Ollama server or Anthropic's API. Use fakes or fixtures, never live servers or the network.
+- Time is injected or faked (`vi.useFakeTimers()`), never read from the wall clock in a test. Never call a real `claude` binary, a real model (node-llama-cpp) or Anthropic's API. Use fakes or fixtures, never live servers or the network.
 
 ## When to ask the lead
 
