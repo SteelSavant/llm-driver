@@ -6,6 +6,7 @@ export interface ScrubConfig {
 const DEFAULT_PATTERNS = [
   'sk-ant-[a-zA-Z0-9\\-_]+',
   'ANTHROPIC_API_KEY=[^ \\n]+',
+  'ANTHROPIC_AUTH_TOKEN=[^ \\n]+',
   'Bearer [a-zA-Z0-9\\-_.]+',
   'ghp_[a-zA-Z0-9]+',
   'ghs_[a-zA-Z0-9]+',

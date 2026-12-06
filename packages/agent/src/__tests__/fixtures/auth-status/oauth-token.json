@@ -1,0 +1,8 @@
+{
+  "loggedIn": true,
+  "authMethod": "oauth_token",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "loginExpiresAt": null,
+  "consoleProfileSignInOffered": true
+}

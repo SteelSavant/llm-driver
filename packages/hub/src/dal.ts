@@ -1,5 +1,12 @@
 import type Database from 'better-sqlite3';
-import type { SessionRecord, MachineRecord, QueueTask, AgentViewSessionInfo } from '@chq/shared';
+import { authStatusSchema } from '@chq/shared';
+import type {
+  SessionRecord,
+  MachineRecord,
+  QueueTask,
+  AgentViewSessionInfo,
+  AuthStatus,
+} from '@chq/shared';
 
 export interface SessionFilters {
   machineId?: string;
@@ -39,6 +46,10 @@ export function createDAL(db: Database.Database) {
   const updateMachineHeartbeatStmt = db.prepare(
     'UPDATE machines SET last_seen = ?, meta = ? WHERE id = ?',
   );
+  const updateMachineAuthStmt = db.prepare(
+    'UPDATE machines SET auth_status = ?, auth_unsafe = ?, auth_checked_at = ? WHERE id = ?',
+  );
+  const setMachineAuthUnsafeStmt = db.prepare('UPDATE machines SET auth_unsafe = ? WHERE id = ?');
 
   // ── Sessions ────────────────────────────────────────────────
 
@@ -57,8 +68,12 @@ export function createDAL(db: Database.Database) {
       diff_deletions = COALESCE(?, diff_deletions)
     WHERE id = ?
   `);
-  const updateSessionOutcomeStmt = db.prepare('UPDATE sessions SET outcome_summary = ? WHERE id = ?');
-  const outcomeIdsByClaudeStmt = db.prepare('SELECT id FROM sessions WHERE id = ? OR claude_session_id = ?');
+  const updateSessionOutcomeStmt = db.prepare(
+    'UPDATE sessions SET outcome_summary = ? WHERE id = ?',
+  );
+  const outcomeIdsByClaudeStmt = db.prepare(
+    'SELECT id FROM sessions WHERE id = ? OR claude_session_id = ?',
+  );
   const jobPrUrlStmt = db.prepare(
     'SELECT j.pr_url AS pr_url FROM sessions s JOIN jobs j ON j.id = s.job_id WHERE s.id = ?',
   );
@@ -126,6 +141,23 @@ export function createDAL(db: Database.Database) {
       END
     WHERE sessions.source = 'agent_view'
   `);
+  const insertDrivenSessionStmt = db.prepare(`
+    INSERT OR IGNORE INTO sessions (id, machine_id, prompt, cwd, status, claude_session_id, source, tags,
+      started_at, last_activity_at, created_at)
+    VALUES (@id, @machineId, @prompt, @cwd, 'running', @id, 'agent_view', @tags, @now, @now, @now)
+  `);
+  const getSessionTagsStmt = db.prepare('SELECT tags FROM sessions WHERE id = ?');
+  const setSessionTagsStmt = db.prepare('UPDATE sessions SET tags = ? WHERE id = ?');
+  const markSessionDrivenTx = db.transaction(
+    (s: { id: string; machineId: string; cwd: string; prompt: string }, now: number): void => {
+      ensureMachineStmt.run(s.machineId, now);
+      insertDrivenSessionStmt.run({ ...s, tags: JSON.stringify(['driven']), now });
+      const row = getSessionTagsStmt.get(s.id) as { tags: string | null } | undefined;
+      const tags = row?.tags ? (JSON.parse(row.tags) as string[]) : [];
+      if (!tags.includes('driven'))
+        setSessionTagsStmt.run(JSON.stringify([...tags, 'driven']), s.id);
+    },
+  );
   const listRunningAgentViewStmt = db.prepare(
     "SELECT id FROM sessions WHERE source = 'agent_view' AND machine_id = ? AND status = 'running'",
   );
@@ -220,10 +252,12 @@ export function createDAL(db: Database.Database) {
     (id, machine_id, prompt, cwd, status, claude_session_id, source, started_at, last_activity_at)
     VALUES (?, ?, '', ?, 'running', ?, 'agent_view', unixepoch(), unixepoch())
   `);
-  const ensureHookSessionTx = db.transaction((sessionId: string, machineId: string, cwd: string): void => {
-    insertHookMachineStmt.run(machineId);
-    insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
-  });
+  const ensureHookSessionTx = db.transaction(
+    (sessionId: string, machineId: string, cwd: string): void => {
+      insertHookMachineStmt.run(machineId);
+      insertHookSessionStmt.run(sessionId, machineId, cwd, sessionId);
+    },
+  );
 
   const insertSessionEventStmt = db.prepare(`
     INSERT INTO session_events (session_id, event_type, payload)
@@ -275,6 +309,18 @@ export function createDAL(db: Database.Database) {
       updateMachineHeartbeatStmt.run(lastSeen, meta, id);
     },
 
+    /** Stores the agent's latest subscription auth preflight (SUB-003). */
+    updateMachineAuth(
+      id: string,
+      auth: { status: AuthStatus; unsafe: boolean; checkedAt: number },
+    ): void {
+      updateMachineAuthStmt.run(auth.status, auth.unsafe ? 1 : 0, auth.checkedAt, id);
+    },
+
+    setMachineAuthUnsafe(id: string, unsafe: boolean): void {
+      setMachineAuthUnsafeStmt.run(unsafe ? 1 : 0, id);
+    },
+
     // Sessions
     insertSession(session: {
       id: string;
@@ -310,9 +356,19 @@ export function createDAL(db: Database.Database) {
       return upsertAgentView(machineId, s, now);
     },
 
+    /**
+     * Tag a launched driven session (id = claude sessionId). Inserts the agent-view row when no hook or
+     * sync has created it yet; otherwise adds the `driven` tag and keeps the others.
+     */
+    markSessionDriven(s: { id: string; machineId: string; cwd: string; prompt: string }): void {
+      markSessionDrivenTx(s, Math.floor(Date.now() / 1000));
+    },
+
     /** Mark running agent_view sessions on a machine not in presentIds as completed. Returns ended ids. */
     markMissingAgentViewSessionsEnded(machineId: string, presentIds: string[]): string[] {
-      return db.transaction(() => markMissingEnded(machineId, presentIds, Math.floor(Date.now() / 1000)))();
+      return db.transaction(() =>
+        markMissingEnded(machineId, presentIds, Math.floor(Date.now() / 1000)),
+      )();
     },
 
     /** Apply a full agent-view snapshot atomically. */
@@ -327,7 +383,11 @@ export function createDAL(db: Database.Database) {
         for (const s of sessions) {
           if (upsertAgentView(machineId, s, now)) changedIds.push(s.sessionId);
         }
-        const ended = markMissingEnded(machineId, sessions.map((s) => s.sessionId), now);
+        const ended = markMissingEnded(
+          machineId,
+          sessions.map((s) => s.sessionId),
+          now,
+        );
         changedIds.push(...ended);
         return { upserted: sessions.length, ended: ended.length, changedIds };
       })();
@@ -358,7 +418,9 @@ export function createDAL(db: Database.Database) {
 
     /** Write the outcome to the session with this id and to any session whose claude_session_id matches; returns the ids written. */
     updateSessionOutcomeByClaudeId(claudeSessionId: string, summary: string): string[] {
-      const ids = (outcomeIdsByClaudeStmt.all(claudeSessionId, claudeSessionId) as { id: string }[]).map((r) => r.id);
+      const ids = (
+        outcomeIdsByClaudeStmt.all(claudeSessionId, claudeSessionId) as { id: string }[]
+      ).map((r) => r.id);
       for (const id of ids) updateSessionOutcomeStmt.run(summary, id);
       return ids;
     },
@@ -370,7 +432,9 @@ export function createDAL(db: Database.Database) {
 
     /** Finished (completed/failed/cancelled), unreviewed sessions ended at or after sinceTs, newest first. */
     listFinishedUnreviewed(sinceTs: number, limit = 100): SessionRecord[] {
-      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(withPrUrl);
+      return (listFinishedUnreviewedStmt.all(sinceTs, limit) as Record<string, unknown>[]).map(
+        withPrUrl,
+      );
     },
 
     getSession(id: string): SessionRecord | undefined {
@@ -552,7 +616,16 @@ function parseMachineRow(row: Record<string, unknown>): MachineRecord {
     last_seen: row.last_seen as number,
     status: row.status as 'online' | 'offline',
     max_sessions: row.max_sessions as number,
-    meta: row.meta ? (JSON.parse(row.meta as string) as { version: string; os: string; arch: string }) : undefined,
+    meta: row.meta
+      ? (JSON.parse(row.meta as string) as { version: string; os: string; arch: string })
+      : undefined,
+    // An unrecognised stored status reads as 'unknown' (fail safe).
+    auth_status:
+      row.auth_status == null
+        ? undefined
+        : (authStatusSchema.safeParse(row.auth_status).data ?? 'unknown'),
+    auth_unsafe: row.auth_unsafe == null ? undefined : row.auth_unsafe === 1,
+    auth_checked_at: (row.auth_checked_at as number | null) ?? undefined,
   };
 }
 

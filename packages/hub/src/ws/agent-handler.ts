@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
-import { agentToHubSchema, type HubToAgentMessage } from '@chq/shared';
+import { agentToHubSchema, type AuthStatus, type HubToAgentMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
 import type { AttentionEngine } from '../attention/engine.js';
@@ -85,6 +85,9 @@ export class AgentHandler {
           case 'agent:heartbeat':
             this.handleHeartbeat(msg);
             break;
+          case 'agent:auth:status':
+            this.handleAuthStatus(msg);
+            break;
           case 'agent:session:started':
             this.handleSessionStarted(msg);
             break;
@@ -145,6 +148,8 @@ export class AgentHandler {
           case 'agent:bg:detached':
           case 'agent:bg:error':
           case 'agent:bg:replied':
+          case 'agent:driven:started':
+          case 'agent:driven:error':
           case 'agent:session:transcript':
           case 'agent:session:rehosted':
             this.app.log.info({ ...msg }, 'Agent-view event');
@@ -201,8 +206,21 @@ export class AgentHandler {
 
   private handleRegister(
     socket: WebSocket,
-    msg: { machineId: string; version: string; maxSessions: number; os: string },
+    msg: {
+      machineId: string;
+      version: string;
+      maxSessions: number;
+      os: string;
+      authUnsafe?: boolean;
+    },
   ): void {
+    if (msg.authUnsafe === true) {
+      this.app.log.error(
+        { machineId: msg.machineId },
+        'Machine registered as auth_unsafe: claude settings allow paid auth',
+      );
+    }
+
     // Clear any pending offline timer
     const timer = this.offlineTimers.get(msg.machineId);
     if (timer) {
@@ -220,6 +238,8 @@ export class AgentHandler {
       meta: JSON.stringify({ version: msg.version, os: msg.os, arch: process.arch }),
     });
 
+    if (msg.authUnsafe !== undefined) this.dal.setMachineAuthUnsafe(msg.machineId, msg.authUnsafe);
+
     const registeredMachine = this.dal.getMachine(msg.machineId);
     if (registeredMachine) {
       this.broadcastToDashboard({ type: 'machine:updated', machine: registeredMachine });
@@ -231,6 +251,27 @@ export class AgentHandler {
     this.app.log.info({ machineId: msg.machineId, version: msg.version }, 'Agent registered');
   }
 
+  private handleAuthStatus(msg: {
+    machineId: string;
+    authStatus: AuthStatus;
+    authUnsafe: boolean;
+    checkedAt: number;
+  }): void {
+    this.dal.updateMachineAuth(msg.machineId, {
+      status: msg.authStatus,
+      unsafe: msg.authUnsafe,
+      checkedAt: msg.checkedAt,
+    });
+    if (msg.authStatus !== 'subscription' || msg.authUnsafe) {
+      this.app.log.error(
+        { machineId: msg.machineId, authStatus: msg.authStatus, authUnsafe: msg.authUnsafe },
+        'Machine failed the subscription auth check',
+      );
+    }
+    const machine = this.dal.getMachine(msg.machineId);
+    if (machine) this.broadcastToDashboard({ type: 'machine:updated', machine });
+  }
+
   private handleHeartbeat(msg: {
     machineId: string;
     activeSessions: number;
@@ -240,7 +281,11 @@ export class AgentHandler {
     this.dal.updateMachineHeartbeat(
       msg.machineId,
       Math.floor(Date.now() / 1000),
-      JSON.stringify({ cpuPercent: msg.cpuPercent, memPercent: msg.memPercent, activeSessions: msg.activeSessions }),
+      JSON.stringify({
+        cpuPercent: msg.cpuPercent,
+        memPercent: msg.memPercent,
+        activeSessions: msg.activeSessions,
+      }),
     );
     // CAP-075 (story 012-005): persist heartbeat into the
     // machine_health_history time series so the dashboard sparklines
@@ -265,10 +310,16 @@ export class AgentHandler {
     } else {
       this.emptySnapshots.delete(msg.machineId);
     }
-    const { changedIds, upserted, ended } = this.dal.applyAgentViewSnapshot(msg.machineId, msg.sessions);
+    const { changedIds, upserted, ended } = this.dal.applyAgentViewSnapshot(
+      msg.machineId,
+      msg.sessions,
+    );
     this.syncAttention(msg.sessions, changedIds);
     if (changedIds.length === 0) return;
-    this.app.log.debug({ machineId: msg.machineId, upserted, ended }, 'Agent-view snapshot applied');
+    this.app.log.debug(
+      { machineId: msg.machineId, upserted, ended },
+      'Agent-view snapshot applied',
+    );
     for (const id of changedIds.slice(0, 50)) {
       const session = this.dal.getSession(id);
       if (session) this.broadcastToDashboard({ type: 'session:updated', session });
@@ -276,7 +327,10 @@ export class AgentHandler {
   }
 
   /** Feed agent-view `state` / `waitingFor` to the attention engine; ended sessions resolve their items. */
-  private syncAttention(sessions: Parameters<DAL['applyAgentViewSnapshot']>[1], changedIds: string[]): void {
+  private syncAttention(
+    sessions: Parameters<DAL['applyAgentViewSnapshot']>[1],
+    changedIds: string[],
+  ): void {
     const engine = this.attentionEngine;
     if (!engine) return;
     const present = new Set(sessions.map((s) => s.sessionId));
@@ -327,7 +381,10 @@ export class AgentHandler {
   ): void {
     const existing = this.dal.getSession(msg.sessionId);
     if (!existing || !machineId || existing.machine_id !== machineId) {
-      this.app.log.debug({ sessionId: msg.sessionId }, 'Ignoring session facts for unknown or foreign session');
+      this.app.log.debug(
+        { sessionId: msg.sessionId },
+        'Ignoring session facts for unknown or foreign session',
+      );
       return;
     }
     this.dal.updateSessionFacts(msg.sessionId, {
@@ -339,7 +396,10 @@ export class AgentHandler {
     this.broadcastToDashboard({ type: 'session:updated', session });
   }
 
-  private handleSessionOutput(msg: { sessionId: string; chunks: Array<{ ts: number; data: string }> }): void {
+  private handleSessionOutput(msg: {
+    sessionId: string;
+    chunks: Array<{ ts: number; data: string }>;
+  }): void {
     this.dal.updateSession(msg.sessionId, {
       lastActivityAt: Math.floor(Date.now() / 1000),
     });
@@ -409,14 +469,8 @@ export class AgentHandler {
     this.app.log.info({ workspaceId: msg.workspaceId, path: msg.path }, 'Workspace ready');
   }
 
-  private handleWorkspaceError(msg: {
-    workspaceId: string;
-    error: string;
-    phase: string;
-  }): void {
-    this.db
-      .prepare("UPDATE workspaces SET status = 'cleanup' WHERE id = ?")
-      .run(msg.workspaceId);
+  private handleWorkspaceError(msg: { workspaceId: string; error: string; phase: string }): void {
+    this.db.prepare("UPDATE workspaces SET status = 'cleanup' WHERE id = ?").run(msg.workspaceId);
     this.broadcastToDashboard({
       type: 'workspace:updated',
       workspaceId: msg.workspaceId,
@@ -432,20 +486,16 @@ export class AgentHandler {
 
   // ── E007: Container sandbox lifecycle handlers ───────────────────────────
 
-  private handleContainerCreated(msg: {
-    jobId: string;
-    containerId: string;
-  }): void {
+  private handleContainerCreated(msg: { jobId: string; containerId: string }): void {
     this.db
-      .prepare("UPDATE jobs SET status = 'preparing' WHERE id = ? AND status IN ('pending', 'provisioning')")
+      .prepare(
+        "UPDATE jobs SET status = 'preparing' WHERE id = ? AND status IN ('pending', 'provisioning')",
+      )
       .run(msg.jobId);
     this.app.log.info({ jobId: msg.jobId, containerId: msg.containerId }, 'Container created');
   }
 
-  private handleContainerStarted(msg: {
-    jobId: string;
-    containerId: string;
-  }): void {
+  private handleContainerStarted(msg: { jobId: string; containerId: string }): void {
     this.db
       .prepare(
         "UPDATE jobs SET status = 'running', started_at = unixepoch() WHERE id = ? AND status NOT IN ('completed', 'failed', 'cancelled')",
@@ -461,10 +511,7 @@ export class AgentHandler {
     this.app.log.info({ jobId: msg.jobId, containerId: msg.containerId }, 'Container started');
   }
 
-  private handleContainerStdout(msg: {
-    containerId: string;
-    data: string;
-  }): void {
+  private handleContainerStdout(msg: { containerId: string; data: string }): void {
     // Forward output to dashboard so live streaming works for container jobs.
     // We use the containerId as the stream identifier so the dashboard can
     // subscribe to it independently of session IDs.
@@ -506,7 +553,12 @@ export class AgentHandler {
     });
 
     this.app.log.info(
-      { jobId: msg.jobId, containerId: msg.containerId, exitCode: msg.exitCode, status: finalStatus },
+      {
+        jobId: msg.jobId,
+        containerId: msg.containerId,
+        exitCode: msg.exitCode,
+        status: finalStatus,
+      },
       'Container exited',
     );
   }

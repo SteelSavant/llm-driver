@@ -49,7 +49,7 @@ const ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/;
 function run(
   binary: string,
   args: string[],
-  opts: { cwd?: string; timeoutMs?: number },
+  opts: { cwd?: string; timeoutMs?: number; env?: Record<string, string> },
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
@@ -59,7 +59,7 @@ function run(
         cwd: opts.cwd,
         timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         maxBuffer: MAX_BUFFER,
-        env: childEnv(),
+        env: childEnv(process.env, opts.env),
       },
       (err, stdout) => {
         if (err) {
@@ -92,7 +92,12 @@ export async function listAgentSessions(
     onSkipped?: (count: number) => void;
   } = {},
 ): Promise<AgentViewSession[]> {
-  const args = ['agents', '--json', ...(opts.all ? ['--all'] : []), ...(opts.cwd ? ['--cwd', opts.cwd] : [])];
+  const args = [
+    'agents',
+    '--json',
+    ...(opts.all ? ['--all'] : []),
+    ...(opts.cwd ? ['--cwd', opts.cwd] : []),
+  ];
   const stdout = await run(opts.claudeBinary ?? 'claude', args, { timeoutMs: opts.timeoutMs });
   let parsed: unknown;
   try {
@@ -114,7 +119,9 @@ export async function listAgentSessions(
 
 const startSchema = z.object({
   prompt: z.string().trim().min(1),
-  cwd: z.string().refine((p) => p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p), 'cwd must be absolute'),
+  cwd: z
+    .string()
+    .refine((p) => p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p), 'cwd must be absolute'),
 });
 
 /**
@@ -124,12 +131,20 @@ const startSchema = z.object({
  * @throws AgentViewError on CLI failure; ZodError on invalid prompt/cwd
  */
 export async function startBackgroundSession(
-  opts: BaseOpts & { prompt: string; cwd: string; extraArgs?: string[] },
+  opts: BaseOpts & {
+    prompt: string;
+    cwd: string;
+    extraArgs?: string[];
+    env?: Record<string, string>;
+  },
 ): Promise<{ sessionId?: string; name?: string }> {
   const { prompt, cwd } = startSchema.parse(opts);
   const claudeBinary = opts.claudeBinary ?? 'claude';
   const before = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => null);
-  const stdout = await run(claudeBinary, ['--bg', ...(opts.extraArgs ?? []), '--', prompt], { cwd });
+  const stdout = await run(claudeBinary, ['--bg', ...(opts.extraArgs ?? []), '--', prompt], {
+    cwd,
+    env: opts.env,
+  });
   // `claude --bg` prints `backgrounded · <short id>` (first 8 hex chars of the session id).
   const shortId = stdout.match(/backgrounded\s+\S+\s+([0-9a-f]{8})\b/i)?.[1]?.toLowerCase();
   const after = await listAgentSessions({ claudeBinary, all: true, cwd }).catch(() => []);
@@ -185,9 +200,14 @@ export function agentDisplayStatus(s: AgentViewSession): string {
  * Stops a session by id or name (`claude stop <id>`).
  * @throws AgentViewError on invalid id or CLI failure
  */
-export async function stopAgentSession(id: string, opts: BaseOpts & { timeoutMs?: number } = {}): Promise<void> {
+export async function stopAgentSession(
+  id: string,
+  opts: BaseOpts & { timeoutMs?: number } = {},
+): Promise<void> {
   if (!ID_PATTERN.test(id)) throw new AgentViewError('invalid session id');
-  await run(opts.claudeBinary ?? 'claude', ['stop', cliSessionRef(id)], { timeoutMs: opts.timeoutMs });
+  await run(opts.claudeBinary ?? 'claude', ['stop', cliSessionRef(id)], {
+    timeoutMs: opts.timeoutMs,
+  });
 }
 
 const MAX_FOLLOW_UP_BYTES = 64 * 1024;
@@ -212,9 +232,11 @@ export async function sendFollowUp(
   text: string,
   opts: BaseOpts & { cwd?: string; timeoutMs?: number } = {},
 ): Promise<{ forkedSessionId?: string }> {
-  if (sessionId.startsWith('-') || !ID_PATTERN.test(sessionId)) throw new AgentViewError('invalid session id');
+  if (sessionId.startsWith('-') || !ID_PATTERN.test(sessionId))
+    throw new AgentViewError('invalid session id');
   if (text.length === 0) throw new AgentViewError('empty follow-up text');
-  if (Buffer.byteLength(text, 'utf8') > MAX_FOLLOW_UP_BYTES) throw new AgentViewError('follow-up text exceeds 64 KiB');
+  if (Buffer.byteLength(text, 'utf8') > MAX_FOLLOW_UP_BYTES)
+    throw new AgentViewError('follow-up text exceeds 64 KiB');
   const claudeBinary = opts.claudeBinary ?? 'claude';
   const stdout = await run(claudeBinary, ['--resume', sessionId, '--bg', '--', text], {
     cwd: opts.cwd,
@@ -225,6 +247,9 @@ export async function sendFollowUp(
   const shortId = note[1]!.toLowerCase();
   const all = await listAgentSessions({ claudeBinary, all: true, cwd: opts.cwd }).catch(() => []);
   const match = all.filter((s) => s.sessionId.toLowerCase().startsWith(shortId));
-  if (match.length !== 1) throw new AgentViewError(`follow-up forked a copy (${shortId}) but its id could not be resolved`);
+  if (match.length !== 1)
+    throw new AgentViewError(
+      `follow-up forked a copy (${shortId}) but its id could not be resolved`,
+    );
   return { forkedSessionId: match[0]!.sessionId };
 }

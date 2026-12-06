@@ -1,10 +1,6 @@
 import WebSocket from 'ws';
 import { EventEmitter } from 'node:events';
-import {
-  type AgentToHubMessage,
-  type HubToAgentMessage,
-  hubToAgentSchema,
-} from '@chq/shared';
+import { type AgentToHubMessage, type HubToAgentMessage, hubToAgentSchema } from '@chq/shared';
 
 export type WsConnectionState = 'connecting' | 'connected' | 'disconnected' | 'error';
 
@@ -16,7 +12,24 @@ export interface WsClientOptions {
   os: string;
   heartbeatIntervalMs?: number;
   agentToken?: string;
+  /** Whether `claude` settings on this machine allow paid auth; sent on every register. */
+  authUnsafe?: () => boolean;
   onMessage: (msg: HubToAgentMessage) => void;
+}
+
+export type AgentRegisterMessage = Extract<AgentToHubMessage, { type: 'agent:register' }>;
+
+export function buildRegisterMessage(
+  o: Pick<WsClientOptions, 'machineId' | 'version' | 'maxSessions' | 'os' | 'authUnsafe'>,
+): AgentRegisterMessage {
+  return {
+    type: 'agent:register',
+    machineId: o.machineId,
+    version: o.version,
+    maxSessions: o.maxSessions,
+    os: o.os,
+    ...(o.authUnsafe ? { authUnsafe: o.authUnsafe() } : {}),
+  };
 }
 
 export class WsClient extends EventEmitter {
@@ -53,13 +66,7 @@ export class WsClient extends EventEmitter {
       this.setState('connected');
 
       // Send registration
-      this.send({
-        type: 'agent:register',
-        machineId: this.options.machineId,
-        version: this.options.version,
-        maxSessions: this.options.maxSessions,
-        os: this.options.os,
-      });
+      this.send(buildRegisterMessage(this.options));
 
       // Start heartbeat
       this.startHeartbeat();

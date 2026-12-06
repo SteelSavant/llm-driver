@@ -71,6 +71,10 @@ export {
   type AttentionResolvedMessage,
   type AgentBgRepliedMessage,
   type HubBgReplyMessage,
+  type HubDrivenStartMessage,
+  type AgentDrivenStartedMessage,
+  type AgentDrivenErrorMessage,
+  type DrivenLaunchErrorReason,
   type HubSessionResizeMessage,
   type SessionResizeMessage,
   type SessionInputMessage,
@@ -90,6 +94,10 @@ export {
   attentionResolvedSchema,
   agentBgRepliedSchema,
   hubBgReplySchema,
+  hubDrivenStartSchema,
+  agentDrivenStartedSchema,
+  agentDrivenErrorSchema,
+  drivenLaunchErrorReasonSchema,
   hubSessionResizeSchema,
   sessionResizeSchema,
   sessionInputSchema,
@@ -216,3 +224,11 @@ export {
   triageActionSchema,
   triageFixtureSchema,
 } from './driver-triage.js';
+
+export { PAID_AUTH_ENV_VARS, PAID_AUTH_ENV_PREFIX, isPaidAuthEnvVar } from './subscription-env.js';
+export {
+  type AuthStatus,
+  type AgentAuthStatusMessage,
+  authStatusSchema,
+  agentAuthStatusSchema,
+} from './subscription-auth.js';
