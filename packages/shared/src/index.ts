@@ -218,3 +218,9 @@ export {
 } from './driver-triage.js';
 
 export { PAID_AUTH_ENV_VARS, PAID_AUTH_ENV_PREFIX, isPaidAuthEnvVar } from './subscription-env.js';
+export {
+  type AuthStatus,
+  type AgentAuthStatusMessage,
+  authStatusSchema,
+  agentAuthStatusSchema,
+} from './subscription-auth.js';

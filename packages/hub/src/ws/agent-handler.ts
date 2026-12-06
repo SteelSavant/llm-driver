@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { WebSocket } from 'ws';
 import type { FastifyInstance } from 'fastify';
 import type Database from 'better-sqlite3';
-import { agentToHubSchema, type HubToAgentMessage } from '@chq/shared';
+import { agentToHubSchema, type AuthStatus, type HubToAgentMessage } from '@chq/shared';
 import type { DAL } from '../dal.js';
 import { appendRecordingChunks } from '../recordings.js';
 import type { AttentionEngine } from '../attention/engine.js';
@@ -84,6 +84,9 @@ export class AgentHandler {
             break;
           case 'agent:heartbeat':
             this.handleHeartbeat(msg);
+            break;
+          case 'agent:auth:status':
+            this.handleAuthStatus(msg);
             break;
           case 'agent:session:started':
             this.handleSessionStarted(msg);
@@ -233,6 +236,8 @@ export class AgentHandler {
       meta: JSON.stringify({ version: msg.version, os: msg.os, arch: process.arch }),
     });
 
+    if (msg.authUnsafe !== undefined) this.dal.setMachineAuthUnsafe(msg.machineId, msg.authUnsafe);
+
     const registeredMachine = this.dal.getMachine(msg.machineId);
     if (registeredMachine) {
       this.broadcastToDashboard({ type: 'machine:updated', machine: registeredMachine });
@@ -242,6 +247,27 @@ export class AgentHandler {
     this.orchestrator?.markRunning(msg.machineId);
 
     this.app.log.info({ machineId: msg.machineId, version: msg.version }, 'Agent registered');
+  }
+
+  private handleAuthStatus(msg: {
+    machineId: string;
+    authStatus: AuthStatus;
+    authUnsafe: boolean;
+    checkedAt: number;
+  }): void {
+    this.dal.updateMachineAuth(msg.machineId, {
+      status: msg.authStatus,
+      unsafe: msg.authUnsafe,
+      checkedAt: msg.checkedAt,
+    });
+    if (msg.authStatus !== 'subscription' || msg.authUnsafe) {
+      this.app.log.error(
+        { machineId: msg.machineId, authStatus: msg.authStatus, authUnsafe: msg.authUnsafe },
+        'Machine failed the subscription auth check',
+      );
+    }
+    const machine = this.dal.getMachine(msg.machineId);
+    if (machine) this.broadcastToDashboard({ type: 'machine:updated', machine });
   }
 
   private handleHeartbeat(msg: {

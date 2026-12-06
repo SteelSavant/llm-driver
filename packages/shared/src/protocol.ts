@@ -6,6 +6,7 @@ import {
   notificationRecordSchema,
   spawnedAgentRecordSchema,
 } from './types.js';
+import { agentAuthStatusSchema } from './subscription-auth.js';
 import {
   agentApprovalRequestMsg,
   hubApprovalDecisionMsg,
@@ -457,6 +458,7 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentSessionTranscriptSchema,
   agentSessionRehostedSchema,
   agentSessionFactsSchema,
+  agentAuthStatusSchema,
 ]);
 export type AgentToHubMessage = z.infer<typeof agentToHubSchema>;
 

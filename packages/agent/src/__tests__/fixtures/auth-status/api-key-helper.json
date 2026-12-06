@@ -1,0 +1,9 @@
+{
+  "loggedIn": true,
+  "authMethod": "api_key_helper",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "loginExpiresAt": null,
+  "consoleProfileSignInOffered": true,
+  "apiKeySource": "apiKeyHelper"
+}

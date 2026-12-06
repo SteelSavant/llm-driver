@@ -1,7 +1,15 @@
 import { z } from 'zod';
+import { authStatusSchema } from './subscription-auth.js';
 
 // -- Session Status --
-export const sessionStatusSchema = z.enum(['queued', 'blocked', 'running', 'completed', 'failed', 'cancelled']);
+export const sessionStatusSchema = z.enum([
+  'queued',
+  'blocked',
+  'running',
+  'completed',
+  'failed',
+  'cancelled',
+]);
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;
 
 // -- Session Record --
@@ -56,11 +64,16 @@ export const machineRecordSchema = z.object({
   last_seen: z.number(),
   status: machineStatusSchema,
   max_sessions: z.number().default(2),
-  meta: z.object({
-    version: z.string(),
-    os: z.string(),
-    arch: z.string(),
-  }).optional(),
+  meta: z
+    .object({
+      version: z.string(),
+      os: z.string(),
+      arch: z.string(),
+    })
+    .optional(),
+  auth_status: authStatusSchema.optional(), // absent until the agent reports
+  auth_unsafe: z.boolean().optional(),
+  auth_checked_at: z.number().optional(), // epoch seconds
 });
 export type MachineRecord = z.infer<typeof machineRecordSchema>;
 
@@ -91,7 +104,13 @@ export type NotificationRecord = z.infer<typeof notificationRecordSchema>;
 
 // -- Spawned Agent Status --
 export const spawnedAgentStatusSchema = z.enum([
-  'creating', 'starting', 'running', 'stopping', 'stopped', 'error', 'removed',
+  'creating',
+  'starting',
+  'running',
+  'stopping',
+  'stopped',
+  'error',
+  'removed',
 ]);
 export type SpawnedAgentStatus = z.infer<typeof spawnedAgentStatusSchema>;
 

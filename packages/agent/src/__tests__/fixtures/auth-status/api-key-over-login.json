@@ -1,0 +1,12 @@
+{
+  "loggedIn": true,
+  "authMethod": "claude.ai",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "loginExpiresAt": "2026-12-27T22:06:51.345Z",
+  "consoleProfileSignInOffered": true,
+  "subscriptionType": "pro",
+  "storedClaudeAiLogin": true,
+  "planTier": "pro",
+  "apiKeySource": "ANTHROPIC_API_KEY"
+}

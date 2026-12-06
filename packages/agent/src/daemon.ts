@@ -42,8 +42,12 @@ import {
   claudeConfigDir,
   claudeSettingsPaths,
   defaultAuthSettingsDeps,
-  type AuthSettingsReport,
 } from './auth-settings-check.js';
+import {
+  SubscriptionAuthMonitor,
+  defaultAuthCliRunner,
+  type AuthSnapshot,
+} from './subscription-auth.js';
 import { readStartFacts, readEndDiff } from './session-facts.js';
 import { Recorder } from './recorder.js';
 import { getSystemHealth } from './health.js';
@@ -163,36 +167,50 @@ export class Daemon {
       version: '0.1.0',
       maxSessions: config.maxConcurrentSessions,
       os: `${os.platform()}-${os.arch()}`,
-      authUnsafe: () => this.authUnsafe,
+      authUnsafe: () => this.authMonitor.latest()?.authUnsafe ?? false,
       onMessage: (msg) => this.handleHubMessage(msg),
+    });
+
+    this.authMonitor = new SubscriptionAuthMonitor({
+      runCli: defaultAuthCliRunner(this.config.claudeBinary),
+      checkSettings: (projectDirs) => {
+        const report = checkClaudeSettings(
+          claudeSettingsPaths(claudeConfigDir(process.env, os.homedir()), projectDirs),
+          defaultAuthSettingsDeps,
+        );
+        if (report.unsafe) {
+          log.error(
+            { findings: report.findings },
+            'claude settings allow paid auth: machine is auth_unsafe',
+          );
+        }
+        return report.unsafe;
+      },
+      defaultCwd: this.config.defaultCwd,
+      now: () => Date.now(),
+      report: (snapshot) => this.sendAuthStatus(snapshot),
+      log,
     });
   }
 
-  /** True when `claude` settings allow paid auth (or could not be checked); reported on every register. */
-  private authUnsafe = false;
+  private readonly authMonitor: SubscriptionAuthMonitor;
 
-  private checkAuthSettings(): void {
-    let report: AuthSettingsReport;
-    try {
-      report = checkClaudeSettings(
-        claudeSettingsPaths(
-          claudeConfigDir(process.env, os.homedir()),
-          this.config.defaultCwd ? [this.config.defaultCwd] : [],
-        ),
-        defaultAuthSettingsDeps,
-      );
-    } catch (err) {
-      log.error({ err }, 'claude settings check failed: machine is auth_unsafe');
-      this.authUnsafe = true;
-      return;
-    }
-    this.authUnsafe = report.unsafe;
-    if (report.unsafe) {
-      log.error(
-        { findings: report.findings },
-        'claude settings allow paid auth: machine is auth_unsafe',
-      );
-    }
+  private sendAuthStatus(snapshot: AuthSnapshot): void {
+    this.wsClient.send({
+      type: 'agent:auth:status',
+      machineId: this.config.machineId,
+      authStatus: snapshot.status,
+      authUnsafe: snapshot.authUnsafe,
+      checkedAt: snapshot.checkedAt,
+    });
+  }
+
+  /**
+   * Runs a fresh subscription auth check for a launch and throws SubscriptionAuthError unless it passes.
+   * @param projectDir - the project's directory, checked as well as the default one
+   */
+  assertSubscriptionAuth(projectDir?: string): Promise<void> {
+    return this.authMonitor.assertSubscriptionAuth(projectDir);
   }
 
   async start(): Promise<void> {
@@ -213,7 +231,7 @@ export class Daemon {
     // Sessions spawned by the agent inherit the machine id for hook headers
     process.env.CHQ_MACHINE_ID ??= this.config.machineId;
 
-    this.checkAuthSettings();
+    this.authMonitor.start().catch((err: unknown) => log.error({ err }, 'auth check failed'));
 
     // Write Claude Code hooks config before spawning any sessions
     writeHooksConfig(this.config.hubUrl, { machineId: this.config.machineId });
@@ -372,8 +390,11 @@ export class Daemon {
 
     this.wsClient.on('stateChange', (state: string) => {
       log.info({ state }, 'WebSocket connection state changed');
-      if (state === 'connected') this.startBgSync();
-      else this.stopBgSync();
+      if (state === 'connected') {
+        const auth = this.authMonitor.latest();
+        if (auth) this.sendAuthStatus(auth);
+        this.startBgSync();
+      } else this.stopBgSync();
     });
 
     // Connect to Hub
@@ -386,6 +407,7 @@ export class Daemon {
       this.running = false;
       log.info('Shutting down...');
 
+      this.authMonitor.stop();
       this.stopBgSync();
       this.bgReplier.dispose();
       this.attachPool.disposeAll();
