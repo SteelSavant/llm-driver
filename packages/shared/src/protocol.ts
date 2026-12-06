@@ -302,6 +302,38 @@ export const hubBgReplySchema = z.object({
 });
 export type HubBgReplyMessage = z.infer<typeof hubBgReplySchema>;
 
+// Driven sessions (driver): launched only after a fresh subscription-auth check on the agent.
+export const hubDrivenStartSchema = z.object({
+  type: z.literal('hub:driven:start'),
+  requestId: z.string().uuid(),
+  prompt: z.string().min(1).max(65536),
+  cwd: z
+    .string()
+    .refine((p) => p.startsWith('/'), { message: 'cwd must be absolute' })
+    .refine((p) => !p.split('/').includes('..'), { message: "cwd must not contain '..'" }),
+});
+export type HubDrivenStartMessage = z.infer<typeof hubDrivenStartSchema>;
+
+export const agentDrivenStartedSchema = z.object({
+  type: z.literal('agent:driven:started'),
+  requestId: z.string().uuid(),
+  /** The Claude session id, which is also the claudeHQ session id for agent-view sessions. */
+  sessionId: z.string().uuid(),
+  cwd: z.string(),
+});
+export type AgentDrivenStartedMessage = z.infer<typeof agentDrivenStartedSchema>;
+
+export const drivenLaunchErrorReasonSchema = z.enum(['auth', 'rejected', 'start', 'unresolved']);
+export type DrivenLaunchErrorReason = z.infer<typeof drivenLaunchErrorReasonSchema>;
+
+export const agentDrivenErrorSchema = z.object({
+  type: z.literal('agent:driven:error'),
+  requestId: z.string().uuid(),
+  reason: drivenLaunchErrorReasonSchema,
+  message: z.string().max(500),
+});
+export type AgentDrivenErrorMessage = z.infer<typeof agentDrivenErrorSchema>;
+
 export const transcriptMessageSchema = z.object({
   role: z.enum(['user', 'assistant', 'tool']),
   text: z.string().max(8000),
@@ -455,6 +487,8 @@ export const agentToHubSchema = z.discriminatedUnion('type', [
   agentBgDetachedSchema,
   agentBgErrorSchema,
   agentBgRepliedSchema,
+  agentDrivenStartedSchema,
+  agentDrivenErrorSchema,
   agentSessionTranscriptSchema,
   agentSessionRehostedSchema,
   agentSessionFactsSchema,
@@ -531,6 +565,7 @@ export const hubToAgentSchema = z.discriminatedUnion('type', [
   hubBgDetachSchema,
   hubBgStopSchema,
   hubBgReplySchema,
+  hubDrivenStartSchema,
   hubSessionTranscriptSchema,
   hubSessionRehostSchema,
   hubSessionResizeSchema,

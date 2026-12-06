@@ -47,7 +47,7 @@ Which package is which service, and how each is built and deployed: [services.md
 2. **Driver state machine** (new: `packages/hub/src/driver/`).
    - Global state: `RUNNING | WAITING_RESET(until) | STOPPED(reason: weekly_80 | manual)`.
    - Project state: `IDLE | ACTIVE(sessionId) | HELD(reason, sessionId) | EXHAUSTED` (no ready tracks).
-   - Loop: one active session per machine, and `max_concurrent` sessions overall (default 1, because every machine shares your one subscription pool; raise it if the weekly budget allows). Pick the next project with the advisor (step 6), falling back to deterministic order: highest priority among `IDLE` projects where `track_plan.py --ready pick` succeeds. Start a fresh interactive session in tmux through claudeHQ's agent with the prompt `/ticket-track --ready [steering]`. A fresh session is how context gets cleared.
+   - Loop: one active session per machine, and `max_concurrent` sessions overall (default 1, because every machine shares your one subscription pool; raise it if the weekly budget allows). Pick the next project with the advisor (step 6), falling back to deterministic order: highest priority among `IDLE` projects where `track_plan.py --ready pick` succeeds. Start a fresh background session (`claude --bg`, which outlives an agent restart and can be attached from the dashboard) through claudeHQ's agent with the prompt `/ticket-track --ready [steering]`. A fresh session is how context gets cleared.
    - Preflight runs on the sandbox before each launch: `git status --porcelain` is empty and `track_plan.py check` prints `ok`. If either fails, mark the project `HELD(preflight)`.
 
 3. **Outcome classification** from claudeHQ hooks (`routes/hooks.ts` already receives all of these):
@@ -73,7 +73,7 @@ Which package is which service, and how each is built and deployed: [services.md
 4. **Usage gate** (new: `driver/usage.ts`).
    - Deploy a statusline script on the sandbox (`~/.claude/settings.json` `statusLine`) that POSTs `rate_limits` to the hub (`/hooks/usage`) and prints a short status. The hub stores the latest `five_hour` and `seven_day` values.
    - Before each launch, and on every update: `seven_day.used_percentage ≥ 80` → **STOPPED(weekly_80)**. A running session is allowed to reach its next Stop and is then not continued. The threshold is configurable.
-   - On a rate limit: `resume_at = resets_at(of the limiting window) + 5 min`. If no reset time is known, `resume_at` = now + 1 hour. **The resume attempt is the probe:** at `resume_at`, send `continue` to the interrupted session through tmux, using claudeHQ's existing `bg-reply`/tmux send path. If that fails with another rate limit, the gate waits again. There is no separate probe request.
+   - On a rate limit: `resume_at = resets_at(of the limiting window) + 5 min`. If no reset time is known, `resume_at` = now + 1 hour. **The resume attempt is the probe:** at `resume_at`, send `continue` to the interrupted session through claudeHQ's existing `bg-reply` path (typed into the session's attach PTY). If that fails with another rate limit, the gate waits again. There is no separate probe request.
    - Disable Claude's built-in `autoContinueAtUsageLimit` in driven sessions so it doesn't conflict with the gate.
 
 5. **Danger review** (two layers).
@@ -93,7 +93,7 @@ Which package is which service, and how each is built and deployed: [services.md
 7. **Dashboard** (extend claudeHQ's Nuxt app).
    - Driver bar: global state, 5h/7d gauges with reset times, Start/Stop button (Stop = manual **STOPPED**), the next planned project, and the advisor's status (online host and model, or offline) with the count of waiting advisor queries.
    - **Advisor** page (`/advisor`): connected advisors, an offline banner, and the waiting queries with forms to answer them in the advisor's place.
-   - **Held** view, built on claudeHQ's attention/inbox: reason, project, the question or flagged command, a full transcript viewer (render the session JSONL from `~/.claude/projects/<slug>/<id>.jsonl` via `agent/transcript.ts`), and actions: *Attach* (xterm into the tmux session to work with Claude yourself), *Answer & resume* (type a reply → tmux send → back to ACTIVE when the driver is running), *Release* (back to IDLE), *Discard* (kill the session and revert the uncommitted status change).
+   - **Held** view, built on claudeHQ's attention/inbox: reason, project, the question or flagged command, a full transcript viewer (render the session JSONL from `~/.claude/projects/<slug>/<id>.jsonl` via `agent/transcript.ts`), and actions: *Attach* (xterm into the background session to work with Claude yourself), *Answer & resume* (type a reply → `bg-reply` → back to ACTIVE when the driver is running), *Release* (back to IDLE), *Discard* (kill the session and revert the uncommitted status change).
    - Projects page: priority editing and enable/disable (writes `projects.yaml`).
    - Optional: ntfy push on HELD and STOPPED, using claudeHQ's `NotificationEngine`, which exists but is never instantiated.
 

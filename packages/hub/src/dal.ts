@@ -141,6 +141,23 @@ export function createDAL(db: Database.Database) {
       END
     WHERE sessions.source = 'agent_view'
   `);
+  const insertDrivenSessionStmt = db.prepare(`
+    INSERT OR IGNORE INTO sessions (id, machine_id, prompt, cwd, status, claude_session_id, source, tags,
+      started_at, last_activity_at, created_at)
+    VALUES (@id, @machineId, @prompt, @cwd, 'running', @id, 'agent_view', @tags, @now, @now, @now)
+  `);
+  const getSessionTagsStmt = db.prepare('SELECT tags FROM sessions WHERE id = ?');
+  const setSessionTagsStmt = db.prepare('UPDATE sessions SET tags = ? WHERE id = ?');
+  const markSessionDrivenTx = db.transaction(
+    (s: { id: string; machineId: string; cwd: string; prompt: string }, now: number): void => {
+      ensureMachineStmt.run(s.machineId, now);
+      insertDrivenSessionStmt.run({ ...s, tags: JSON.stringify(['driven']), now });
+      const row = getSessionTagsStmt.get(s.id) as { tags: string | null } | undefined;
+      const tags = row?.tags ? (JSON.parse(row.tags) as string[]) : [];
+      if (!tags.includes('driven'))
+        setSessionTagsStmt.run(JSON.stringify([...tags, 'driven']), s.id);
+    },
+  );
   const listRunningAgentViewStmt = db.prepare(
     "SELECT id FROM sessions WHERE source = 'agent_view' AND machine_id = ? AND status = 'running'",
   );
@@ -337,6 +354,14 @@ export function createDAL(db: Database.Database) {
       const now = Math.floor(Date.now() / 1000);
       ensureMachineStmt.run(machineId, now);
       return upsertAgentView(machineId, s, now);
+    },
+
+    /**
+     * Tag a launched driven session (id = claude sessionId). Inserts the agent-view row when no hook or
+     * sync has created it yet; otherwise adds the `driven` tag and keeps the others.
+     */
+    markSessionDriven(s: { id: string; machineId: string; cwd: string; prompt: string }): void {
+      markSessionDrivenTx(s, Math.floor(Date.now() / 1000));
     },
 
     /** Mark running agent_view sessions on a machine not in presentIds as completed. Returns ended ids. */

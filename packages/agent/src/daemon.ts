@@ -17,6 +17,7 @@ import {
   AgentViewError,
 } from './agent-view.js';
 import { BgReplier } from './bg-reply.js';
+import { defaultDrivenLaunchDeps, launchDrivenSession } from './driven-launch.js';
 import {
   listTmuxPanes,
   TMUX_SOCKETS,
@@ -478,6 +479,9 @@ export class Daemon {
       case 'hub:bg:start':
         void this.handleBgStart(msg);
         break;
+      case 'hub:driven:start':
+        void this.handleDrivenStart(msg);
+        break;
       case 'hub:bg:attach':
         void this.handleBgAttach(msg);
         break;
@@ -903,6 +907,38 @@ export class Daemon {
       log.error({ err }, 'Background session start failed');
       this.sendBgError('start', err instanceof Error ? err.message : 'start failed', {
         requestId: msg.requestId,
+      });
+    }
+  }
+
+  private async handleDrivenStart(msg: {
+    requestId: string;
+    prompt: string;
+    cwd: string;
+  }): Promise<void> {
+    const out = await launchDrivenSession(
+      { prompt: msg.prompt, cwd: msg.cwd },
+      defaultDrivenLaunchDeps({
+        projectRoot: this.config.defaultCwd,
+        claudeBinary: this.config.claudeBinary,
+        assertSubscriptionAuth: (dir) => this.assertSubscriptionAuth(dir),
+      }),
+    );
+    if (out.ok) {
+      this.wsClient.send({
+        type: 'agent:driven:started',
+        requestId: msg.requestId,
+        sessionId: out.sessionId,
+        cwd: msg.cwd,
+      });
+      void this.syncBgSessions();
+    } else {
+      log.warn({ requestId: msg.requestId, reason: out.reason }, 'Driven session start failed');
+      this.wsClient.send({
+        type: 'agent:driven:error',
+        requestId: msg.requestId,
+        reason: out.reason,
+        message: out.message,
       });
     }
   }
