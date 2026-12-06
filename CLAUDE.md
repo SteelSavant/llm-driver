@@ -163,6 +163,7 @@ One paragraph: what this delivers and why.
 - Each ticket on a track must list the ticket before it as a prerequisite.
 - Every open ticket is on exactly one track.
 - Say in the README which track is the critical path.
+- The README shows the tracks as a Mermaid diagram, with Done tickets filled green. `track_plan.py diagram --write` generates it; never edit it by hand. `check` fails while it is stale, so run `diagram --write` after any change to a ticket's status or to the tracks.
 
 ### Prerequisites must be complete
 

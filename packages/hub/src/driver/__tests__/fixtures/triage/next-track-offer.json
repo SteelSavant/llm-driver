@@ -1,0 +1,25 @@
+{
+  "description": "Offer to run the next track",
+  "input": {
+    "questions": [
+      {
+        "question": "Track 1b is complete. Run the next track?",
+        "header": "Next track",
+        "options": [
+          {
+            "label": "Track 2a (Recommended)",
+            "description": "Usage gate"
+          },
+          {
+            "label": "Stop here"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "next_track_offer",
+    "ruleId": "next_track_offer.track_or_stop"
+  }
+}

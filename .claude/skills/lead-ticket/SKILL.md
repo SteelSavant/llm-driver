@@ -16,7 +16,7 @@ STATUS: NEEDS_USER
 STATUS: BLOCKED
 ```
 
-Planner: `python .claude/skills/ticket-track/scripts/track_plan.py <tracks|plan|next|check>`.
+Planner: `python .claude/skills/ticket-track/scripts/track_plan.py <tracks|plan|next|diagram|check>`.
 
 ## 1. Orient
 
@@ -113,7 +113,7 @@ Repeat until `TESTS: APPROVE`, with the same escalation limits as step 4. A comm
 
 After both `VERDICT: APPROVE` and `TESTS: APPROVE`:
 
-1. Set the ticket to `Done` in both the ticket file and its README row. If the ticket asks for a choice to be recorded, or the user answered design questions, add a `## Decisions` section to the ticket file, copied from the brief file. Run `check`; it must print `ok`.
+1. Set the ticket to `Done` in both the ticket file and its README row. If the ticket asks for a choice to be recorded, or the user answered design questions, add a `## Decisions` section to the ticket file, copied from the brief file. Run `diagram --write`, which fills the ticket green in the track diagram in `tickets/README.md`; that file changes with the ticket, like its README row. Run `check`; it must print `ok`.
 2. Run `python scripts/check.py`. This is the commit gate: install check, `tsc` type-check of every package, ESLint with zero errors, a Prettier check of the files the ticket changed, every Vitest test, and the build. It must end `CHECK: PASS`.
    - If it fails on this ticket's code, send the failure to the implementer to fix. Then show the fix to the code reviewer if it changed production code, and run the gate again.
    - If it fails on code this ticket didn't touch, end `STATUS: BLOCKED` with the gate's output. Don't fix unrelated code inside this ticket.

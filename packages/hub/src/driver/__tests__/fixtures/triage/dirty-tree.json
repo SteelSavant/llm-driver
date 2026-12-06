@@ -1,0 +1,30 @@
+{
+  "description": "Preflight found a dirty working tree",
+  "input": {
+    "questions": [
+      {
+        "question": "The working tree has uncommitted changes. What should I do?",
+        "header": "Dirty tree",
+        "options": [
+          {
+            "label": "Commit them",
+            "description": "Commit everything first"
+          },
+          {
+            "label": "Stash them",
+            "description": "Stash and restore later"
+          },
+          {
+            "label": "Stop",
+            "description": "End the run"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "dirty_tree",
+    "ruleId": "dirty_tree.commit_stash_stop"
+  }
+}

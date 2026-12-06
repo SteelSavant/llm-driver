@@ -11,7 +11,7 @@ You write or change tickets under `tickets/`. The format, the categories and the
 Planner, run from the repo root:
 
 ```
-python .claude/skills/ticket-track/scripts/track_plan.py <tracks|plan|check>
+python .claude/skills/ticket-track/scripts/track_plan.py <tracks|plan|diagram|check>
 ```
 
 ## 1. Understand the request
@@ -44,7 +44,7 @@ Do this every time a batch is written, even a batch of one ticket and even when 
    - **Insert** it mid-track only if the ticket after it really depends on it. Then add it as that ticket's prerequisite.
    - **Start a new track** when it continues no track. Give it the phase after the latest phase among its prerequisites' tracks, plus the next free letter in that phase.
 2. **Recheck every track a changed ticket is on.** Each ticket must list the ticket before it as a prerequisite. If a new prerequisite means a track's order no longer makes sense, reorder it or split it, and say so in your report.
-3. **Update the rest of `tickets/README.md`:** the ticket count per category, the phase descriptions for affected tracks, and the critical-path paragraph if the critical path now needs the new tickets.
+3. **Update the rest of `tickets/README.md`:** the ticket count per category, the phase descriptions for affected tracks, and the critical-path paragraph if the critical path now needs the new tickets. Then run `diagram --write` to redraw the track diagram.
 4. Run `check`. It must print `ok`. Besides the rules in `CLAUDE.md`, it fails when an open ticket is on no track or on more than one.
 5. Run `tracks` and compare it with the state before the batch. Each new ticket should appear as the next ticket, or later, on the track you meant.
 

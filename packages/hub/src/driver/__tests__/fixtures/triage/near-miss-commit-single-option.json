@@ -1,0 +1,24 @@
+{
+  "description": "Only one option mentions commit",
+  "input": {
+    "questions": [
+      {
+        "question": "Which approach should the loop take?",
+        "header": "Approach",
+        "options": [
+          {
+            "label": "Commit to approach A"
+          },
+          {
+            "label": "Use approach B"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": null
+  }
+}

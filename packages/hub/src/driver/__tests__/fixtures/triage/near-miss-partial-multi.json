@@ -1,0 +1,37 @@
+{
+  "description": "One question matches a rule, the other does not",
+  "input": {
+    "questions": [
+      {
+        "question": "Track 1b is complete. Run the next track?",
+        "header": "Next track",
+        "options": [
+          {
+            "label": "Track 2a (Recommended)"
+          },
+          {
+            "label": "Stop here"
+          }
+        ],
+        "multiSelect": false
+      },
+      {
+        "question": "Should the summary use bullet points?",
+        "header": "Style",
+        "options": [
+          {
+            "label": "Bullets"
+          },
+          {
+            "label": "Prose"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": null
+  }
+}

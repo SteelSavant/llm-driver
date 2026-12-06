@@ -1,0 +1,12 @@
+{
+  "session_id": "11111111-1111-4111-8111-111111111111",
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "Track 1b finished.\n\n| Ticket | Commit | Summary |\n|--------|--------|---------|\n| ABC-001 | a1b2c3d | Add the widget registry |\n| ABC-002 | e4f5a6b | Wire the registry into the loop |\n\nBranch: track/1b-widgets\nFOLLOW-UPS: none\nTRACK: COMPLETE 1b",
+  "background_tasks": [
+    {
+      "id": "bg1",
+      "status": "running"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Several tracks are ready and the user must choose",
+  "input": {
+    "questions": [
+      {
+        "question": "Two tracks are ready. Which should run?",
+        "header": "Steering",
+        "options": [
+          {
+            "label": "Track 2a",
+            "description": "Usage gate"
+          },
+          {
+            "label": "Track 3",
+            "description": "Advisor"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": "other.track_choice"
+  }
+}

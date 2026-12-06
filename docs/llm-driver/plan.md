@@ -57,7 +57,7 @@ Which package is which service, and how each is built and deployed: [services.md
    - `StopFailure` with `error: rate_limit` → global **WAITING_RESET** (step 4). The session is kept for resume.
    - `Notification` `permission_prompt` that isn't auto-resolved → goes to claudeHQ's approvals; on timeout → **HELD(permission)**.
    - Watchdog: no hook event for N minutes (default 45) → **HELD(stalled)**.
-   - Small optional change to `ticket-track/SKILL.md` §3 in each project: when the env var `LLM_DRIVER=1` is set, end the turn with a final line `TRACK: COMPLETE <key>` instead of offering the next track and suggesting `/compact`. This makes classification exact.
+   - Optional `LLM_DRIVER=1` mode in each project's `ticket-track/SKILL.md` ends the final message with fixed `TRACK:` marker lines. See [skill-contract.md](skill-contract.md).
 
 3a. **Question triage** (new: `driver/triage.ts`). Not every question means Claude is stuck. ticket-track also asks things such as "offer to run the next track", "should I ticket these follow-ups?" and "the tree is dirty: commit, stash or stop?".
    - The hook payload carries the structured questions and options. Classify each into a fixed enum: `next_track_offer` | `followup_ticketing` | `dirty_tree` | `missing_prereq_fix` | `design_question` | `other`.
@@ -68,7 +68,7 @@ Which package is which service, and how each is built and deployed: [services.md
      - Everything else → **HELD(question)**. The hook denies the tool call and ends the turn, so the session is parked with its question visible.
    - **Shadow mode first** (default on): every classification is shown in the dashboard with its verdict, but everything is held anyway. You confirm or correct each one, and each correction becomes a fixture or rule. Switch off shadow mode per category once its record is clean.
    - The skill copies have already drifted. `meta-series-manager` and `project-time` share the same flow, STATUS lines and planner commands, but their wording and examples differ, and project-time hands graph fixes to the `write-tickets` skill. So rules match structural markers: section names, `STATUS:` lines, `MISSING PREREQUISITE`, and planner output such as `COMPLETE` and exit codes. They never match example prose. The advisor's filter enums are built per project from that project's `track_plan.py tracks --json`, never hard-coded.
-   - The optional `LLM_DRIVER=1` change to the skill removes most of these housekeeping questions at the source. Put it in both copies with the same wording (or move the shared core of the skill to a user-level skill both projects inherit), so the driver has one fixed contract. Triage is the safety net for projects that haven't adopted it.
+   - The optional `LLM_DRIVER=1` change to the skill (see [skill-contract.md](skill-contract.md)) removes most of these housekeeping questions at the source. Put it in both copies with the same wording (or move the shared core of the skill to a user-level skill both projects inherit), so the driver has one fixed contract. Triage is the safety net for projects that haven't adopted it.
 
 4. **Usage gate** (new: `driver/usage.ts`).
    - Deploy a statusline script on the sandbox (`~/.claude/settings.json` `statusLine`) that POSTs `rate_limits` to the hub (`/hooks/usage`) and prints a short status. The hub stores the latest `five_hour` and `seven_day` values.
@@ -101,7 +101,7 @@ Which package is which service, and how each is built and deployed: [services.md
 - New: `packages/hub/src/driver/{loop,state,usage,advisor,mcp,classify}.ts`, the `/ws/advisor` route, migration `023_driver.sql` (project_state, held_items, usage_samples) and an `advisor_queries` migration, `config/projects.yaml`, `deploy/sandbox/statusline-usage.sh`.
 - New package: `packages/advisor` (daemon, model runner, prompt builders), `Dockerfile.advisor` and `deploy/advisor/docker-compose.yml`. Advisor kinds and protocol messages in `packages/shared`, exported as `@chq/shared/advisor`.
 - Modified: `packages/hub/src/routes/hooks.ts` (route events into the driver, add `/hooks/usage`), `packages/agent/src/hooks-config.ts` (add the `AskUserQuestion` matcher and the StopFailure hook), the dashboard pages and stores.
-- Per project (optional): `.claude/skills/ticket-track/SKILL.md` adds the `LLM_DRIVER` finish line.
+- Per project (optional): `.claude/skills/ticket-track/SKILL.md` adds the `LLM_DRIVER` mode (patch in [skill-contract.md](skill-contract.md)).
 
 ## Verification
 1. Unit (vitest, as claudeHQ already uses): question triage over captured `AskUserQuestion` payloads (next-track offer, follow-ups, a real design question, an ambiguous one → `other`); the overage detectors (`isUsingOverage`, `credits_required`, `billing_error` → STOPPED); a child-env test that no API-key variables reach `claude`; the classifier fed fixture hook payloads (Stop with and without background_tasks, StopFailure rate_limit, PreToolUse AskUserQuestion); usage-gate math (80% threshold, reset + 5 min, epoch-seconds handling); advisor schema rejection of out-of-enum projects and flags, and of injected strings.

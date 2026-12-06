@@ -1,0 +1,24 @@
+{
+  "description": "Orchestrator asks how to fix a ticket's missing prerequisite",
+  "input": {
+    "questions": [
+      {
+        "question": "The lead reported MISSING PREREQUISITE: DRV-007 uses the usage table from DRV-005. How should it be fixed?",
+        "header": "Prerequisite",
+        "options": [
+          {
+            "label": "Add DRV-005 as a prerequisite"
+          },
+          {
+            "label": "Split the table into its own ticket"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "missing_prereq_fix",
+    "ruleId": "missing_prereq_fix.marker"
+  }
+}

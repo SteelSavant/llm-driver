@@ -1,0 +1,40 @@
+{
+  "description": "Two questions that match different rules",
+  "input": {
+    "questions": [
+      {
+        "question": "Track 1b is complete. Run the next track?",
+        "header": "Next track",
+        "options": [
+          {
+            "label": "Track 2a (Recommended)"
+          },
+          {
+            "label": "Stop here"
+          }
+        ],
+        "multiSelect": false
+      },
+      {
+        "question": "The working tree has uncommitted changes. What should I do?",
+        "header": "Dirty tree",
+        "options": [
+          {
+            "label": "Commit them"
+          },
+          {
+            "label": "Stash them"
+          },
+          {
+            "label": "Stop"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": "other.mixed_categories"
+  }
+}

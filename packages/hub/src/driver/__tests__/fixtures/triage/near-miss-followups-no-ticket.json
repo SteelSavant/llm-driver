@@ -1,0 +1,24 @@
+{
+  "description": "Follow-ups mentioned but no ticket option and no write-tickets",
+  "input": {
+    "questions": [
+      {
+        "question": "Should follow-ups be listed in the summary?",
+        "header": "Summary",
+        "options": [
+          {
+            "label": "List them"
+          },
+          {
+            "label": "Omit them"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "other",
+    "ruleId": null
+  }
+}

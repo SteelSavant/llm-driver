@@ -1,0 +1,24 @@
+{
+  "description": "Question quoting a lead's STATUS: NEEDS_USER line",
+  "input": {
+    "questions": [
+      {
+        "question": "The lead ended with NEEDS_USER: should the advisor retry on disconnect or give up?",
+        "header": "Lead question",
+        "options": [
+          {
+            "label": "Retry"
+          },
+          {
+            "label": "Give up"
+          }
+        ],
+        "multiSelect": false
+      }
+    ]
+  },
+  "expected": {
+    "category": "design_question",
+    "ruleId": "design_question.needs_user"
+  }
+}
