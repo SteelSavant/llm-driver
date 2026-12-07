@@ -8,6 +8,8 @@ export const EXHAUSTED_RECHECK_SECONDS = 600;
 export interface ProjectReadiness {
   /** Keys of tracks that pass the filters and have a next ticket, in planner order. */
   readyTracks: string[];
+  /** Open tickets left in the project: sum of own_remaining over every planner row. null = unknown (a row lacked own_remaining). */
+  ticketsLeft: number | null;
 }
 
 export interface ProjectPickState {
@@ -56,8 +58,16 @@ function compareEligible(
   a: ProjectConfig,
   b: ProjectConfig,
   states: ReadonlyMap<string, ProjectPickState>,
+  readiness: ReadonlyMap<string, ProjectReadiness>,
 ): number {
   if (a.priority !== b.priority) return b.priority - a.priority;
+  const la = readiness.get(a.id)?.ticketsLeft ?? null;
+  const lb = readiness.get(b.id)?.ticketsLeft ?? null;
+  if (la !== lb) {
+    if (la === null) return 1;
+    if (lb === null) return -1;
+    return la - lb;
+  }
   const ta = states.get(a.id)?.lastSessionEndedAt ?? null;
   const tb = states.get(b.id)?.lastSessionEndedAt ?? null;
   if (ta !== tb) {
@@ -125,7 +135,7 @@ export function pickNext(
     return null;
   }
 
-  const ordered = [...eligible].sort((a, b) => compareEligible(a, b, states));
+  const ordered = [...eligible].sort((a, b) => compareEligible(a, b, states, readiness));
   const pick = ordered[0] ?? null;
   if (pick) {
     for (const p of ordered.slice(1))
@@ -161,10 +171,19 @@ export function parsePlannerReadiness(stdout: string): ParseReadinessResult {
       error: `Planner output has an unexpected shape for tracks: ${parsed.error.message}`,
     };
   }
+  let ticketsLeft: number | null = 0;
+  for (const t of parsed.data) {
+    if (t.own_remaining === undefined) {
+      ticketsLeft = null;
+      break;
+    }
+    ticketsLeft += t.own_remaining;
+  }
   return {
     ok: true,
     readiness: {
       readyTracks: parsed.data.filter((t) => t.passes && t.next !== null).map((t) => t.key),
+      ticketsLeft,
     },
   };
 }
