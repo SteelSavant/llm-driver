@@ -14,6 +14,7 @@ import { sessionRoutes } from './routes/sessions.js';
 import { reviewRoutes } from './routes/review.js';
 import { driverProjectRoutes } from './routes/driver-projects.js';
 import { createProjectRegistry, resolveProjectsPath } from './driver/registry.js';
+import { createDriverStore } from './driver/store.js';
 import { activityRoutes } from './routes/activity.js';
 import { hookRoutes } from './routes/hooks.js';
 import { createAttentionEngine, createAttentionNotifier } from './attention/engine.js';
@@ -346,6 +347,12 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
     { path: projectsPath, count: projectRegistry.list().length },
     'driver project registry loaded',
   );
+  const driverStore = createDriverStore({
+    db,
+    audit: auditLogger,
+    broadcast: broadcastToDashboard,
+  });
+  driverStore.syncProjects(projectRegistry.list().map((p) => p.id));
   await driverProjectRoutes(app, projectRegistry);
   await activityRoutes(app, db);
   const attentionNotifications = new NotificationEngine(db, app.log);

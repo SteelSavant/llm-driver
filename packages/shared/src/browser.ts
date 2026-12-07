@@ -133,3 +133,32 @@ export {
   type ProjectConfig,
   type ProjectPatch,
 } from './driver-projects.js';
+
+export {
+  driverStopReasonSchema,
+  driverStateSchema,
+  driverStateSnapshotSchema,
+  projectStateSchema,
+  projectStateSnapshotSchema,
+  holdReasonSchema,
+  holdResolutionSchema,
+  heldItemSchema,
+  driverSessionSchema,
+  type DriverStopReason,
+  type DriverState,
+  type DriverStateSnapshot,
+  type ProjectState,
+  type ProjectStateSnapshot,
+  type HoldReason,
+  type HoldResolution,
+  type HeldItem,
+  type DriverSession,
+} from './driver-state.js';
+export {
+  driverStateMessageSchema,
+  driverProjectMessageSchema,
+  driverHeldMessageSchema,
+  type DriverStateMessage,
+  type DriverProjectMessage,
+  type DriverHeldMessage,
+} from './protocol.js';
