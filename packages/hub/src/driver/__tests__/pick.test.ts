@@ -33,7 +33,8 @@ const idleEnded = (t: number): ProjectPickState => ({
   lastSessionEndedAt: t,
 });
 const withState = (state: ProjectState): ProjectPickState => ({ state, lastSessionEndedAt: null });
-const READY: ProjectReadiness = { readyTracks: ['1a'] };
+const READY: ProjectReadiness = { readyTracks: ['1a'], ticketsLeft: 5 };
+const left = (n: number | null): ProjectReadiness => ({ readyTracks: ['1a'], ticketsLeft: n });
 
 function machine(id: string, over: Partial<PickMachine> = {}): PickMachine {
   return { id, online: true, capabilities: [], ...over };
@@ -112,6 +113,69 @@ describe('pickNext priority and ties', () => {
   });
 });
 
+describe('pickNext tickets left', () => {
+  function tied(a: number | null, b: number | null): World {
+    const w = world([project('a', { machine: 'm1' }), project('b', { machine: 'm2' })]);
+    w.readiness.set('a', left(a));
+    w.readiness.set('b', left(b));
+    return w;
+  }
+
+  it('prefers fewer tickets left at equal priority, even if it ran more recently', () => {
+    const w = tied(7, 2);
+    w.states.set('a', idleEnded(1));
+    w.states.set('b', idleEnded(999));
+    const r = run(w);
+    expect(r.pick?.id).toBe('b');
+    expect(r.eligible.map((p) => p.id)).toEqual(['b', 'a']);
+    expect(r.skipped).toEqual([{ projectId: 'a', reason: 'outranked', by: 'b' }]);
+  });
+
+  it('prefers higher priority over fewer tickets left', () => {
+    const w = world([
+      project('hot', { priority: 2, machine: 'm1' }),
+      project('near', { priority: 1, machine: 'm2' }),
+    ]);
+    w.readiness.set('hot', left(50));
+    w.readiness.set('near', left(1));
+    expect(run(w).pick?.id).toBe('hot');
+  });
+
+  it('falls back to earliest last session end when counts are equal', () => {
+    const w = tied(3, 3);
+    w.states.set('a', idleEnded(200));
+    w.states.set('b', idleEnded(100));
+    expect(run(w).pick?.id).toBe('b');
+  });
+
+  it('prefers a known count over an unknown one, whatever the run history', () => {
+    const w = tied(null, 40);
+    w.states.set('b', idleEnded(999));
+    expect(run(w).eligible.map((p) => p.id)).toEqual(['b', 'a']);
+  });
+
+  it('treats two unknown counts as a tie and falls through to last session end', () => {
+    const w = tied(null, null);
+    w.states.set('a', idleEnded(200));
+    w.states.set('b', idleEnded(100));
+    expect(run(w).pick?.id).toBe('b');
+  });
+
+  it('never skips a project because its count is unknown', () => {
+    const w = world([project('a')]);
+    w.readiness.set('a', left(null));
+    expect(run(w).pick?.id).toBe('a');
+  });
+
+  it('breaks a full tie between never-run projects by id, whatever the input order', () => {
+    const w = tied(3, 3);
+    expect(run(w).pick?.id).toBe('a');
+    expect(run(w).pick?.id).toBe('a');
+    const rev = { ...w, projects: [...w.projects].reverse() };
+    expect(run(rev).pick?.id).toBe('a');
+  });
+});
+
 describe('pickNext skips', () => {
   it('skips a project on an offline machine', () => {
     const w = world([project('a')]);
@@ -169,7 +233,7 @@ describe('pickNext skips', () => {
   it('skips unknown readiness and no ready tracks', () => {
     const w = world([project('unk', { machine: 'm1' }), project('none', { machine: 'm2' })]);
     w.readiness.delete('unk');
-    w.readiness.set('none', { readyTracks: [] });
+    w.readiness.set('none', { readyTracks: [], ticketsLeft: 0 });
     const r = run(w);
     expect(r.pick).toBeNull();
     expect(r.skipped.map((s) => [s.projectId, s.reason])).toEqual([
@@ -286,12 +350,48 @@ describe('parsePlannerReadiness', () => {
     ]);
     expect(parsePlannerReadiness(out)).toEqual({
       ok: true,
-      readiness: { readyTracks: ['1a', '4'] },
+      readiness: { readyTracks: ['1a', '4'], ticketsLeft: null },
     });
   });
 
+  it('sums own_remaining over every row, passing or not', () => {
+    const out = JSON.stringify([
+      { key: '1a', name: 'One', passes: true, next: 'DRV-1', own_remaining: 3 },
+      { key: '2', name: 'Two', passes: false, next: 'DRV-2', own_remaining: 2 },
+      { key: '3', name: 'Three', passes: true, next: null, own_remaining: 0 },
+      { key: '4', name: 'Four', passes: true, next: 'DRV-4', own_remaining: 4 },
+    ]);
+    expect(parsePlannerReadiness(out)).toEqual({
+      ok: true,
+      readiness: { readyTracks: ['1a', '4'], ticketsLeft: 9 },
+    });
+  });
+
+  it('reports ticketsLeft null when any row lacks own_remaining, keeping ready tracks', () => {
+    const out = JSON.stringify([
+      { key: '1a', name: 'One', passes: true, next: 'DRV-1', own_remaining: 3 },
+      { key: '2', name: 'Two', passes: true, next: 'DRV-2' },
+    ]);
+    expect(parsePlannerReadiness(out)).toEqual({
+      ok: true,
+      readiness: { readyTracks: ['1a', '2'], ticketsLeft: null },
+    });
+  });
+
+  it('fails the parse on a negative or non-integer own_remaining', () => {
+    for (const bad of [-1, 1.5]) {
+      const out = JSON.stringify([
+        { key: '1a', name: 'One', passes: true, next: 'DRV-1', own_remaining: bad },
+      ]);
+      expect(parsePlannerReadiness(out).ok).toBe(false);
+    }
+  });
+
   it('parses an empty array as no ready tracks', () => {
-    expect(parsePlannerReadiness('[]')).toEqual({ ok: true, readiness: { readyTracks: [] } });
+    expect(parsePlannerReadiness('[]')).toEqual({
+      ok: true,
+      readiness: { readyTracks: [], ticketsLeft: 0 },
+    });
   });
 
   it('returns ok false for invalid JSON', () => {
@@ -319,11 +419,11 @@ describe('readinessEvents', () => {
     ['held', { state: 'HELD', sessionId: null }],
   ]);
   const readiness = new Map<string, ProjectReadiness>([
-    ['idle-empty', { readyTracks: [] }],
+    ['idle-empty', { readyTracks: [], ticketsLeft: 0 }],
     ['idle-ready', READY],
     ['exh-ready', READY],
-    ['exh-empty', { readyTracks: [] }],
-    ['active', { readyTracks: [] }],
+    ['exh-empty', { readyTracks: [], ticketsLeft: 0 }],
+    ['active', { readyTracks: [], ticketsLeft: 0 }],
     ['held', READY],
   ]);
 
@@ -354,7 +454,7 @@ describe('syncReadiness', () => {
     const r = syncReadiness(
       store,
       new Map([
-        ['a', { readyTracks: [] }],
+        ['a', { readyTracks: [], ticketsLeft: 0 }],
         ['b', READY],
         ['c', READY],
       ]),
@@ -375,7 +475,7 @@ describe('syncReadiness', () => {
         listProjectStates: store.listProjectStates,
         applyProjectEvent: () => ({ ok: false, error: { code: 'not_found', message: 'gone' } }),
       },
-      new Map([['a', { readyTracks: [] }]]),
+      new Map([['a', { readyTracks: [], ticketsLeft: 0 }]]),
     );
     expect(r.applied).toEqual([]);
     expect(r.errors).toEqual([{ projectId: 'a', error: { code: 'not_found', message: 'gone' } }]);

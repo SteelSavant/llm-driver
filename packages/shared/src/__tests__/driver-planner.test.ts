@@ -29,6 +29,20 @@ describe('plannerTrackSummarySchema', () => {
     );
   });
 
+  it('keeps own_remaining and accepts its absence', () => {
+    const base = { key: '1a', name: 'F', passes: true, next: null };
+    expect(plannerTrackSummarySchema.parse({ ...base, own_remaining: 3 }).own_remaining).toBe(3);
+    expect(plannerTrackSummarySchema.parse(base)).not.toHaveProperty('own_remaining');
+  });
+
+  it('rejects a negative or non-integer own_remaining', () => {
+    const base = { key: '1a', name: 'F', passes: true, next: null };
+    expect(plannerTrackSummarySchema.safeParse({ ...base, own_remaining: -1 }).success).toBe(false);
+    expect(plannerTrackSummarySchema.safeParse({ ...base, own_remaining: 1.5 }).success).toBe(
+      false,
+    );
+  });
+
   it('parses an array of rows', () => {
     expect(plannerTracksSchema.parse([])).toEqual([]);
   });

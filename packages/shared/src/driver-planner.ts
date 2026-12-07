@@ -6,6 +6,8 @@ export const plannerTrackSummarySchema = z.object({
   name: z.string(),
   passes: z.boolean(),
   next: z.string().min(1).nullable(),
+  /** Open tickets left on this track. Absent in older copies of the planner. */
+  own_remaining: z.number().int().nonnegative().optional(),
 });
 export type PlannerTrackSummary = z.infer<typeof plannerTrackSummarySchema>;
 
