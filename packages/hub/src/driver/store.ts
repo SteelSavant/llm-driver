@@ -77,6 +77,8 @@ export interface DriverStore {
   setClaudeSessionId(sessionId: string, claudeSessionId: string): StoreResult<DriverSession>;
   endSession(sessionId: string, outcome: string): StoreResult<DriverSession>;
   getSession(sessionId: string): DriverSession | null;
+  /** Most recent ended_at per project, for projects with at least one ended session. */
+  listLastSessionEnds(): Map<string, number>;
   findSessionByClaudeId(claudeSessionId: string): DriverSession | null;
 
   createHeldItem(
@@ -242,6 +244,10 @@ export function createDriverStore(deps: DriverStoreDeps): DriverStore {
   );
   const updateEnd = db.prepare(
     'UPDATE driver_sessions SET ended_at = ?, outcome = ? WHERE session_id = ?',
+  );
+
+  const selectLastEnds = db.prepare(
+    'SELECT project_id, MAX(ended_at) AS ended_at FROM driver_sessions WHERE ended_at IS NOT NULL GROUP BY project_id',
   );
 
   const insertHeld = db.prepare(
@@ -421,6 +427,11 @@ export function createDriverStore(deps: DriverStoreDeps): DriverStore {
     },
 
     getSession: readSession,
+
+    listLastSessionEnds(): Map<string, number> {
+      const rows = selectLastEnds.all() as { project_id: string; ended_at: number }[];
+      return new Map(rows.map((r) => [r.project_id, r.ended_at]));
+    },
 
     findSessionByClaudeId(claudeSessionId): DriverSession | null {
       const row = selectSessionByClaude.get(claudeSessionId) as SessionRow | undefined;

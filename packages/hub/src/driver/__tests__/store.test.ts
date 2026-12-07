@@ -256,6 +256,21 @@ describe('sessions', () => {
     expect(h.store.setClaudeSessionId('s1', 'claude-1').ok).toBe(true);
   });
 
+  it('lists the latest ended_at per project and omits projects with no ended session', () => {
+    const rec = (id: string, project: string): void => {
+      mustOk(h.store.recordSession({ sessionId: id, projectId: project, machineId: 'm1' }));
+    };
+    rec('a1', P);
+    rec('a2', P);
+    rec('a3', P);
+    rec('b1', OTHER);
+    h.clock.t = 1100;
+    mustOk(h.store.endSession('a1', 'done'));
+    h.clock.t = 1300;
+    mustOk(h.store.endSession('a2', 'done'));
+    expect(h.store.listLastSessionEnds()).toEqual(new Map([[P, 1300]]));
+  });
+
   it('ends a session once', () => {
     mustOk(h.store.recordSession({ sessionId: 's1', projectId: P, machineId: 'm1' }));
     h.clock.t = 1400;

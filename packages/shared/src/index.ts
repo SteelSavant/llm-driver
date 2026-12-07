@@ -251,6 +251,12 @@ export {
 } from './driver-projects.js';
 
 export {
+  plannerTrackSummarySchema,
+  plannerTracksSchema,
+  type PlannerTrackSummary,
+} from './driver-planner.js';
+
+export {
   driverStopReasonSchema,
   driverStateSchema,
   driverStateSnapshotSchema,
