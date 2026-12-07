@@ -93,11 +93,7 @@ export {
   approvalCountMsg,
 } from './approvals.js';
 
-export {
-  type TemplateVariable,
-  type SessionTemplate,
-  sessionTemplateSchema,
-} from './templates.js';
+export { type TemplateVariable, type SessionTemplate, sessionTemplateSchema } from './templates.js';
 
 export {
   type RepoRecord,
@@ -123,3 +119,46 @@ export {
   agentContainerStatsMsg,
   agentContainerErrorMsg,
 } from './workforce.js';
+
+export {
+  PROJECT_ID_PATTERN,
+  STEERING_VALUE_PATTERN,
+  steeringFlagSchema,
+  steeringBySchema,
+  steeringFilterSchema,
+  projectConfigSchema,
+  projectsFileSchema,
+  projectPatchSchema,
+  type SteeringFilter,
+  type ProjectConfig,
+  type ProjectPatch,
+} from './driver-projects.js';
+
+export {
+  driverStopReasonSchema,
+  driverStateSchema,
+  driverStateSnapshotSchema,
+  projectStateSchema,
+  projectStateSnapshotSchema,
+  holdReasonSchema,
+  holdResolutionSchema,
+  heldItemSchema,
+  driverSessionSchema,
+  type DriverStopReason,
+  type DriverState,
+  type DriverStateSnapshot,
+  type ProjectState,
+  type ProjectStateSnapshot,
+  type HoldReason,
+  type HoldResolution,
+  type HeldItem,
+  type DriverSession,
+} from './driver-state.js';
+export {
+  driverStateMessageSchema,
+  driverProjectMessageSchema,
+  driverHeldMessageSchema,
+  type DriverStateMessage,
+  type DriverProjectMessage,
+  type DriverHeldMessage,
+} from './protocol.js';

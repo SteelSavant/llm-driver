@@ -1,0 +1,34 @@
+# Driver project registry. Copy to config/projects.yaml (or point CHQ_DRIVER_PROJECTS at
+# another file). The hub reads it at startup; PATCH /api/driver/projects/:id rewrites it.
+# Unknown keys are errors, so a typo fails loudly instead of being ignored.
+projects:
+  # id: lowercase slug, unique (letters, digits, dashes; must start with a letter or digit).
+  - id: meta-series-manager
+    # machine: the claudeHQ machine (sandbox) that holds the checkout.
+    machine: sandbox-1
+    # path: absolute path of the checkout on that machine. machine + path must be unique.
+    path: /home/dev/projects/meta-series-manager
+    # priority: integer; higher runs first.
+    priority: 10
+    # enabled: default true. false keeps the project out of the loop.
+    enabled: true
+    # requires: capabilities the machine must have, for example [gpu]. Default [].
+    # Checked by preflight, not at load.
+    requires: []
+    # steering: default filters for /ticket-track. Default [].
+    #   --include <token>   only tickets matching the token
+    #   --exclude <token>   skip tickets matching the token
+    #   --by number|fewest|most   how to order ready tracks
+    # Include/exclude values are a single token of letters, digits, _ or -.
+    steering:
+      - flag: --exclude
+        value: PLEX-
+      - flag: --by
+        value: number
+
+  - id: project-time
+    machine: sandbox-2
+    path: /home/dev/projects/project-time
+    priority: 5
+    requires:
+      - gpu

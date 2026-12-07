@@ -43,10 +43,10 @@ Which package is which service, and how each is built and deployed: [services.md
    - The driver only ever types fixed strings into sessions (`/ticket-track …`, `continue`, your own replies), so it can never issue `/extra-usage`, `/upgrade` or `/login`. A PreToolUse policy also denies any tool call that runs `claude` with those commands.
    - Manual step for you, and the real guarantee: turn off **extra usage** on your claude.ai account settings. The code paths above are a second line of defence.
 
-1. **Project registry** (`config/projects.yaml` on the hub). For each project: `id`, `machine` (which sandbox holds the checkout), `path` on that machine, `priority` (int), `requires` (for example `[gpu]`, matched against claudeHQ's machine capabilities), `enabled`, and optional default steering (for example `--exclude PLEX-`). A project's checkout lives on one machine, so sessions for it are placed only there. A project that `requires` something its machine lacks is rejected at load, as is one without `.claude/skills/ticket-track`.
+1. **Project registry** (`config/projects.yaml` on the hub). For each project: `id`, `machine` (which sandbox holds the checkout), `path` on that machine, `priority` (int), `requires` (for example `[gpu]`, matched against claudeHQ's machine capabilities), `enabled`, and optional default steering (for example `--exclude PLEX-`). A project's checkout lives on one machine, so sessions for it are placed only there. The hub can't see the machines when it loads the file, so load only validates the file itself (schema, duplicate IDs, duplicate machine and path). Preflight (DRV-010) rejects a project whose machine is missing, lacks something it `requires`, or has no `.claude/skills/ticket-track`.
 
 2. **Driver state machine** (new: `packages/hub/src/driver/`).
-   - Global state: `RUNNING | WAITING_RESET(until) | STOPPED(reason: weekly_80 | manual)`.
+   - Global state: `RUNNING | WAITING_RESET(until) | STOPPED(reason: weekly_limit | overage | manual)`.
    - Project state: `IDLE | ACTIVE(sessionId) | HELD(reason, sessionId) | EXHAUSTED` (no ready tracks).
    - Loop: one active session per machine, and `max_concurrent` sessions overall (default 1, because every machine shares your one subscription pool; raise it if the weekly budget allows). Pick the next project with the advisor (step 6), falling back to deterministic order: highest priority among `IDLE` projects where `track_plan.py --ready pick` succeeds. Start a fresh background session (`claude --bg`, which outlives an agent restart and can be attached from the dashboard) through claudeHQ's agent with the prompt `/ticket-track --ready [steering]`. A fresh session is how context gets cleared.
    - Preflight runs on the sandbox before each launch: `git status --porcelain` is empty and `track_plan.py check` prints `ok`. If either fails, mark the project `HELD(preflight)`.
@@ -74,7 +74,7 @@ Which package is which service, and how each is built and deployed: [services.md
 
 4. **Usage gate** (new: `driver/usage.ts`).
    - Deploy a statusline script on the sandbox (`~/.claude/settings.json` `statusLine`) that POSTs `rate_limits` to the hub (`/hooks/usage`) and prints a short status. The hub stores the latest `five_hour` and `seven_day` values.
-   - Before each launch, and on every update: `seven_day.used_percentage ≥ 80` → **STOPPED(weekly_80)**. A running session is allowed to reach its next Stop and is then not continued. The threshold is configurable.
+   - Before each launch, and on every update: `seven_day.used_percentage ≥ 80` → **STOPPED(weekly_limit)**. A running session is allowed to reach its next Stop and is then not continued. The threshold is configurable.
    - On a rate limit: `resume_at = resets_at(of the limiting window) + 5 min`. If no reset time is known, `resume_at` = now + 1 hour. **The resume attempt is the probe:** at `resume_at`, send `continue` to the interrupted session through claudeHQ's existing `bg-reply` path (typed into the session's attach PTY). If that fails with another rate limit, the gate waits again. There is no separate probe request.
    - Disable Claude's built-in `autoContinueAtUsageLimit` in driven sessions so it doesn't conflict with the gate.
 
@@ -102,7 +102,7 @@ Which package is which service, and how each is built and deployed: [services.md
    - Optional: ntfy push on HELD and STOPPED, using claudeHQ's `NotificationEngine`, which exists but is never instantiated.
 
 ## Critical files (in the fork)
-- New: `packages/hub/src/driver/{loop,state,usage,advisor,mcp,classify}.ts`, the `/ws/advisor` route, migration `023_driver.sql` (project_state, held_items, usage_samples) and an `advisor_queries` migration, `config/projects.yaml`, `deploy/sandbox/statusline-usage.sh`.
+- New: `packages/hub/src/driver/{loop,state,usage,advisor,mcp,classify}.ts`, the `/ws/advisor` route, migration `024_driver.sql` (driver_state, driver_projects, driver_sessions, held_items; usage samples come with DRV-003) and an `advisor_queries` migration, `config/projects.yaml`, `deploy/sandbox/statusline-usage.sh`.
 - New package: `packages/advisor` (daemon, model runner, prompt builders), `Dockerfile.advisor` and `deploy/advisor/docker-compose.yml`. Advisor kinds and protocol messages in `packages/shared`, exported as `@chq/shared/advisor`.
 - Modified: `packages/hub/src/routes/hooks.ts` (route events into the driver, add `/hooks/usage`), `packages/agent/src/hooks-config.ts` (add the `AskUserQuestion` matcher and the StopFailure hook), the dashboard pages and stores.
 - Per project (optional): `.claude/skills/ticket-track/SKILL.md` adds the `LLM_DRIVER` mode (patch in [skill-contract.md](skill-contract.md)).

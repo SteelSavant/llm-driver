@@ -12,6 +12,9 @@ import { AgentHandler } from './ws/agent-handler.js';
 import { machineRoutes } from './routes/machines.js';
 import { sessionRoutes } from './routes/sessions.js';
 import { reviewRoutes } from './routes/review.js';
+import { driverProjectRoutes } from './routes/driver-projects.js';
+import { createProjectRegistry, resolveProjectsPath } from './driver/registry.js';
+import { createDriverStore } from './driver/store.js';
 import { activityRoutes } from './routes/activity.js';
 import { hookRoutes } from './routes/hooks.js';
 import { createAttentionEngine, createAttentionNotifier } from './attention/engine.js';
@@ -337,6 +340,20 @@ export async function createServer(config: HubConfig): Promise<ReturnType<typeof
   await machineRoutes(app, dal);
   await sessionRoutes(app, dal, agentHandler, auditLogger, db);
   await reviewRoutes(app, dal);
+  // An invalid projects file throws here, so the hub fails to start (fail safe).
+  const projectsPath = resolveProjectsPath(process.env);
+  const projectRegistry = createProjectRegistry(projectsPath);
+  app.log.info(
+    { path: projectsPath, count: projectRegistry.list().length },
+    'driver project registry loaded',
+  );
+  const driverStore = createDriverStore({
+    db,
+    audit: auditLogger,
+    broadcast: broadcastToDashboard,
+  });
+  driverStore.syncProjects(projectRegistry.list().map((p) => p.id));
+  await driverProjectRoutes(app, projectRegistry);
   await activityRoutes(app, db);
   const attentionNotifications = new NotificationEngine(db, app.log);
   const attentionEngine = createAttentionEngine({

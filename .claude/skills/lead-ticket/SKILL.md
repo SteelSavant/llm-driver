@@ -21,7 +21,7 @@ Planner: `python .claude/skills/ticket-track/scripts/track_plan.py <tracks|plan|
 ## 1. Orient
 
 1. Read `CLAUDE.md`, the ticket file, and the design context in your prompt.
-2. Read each prerequisite ticket, so you know what earlier work produced. Also read the tickets that list this one as a prerequisite (search `tickets/` for the ID), so you don't box them in.
+2. Read each prerequisite ticket, so you know what earlier work produced. Also read the tickets that list this one as a prerequisite (search `tickets/` for the ID), so you don't box them in. Note what each one will build on from this ticket; it goes in the brief's Downstream.
 3. Read the code the ticket touches, and `git log --oneline -15`.
 4. Check you can start:
    - `git status --porcelain` is empty.
@@ -43,6 +43,7 @@ Write a brief the implementer can work from without asking you basic questions:
 - **Behaviour:** the rules and edge cases, each tied to a numbered requirement.
 - **Test plan:** each acceptance criterion mapped to the test or tests that prove it, and where those tests go.
 - **Constraints:** package boundaries (`.claude/rules/package-boundaries.md`), the plan's hard constraints (CLAUDE.md), npm packages allowed or forbidden, and anything else from the design context.
+- **Downstream:** each ticket that lists this one as a prerequisite, with its path and one line on what it will build on from this ticket, or `none`.
 - **Decisions:** each choice you made, with a one-line reason.
 
 Save the brief to `.ticket-work/<ID>/brief.md`. `.ticket-work/` is excluded from git. Create the folder if you need to. The file is the single copy of the brief, which pays off in three ways:

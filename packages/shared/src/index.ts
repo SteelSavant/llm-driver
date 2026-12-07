@@ -235,3 +235,52 @@ export {
 
 // Track merge
 export { mergeApprovedLine } from './track-merge.js';
+
+export {
+  PROJECT_ID_PATTERN,
+  STEERING_VALUE_PATTERN,
+  steeringFlagSchema,
+  steeringBySchema,
+  steeringFilterSchema,
+  projectConfigSchema,
+  projectsFileSchema,
+  projectPatchSchema,
+  type SteeringFilter,
+  type ProjectConfig,
+  type ProjectPatch,
+} from './driver-projects.js';
+
+export {
+  plannerTrackSummarySchema,
+  plannerTracksSchema,
+  type PlannerTrackSummary,
+} from './driver-planner.js';
+
+export {
+  driverStopReasonSchema,
+  driverStateSchema,
+  driverStateSnapshotSchema,
+  projectStateSchema,
+  projectStateSnapshotSchema,
+  holdReasonSchema,
+  holdResolutionSchema,
+  heldItemSchema,
+  driverSessionSchema,
+  type DriverStopReason,
+  type DriverState,
+  type DriverStateSnapshot,
+  type ProjectState,
+  type ProjectStateSnapshot,
+  type HoldReason,
+  type HoldResolution,
+  type HeldItem,
+  type DriverSession,
+} from './driver-state.js';
+export {
+  driverStateMessageSchema,
+  driverProjectMessageSchema,
+  driverHeldMessageSchema,
+  type DriverStateMessage,
+  type DriverProjectMessage,
+  type DriverHeldMessage,
+} from './protocol.js';

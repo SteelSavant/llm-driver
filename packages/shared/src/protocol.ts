@@ -8,6 +8,11 @@ import {
 } from './types.js';
 import { agentAuthStatusSchema } from './subscription-auth.js';
 import {
+  driverStateSnapshotSchema,
+  heldItemSchema,
+  projectStateSnapshotSchema,
+} from './driver-state.js';
+import {
   agentApprovalRequestMsg,
   hubApprovalDecisionMsg,
   approvalRequestedMsg,
@@ -625,6 +630,24 @@ export const prUpdatedSchema = z.object({
 });
 export type PrUpdatedMessage = z.infer<typeof prUpdatedSchema>;
 
+export const driverStateMessageSchema = z.object({
+  type: z.literal('driver:state'),
+  state: driverStateSnapshotSchema,
+});
+export type DriverStateMessage = z.infer<typeof driverStateMessageSchema>;
+
+export const driverProjectMessageSchema = z.object({
+  type: z.literal('driver:project'),
+  project: projectStateSnapshotSchema,
+});
+export type DriverProjectMessage = z.infer<typeof driverProjectMessageSchema>;
+
+export const driverHeldMessageSchema = z.object({
+  type: z.literal('driver:held'),
+  item: heldItemSchema,
+});
+export type DriverHeldMessage = z.infer<typeof driverHeldMessageSchema>;
+
 export const hubToDashboardSchema = z.discriminatedUnion('type', [
   sessionOutputSchema,
   sessionUpdatedSchema,
@@ -641,6 +664,10 @@ export const hubToDashboardSchema = z.discriminatedUnion('type', [
   // Attention inbox
   attentionUpsertedSchema,
   attentionResolvedSchema,
+  // Driver state
+  driverStateMessageSchema,
+  driverProjectMessageSchema,
+  driverHeldMessageSchema,
 ]);
 export type HubToDashboardMessage = z.infer<typeof hubToDashboardSchema>;
 
