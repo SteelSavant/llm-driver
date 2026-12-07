@@ -46,6 +46,8 @@ Stop and ask about **broader design decisions** that the brief doesn't settle:
 
 Decide local details yourself: private helpers, internal names, how to structure a test, the order of the work.
 
+When the brief leaves a choice open and you're not sure which way fits the overall design, read the tickets under the brief's Downstream before you decide or ask. Prefer the option that fits what they will build, and name the ticket that tipped it in your question or report.
+
 To ask, stop at a point where the tree still builds if you can. Then end with:
 
 ```
